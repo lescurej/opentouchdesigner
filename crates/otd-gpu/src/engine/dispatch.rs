@@ -66,6 +66,7 @@ pub(super) struct Pass<'a> {
     pub(super) in0: &'a wgpu::TextureView,
     pub(super) in1: &'a wgpu::TextureView,
     pub(super) nearest: bool,
+    pub(super) format: wgpu::TextureFormat,
 }
 
 /// The TOP a parameter-named operator points at.
@@ -184,7 +185,7 @@ impl TopEngine {
         if node.connector == otd_core::Connector::In {
             let source = graph.connector_source(id);
             return self
-                .blit_from(graph, id, source, ctx, &path)
+                .blit_from(graph, id, source, ctx, eval, &path)
                 .map(|_| CookOutput::Updated);
         }
 
@@ -210,18 +211,24 @@ impl TopEngine {
             let Some(target) = target else {
                 // Nothing to read: a black frame, so downstream still samples
                 // something rather than failing.
-                self.ensure_output(id, FALLBACK_SIZE.0, FALLBACK_SIZE.1);
+                let format = self.resolve_format(id, node, eval, None);
+                self.ensure_output(id, FALLBACK_SIZE.0, FALLBACK_SIZE.1, format);
                 return Ok(CookOutput::Updated);
             };
             // Match the target's size now so operators sized from this one are
             // right on the first frame; the content arrives at end_frame.
-            let size = self
+            let inherited = self
                 .nodes
                 .get(target)
                 .and_then(|n| n.output.as_ref())
-                .map(|t| (t.key.width, t.key.height))
-                .unwrap_or(FALLBACK_SIZE);
-            self.ensure_output(id, size.0, size.1);
+                .map(|t| (t.key.width, t.key.height, t.key.format));
+            let (width, height, inherit) = inherited.unwrap_or((
+                FALLBACK_SIZE.0,
+                FALLBACK_SIZE.1,
+                crate::texture::TOP_FORMAT,
+            ));
+            let format = self.resolve_format(id, node, eval, Some(inherit));
+            self.ensure_output(id, width, height, format);
             self.pending_feedback.push((id, target));
             return Ok(CookOutput::Updated);
         }
@@ -232,7 +239,7 @@ impl TopEngine {
         if node.op_type == ops::SELECT {
             let target = referenced_target(graph, id, "top");
             return self
-                .blit_from(graph, id, target, ctx, &path)
+                .blit_from(graph, id, target, ctx, eval, &path)
                 .map(|_| CookOutput::Updated);
         }
         // ---- CHOP to TOP: the pixels come from a wire of another family.
@@ -250,7 +257,8 @@ impl TopEngine {
             let fallback = ops::generator_size(node, eval);
             self.release_video(id);
             self.set_node_status(id, ops::io_stub_status(&node.op_type).map(str::to_string));
-            self.ensure_output(id, fallback.0, fallback.1);
+            let format = self.resolve_format(id, node, eval, None);
+            self.ensure_output(id, fallback.0, fallback.1, format);
             return self
                 .clear_to_black(id, ctx, &path)
                 .map(|_| CookOutput::Updated);
@@ -309,7 +317,18 @@ impl TopEngine {
             // Handled above; a Referenced operator never reaches here.
             Sizing::Referenced => FALLBACK_SIZE,
         };
-        self.ensure_output(id, width, height);
+        let inherit = if node.op_type == "switchTOP" {
+            let index = node
+                .param("index")
+                .map(|p| p.eval(eval).as_f64().floor().max(0.0) as usize)
+                .unwrap_or(0);
+            self.input_format(graph, id, index)
+                .or_else(|| self.input_format(graph, id, 0))
+        } else {
+            self.input_format(graph, id, 0)
+        };
+        let format = self.resolve_format(id, node, eval, inherit);
+        self.ensure_output(id, width, height, format);
 
         if node.op_type == "rampTOP" {
             let params = spec.pack_params(node, eval);
@@ -342,7 +361,8 @@ impl TopEngine {
         let mut pipeline_key: Option<String> = None;
         if spec.dynamic_shader {
             let (source, is_glsl) = ops::shader_source(node, eval);
-            match self.user_pipeline(&source, is_glsl) {
+            let format_tag = format!(":{}", crate::texture::format_tag(format));
+            match self.user_pipeline(&source, is_glsl, format) {
                 Ok(key) => {
                     let entry = self.ensure_node_mut(id)?;
                     entry.shader_error = None;
@@ -354,7 +374,10 @@ impl TopEngine {
                     entry.shader_error = Some(e);
                     // Hold the last shader that worked, so an edit in progress
                     // does not black out a running patch.
-                    pipeline_key = entry.shader_key.clone();
+                    pipeline_key = entry
+                        .shader_key
+                        .clone()
+                        .filter(|key| key.ends_with(&format_tag));
                     if pipeline_key.is_none() {
                         return Ok(CookOutput::Updated);
                     }
@@ -377,7 +400,7 @@ impl TopEngine {
 
         if spec.two_pass {
             // Horizontal into scratch, vertical into the output.
-            let scratch = self.pool.acquire(&self.ctx.device, width, height);
+            let scratch = self.pool.acquire(&self.ctx.device, width, height, format);
             let scratch_view = scratch.view.clone();
             self.scratch.push(scratch);
             let dummy = self.dummy.clone();
@@ -393,6 +416,7 @@ impl TopEngine {
                 in0: &in0,
                 in1: &dummy,
                 nearest,
+                format,
             })?;
 
             let mut second = base;
@@ -406,6 +430,7 @@ impl TopEngine {
                 in0: &scratch_view,
                 in1: &dummy,
                 nearest,
+                format,
             })
         } else {
             let buf = self.write_uniform(id, 0, base);
@@ -424,6 +449,7 @@ impl TopEngine {
                 in0: &in0,
                 in1: &in1,
                 nearest,
+                format,
             });
             self.table_override = None;
             ran

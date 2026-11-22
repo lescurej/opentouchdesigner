@@ -7,7 +7,7 @@ use otd_core::{CookContext, CookError, Graph};
 
 use crate::ops;
 use crate::shader;
-use crate::texture::{TOP_FORMAT, TopTexture};
+use crate::texture::{self, TopTexture};
 
 use super::TopEngine;
 
@@ -52,16 +52,6 @@ impl TopEngine {
                 multiview_mask: None,
                 cache: None,
             })
-    }
-
-    pub(super) fn build_pipeline(
-        &self,
-        label: &str,
-        vertex: &wgpu::ShaderModule,
-        fragment: &wgpu::ShaderModule,
-        entry: &str,
-    ) -> wgpu::RenderPipeline {
-        self.build_pipeline_format(label, vertex, fragment, entry, TOP_FORMAT)
     }
 
     const DISPLAY_BLIT_KEY: &'static str = "_egui_rgba8_blit";
@@ -170,8 +160,10 @@ impl TopEngine {
     pub(super) fn builtin_pipeline(
         &mut self,
         type_name: &str,
+        format: wgpu::TextureFormat,
     ) -> Result<&wgpu::RenderPipeline, CookError> {
-        if !self.pipelines.contains_key(type_name) {
+        let key = format!("{type_name}:{}", texture::format_tag(format));
+        if !self.pipelines.contains_key(&key) {
             let spec = ops::spec(type_name)
                 .ok_or_else(|| CookError::op(type_name, "no shader for this operator"))?;
             let source = format!("{}\n{}", ops::COMMON_WGSL, spec.shader);
@@ -182,10 +174,10 @@ impl TopEngine {
                     label: Some(type_name),
                     source: wgpu::ShaderSource::Wgsl(source.into()),
                 });
-            let pipeline = self.build_pipeline(type_name, &module, &module, "fs_main");
-            self.pipelines.insert(type_name.to_string(), pipeline);
+            let pipeline = self.build_pipeline_format(type_name, &module, &module, "fs_main", format);
+            self.pipelines.insert(key.clone(), pipeline);
         }
-        Ok(&self.pipelines[type_name])
+        Ok(&self.pipelines[&key])
     }
 
     fn glsl_vertex_module(&mut self) -> wgpu::ShaderModule {
@@ -229,11 +221,21 @@ impl TopEngine {
         self.const_tables.insert(key.to_string(), view);
     }
 
-    pub(crate) fn user_pipeline(&mut self, source: &str, is_glsl: bool) -> Result<String, String> {
+    pub(crate) fn user_pipeline(
+        &mut self,
+        source: &str,
+        is_glsl: bool,
+        format: wgpu::TextureFormat,
+    ) -> Result<String, String> {
         let mut hasher = DefaultHasher::new();
         source.hash(&mut hasher);
         is_glsl.hash(&mut hasher);
-        let key = format!("user:{:016x}", hasher.finish());
+        format.hash(&mut hasher);
+        let key = format!(
+            "user:{:016x}:{}",
+            hasher.finish(),
+            texture::format_tag(format)
+        );
 
         if self.pipelines.contains_key(&key) {
             return Ok(key);
@@ -260,7 +262,7 @@ impl TopEngine {
                             defines: &[],
                         },
                     });
-                self.build_pipeline(&key, &vertex, &module, "main")
+                self.build_pipeline_format(&key, &vertex, &module, "main", format)
             })
         } else {
             let full = shader::wrap_wgsl(source);
@@ -272,7 +274,7 @@ impl TopEngine {
                         label: Some(&key),
                         source: wgpu::ShaderSource::Wgsl(full.into()),
                     });
-                self.build_pipeline(&key, &module, &module, "fs_main")
+                self.build_pipeline_format(&key, &module, &module, "fs_main", format)
             })
         };
 

@@ -102,7 +102,7 @@ impl TopEngine {
                 view_formats: &[],
             },
             wgpu::util::TextureDataOrder::LayerMajor,
-            &[0u8; 8],
+            &[0u8; 4],
         );
         let dummy = dummy_tex.create_view(&wgpu::TextureViewDescriptor::default());
         let dummy_table_tex = device.create_texture_with_data(

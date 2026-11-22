@@ -355,7 +355,8 @@ fn fmt_num(v: f64) -> String {
 fn top_pixel_format(format: wgpu::TextureFormat) -> (&'static str, u32, u32) {
     use wgpu::TextureFormat::*;
     match format {
-        Rgba8Unorm | Rgba8UnormSrgb | Bgra8Unorm | Bgra8UnormSrgb => ("8-bit fixed (RGBA)", 8, 4),
+        Rgba8Unorm | Bgra8Unorm => ("8-bit fixed (RGBA)", 8, 4),
+        Rgba8UnormSrgb | Bgra8UnormSrgb => ("8-bit fixed (sRGB)", 8, 4),
         Rgba16Unorm => ("16-bit fixed (RGBA)", 16, 8),
         Rgba16Float => ("16-bit float (RGBA)", 16, 8),
         Rgba32Float => ("32-bit float (RGBA)", 32, 16),

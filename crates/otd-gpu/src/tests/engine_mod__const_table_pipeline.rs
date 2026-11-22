@@ -11,5 +11,7 @@ void main() {
     fragColor = TDOutputSwizzle(vec4(K[0][1], 0.0, 0.0, 1.0));
 }
 ";
-        engine.user_pipeline(src, true).expect("pipeline");
+        engine
+            .user_pipeline(src, true, crate::texture::TOP_FORMAT)
+            .expect("pipeline");
     }

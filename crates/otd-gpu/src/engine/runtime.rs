@@ -75,7 +75,9 @@ impl TopEngine {
             if let Some(old) = self.sop_previews.remove(id) {
                 self.pool.release(old.output);
             }
-            let output = self.pool.acquire(&self.ctx.device, size, size);
+            let output = self
+                .pool
+                .acquire(&self.ctx.device, size, size, crate::texture::TOP_FORMAT);
             let depth = render3d::depth_texture(&self.ctx.device, size, size);
             self.sop_previews.insert(
                 id,
@@ -112,6 +114,7 @@ impl TopEngine {
             &description,
             &dummy,
             &|_| None,
+            crate::texture::TOP_FORMAT,
         );
         self.sop_previews.get_mut(id).unwrap().cache_key = key;
         self.passes_this_frame += 1;
@@ -256,7 +259,7 @@ impl TopEngine {
         self.nodes
             .values()
             .filter_map(|n| n.output.as_ref())
-            .map(|t| t.key.width as u64 * t.key.height as u64 * 8)
+            .map(|t| t.key.width as u64 * t.key.height as u64 * crate::texture::bytes_per_pixel(t.key.format))
             .sum()
     }
     pub fn presented(&self, graph: &Graph, id: NodeId) -> Option<&TopTexture> {
@@ -273,7 +276,66 @@ impl TopEngine {
             n.status = status;
         }
     }
-    pub(super) fn ensure_output(&mut self, id: NodeId, width: u32, height: u32) {
+    pub(super) fn output_format(&self, id: NodeId) -> wgpu::TextureFormat {
+        self.nodes
+            .get(id)
+            .and_then(|n| n.output.as_ref())
+            .map(|t| t.key.format)
+            .unwrap_or(crate::texture::TOP_FORMAT)
+    }
+    pub(super) fn input_format(
+        &self,
+        graph: &Graph,
+        node_id: NodeId,
+        index: usize,
+    ) -> Option<wgpu::TextureFormat> {
+        let src = graph.resolve_input_source(node_id, index)?;
+        Some(self.output(graph, src)?.key.format)
+    }
+    /// Pixel format for this cook. `useinput` takes `inherit` (the wired
+    /// input, or a Select/Feedback target). A format this GPU cannot render
+    /// and sample falls back to 8-bit fixed and says so on the node.
+    pub(super) fn resolve_format(
+        &mut self,
+        id: NodeId,
+        node: &otd_core::Node,
+        eval: &EvalContext,
+        inherit: Option<wgpu::TextureFormat>,
+    ) -> wgpu::TextureFormat {
+        let menu = node
+            .param("format")
+            .map(|p| p.eval(eval).as_str())
+            .unwrap_or_else(|| "useinput".into());
+        let wanted = crate::texture::format_from_menu(&menu, inherit);
+        let used = crate::texture::usable_top_format(&self.ctx.device, wanted);
+        self.note_format(id, wanted, used);
+        used
+    }
+    fn note_format(&mut self, id: NodeId, wanted: wgpu::TextureFormat, used: wgpu::TextureFormat) {
+        const PREFIX: &str = "Pixel format";
+        let _ = self.ensure_node_mut(id);
+        let note = (wanted != used).then(|| {
+            format!(
+                "{PREFIX} {} is not available on this GPU, so this TOP is 8-bit fixed",
+                crate::texture::format_label(wanted)
+            )
+        });
+        let current = self.nodes[id].status.as_deref();
+        if let Some(note) = note {
+            if current.is_none() || current.is_some_and(|s| s.starts_with(PREFIX)) {
+                self.nodes[id].status = Some(note);
+            }
+        } else if current.is_some_and(|s| s.starts_with(PREFIX)) {
+            self.nodes[id].status = None;
+        }
+    }
+    pub(super) fn ensure_output(
+        &mut self,
+        id: NodeId,
+        width: u32,
+        height: u32,
+        format: wgpu::TextureFormat,
+    ) {
         if !self.nodes.contains_key(id) {
             self.nodes.insert(id, NodeGpu::default());
         }
@@ -281,13 +343,13 @@ impl TopEngine {
             .nodes
             .get(id)
             .and_then(|n| n.output.as_ref())
-            .map(|t| t.key.width == width && t.key.height == height)
+            .map(|t| t.key.width == width && t.key.height == height && t.key.format == format)
             .unwrap_or(false);
         if matches {
             return;
         }
         let old = self.nodes.get_mut(id).and_then(|n| n.output.take());
-        let fresh = self.pool.acquire(&self.ctx.device, width, height);
+        let fresh = self.pool.acquire(&self.ctx.device, width, height, format);
         if let Some(n) = self.nodes.get_mut(id) {
             n.output = Some(fresh);
         }
@@ -316,7 +378,7 @@ impl TopEngine {
         // Pipeline lookup borrows self mutably; clone the handle out so the
         // bind group and the encoder can be touched afterwards.
         let pipeline = match pass.pipeline {
-            PipelineRef::Builtin(name) => self.builtin_pipeline(name)?.clone(),
+            PipelineRef::Builtin(name) => self.builtin_pipeline(name, pass.format)?.clone(),
             PipelineRef::Key(key) => self
                 .pipelines
                 .get(key)
@@ -437,6 +499,7 @@ impl TopEngine {
         }
 
         let target = self.nodes[id].output.as_ref().unwrap().view.clone();
+        let color_format = self.nodes[id].output.as_ref().unwrap().key.format;
         let depth = self.nodes[id].depth.as_ref().unwrap().2.clone();
         if self.renderer.is_none() {
             self.renderer = Some(Renderer::new(&self.ctx.device));
@@ -467,6 +530,7 @@ impl TopEngine {
             &description,
             &dummy,
             &|id| maps.get(&id).cloned(),
+            color_format,
         );
         self.passes_this_frame += 1;
         Ok(())

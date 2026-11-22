@@ -163,7 +163,7 @@ TouchDesigner is superb and closed. The gaps it leaves are the whole pitch:
 | | TouchDesigner | OpenTouchDesigner |
 |---|---|---|
 | **Linux** | no | yes |
-| **Resolution** | 1280×1280 on the free tier | uncapped, 16-bit float throughout |
+| **Resolution** | 1280×1280 on the free tier | uncapped, 8-bit fixed by default |
 | **Project format** | binary `.toe` | **text, diffable, mergeable** |
 | **Headless** | no | `otd run` on a server with no display |
 | **Source** | closed | MIT |
@@ -426,8 +426,8 @@ not stop the render.
 **TOPs** (`otd-gpu`) — Constant, Noise, Ramp, Circle, Rectangle, Text, GLSL, Level,
 Transform, Blur, Edge, Threshold, HSV Adjust, Chroma Key, Lookup, Flip, Mirror,
 Math, Displace, Composite, Switch, Resolution, Cache, Select, Null, Out,
-Feedback, Movie File In, Movie File Out, Video Device In. All 16-bit float, no
-resolution cap. One
+Feedback, Movie File In, Movie File Out, Video Device In. 8-bit fixed by
+default, with the Pixel Format menu on each TOP, and no resolution cap. One
 command encoder per frame; transient textures are pooled and node outputs are
 retained for as long as their cache is valid.
 

@@ -100,6 +100,59 @@ use super::*;
         assert_eq!(p[0], 255);
         assert!((p[1] as i32 - 128).abs() <= 2, "green was {}", p[1]);
         assert_eq!(p[2], 0);
+        assert_eq!(tex.key.format, wgpu::TextureFormat::Rgba8Unorm);
+    }
+
+    #[test]
+    fn pixel_format_menu_selects_the_texture() {
+        let ctx = gpu_or_skip!();
+        let mut engine = TopEngine::new(ctx.clone());
+        let reg = ops::registry();
+        let mut graph = Graph::new();
+        let root = graph.root();
+        let c = graph
+            .create(root, reg.get("constantTOP").unwrap(), None)
+            .unwrap();
+        let level = graph
+            .create(root, reg.get("levelTOP").unwrap(), None)
+            .unwrap();
+        graph
+            .set_param(c, "color", Value::Vec4([1.0, 0.0, 0.0, 1.0]))
+            .unwrap();
+        graph.set_param(c, "resw", Value::Int(4)).unwrap();
+        graph.set_param(c, "resh", Value::Int(4)).unwrap();
+        graph
+            .set_param(c, "format", Value::Str("rgba16float".into()))
+            .unwrap();
+        graph.connect(c, level, 0).unwrap();
+        graph
+            .set_param(level, "brightness", Value::Float(2.0))
+            .unwrap();
+
+        let mut cook = CookEngine::new();
+        engine.begin_frame();
+        cook.pull(&graph, level, &CookContext::default(), &mut engine)
+            .unwrap();
+        engine.end_frame();
+
+        let src = engine.output(&graph, c).unwrap();
+        assert_eq!(src.key.format, wgpu::TextureFormat::Rgba16Float);
+        let inherited = engine.output(&graph, level).unwrap();
+        assert_eq!(inherited.key.format, wgpu::TextureFormat::Rgba16Float);
+        let (_, _, rgba) = read_pixels_rgba_f32(&ctx, inherited).unwrap();
+        assert!((rgba[0] - 2.0).abs() < 0.02, "16-bit red was {}", rgba[0]);
+
+        graph
+            .set_param(level, "format", Value::Str("rgba8fixed".into()))
+            .unwrap();
+        engine.begin_frame();
+        cook.pull(&graph, level, &CookContext::default(), &mut engine)
+            .unwrap();
+        engine.end_frame();
+        let eight = engine.output(&graph, level).unwrap().clone();
+        assert_eq!(eight.key.format, wgpu::TextureFormat::Rgba8Unorm);
+        let (_, _, rgba) = read_pixels_rgba_f32(&ctx, &eight).unwrap();
+        assert!((rgba[0] - 1.0).abs() < 0.01, "8-bit red was {}", rgba[0]);
     }
 
     #[test]

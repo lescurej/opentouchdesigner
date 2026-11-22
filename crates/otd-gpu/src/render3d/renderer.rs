@@ -1,14 +1,13 @@
 use super::scene::triangle_edges;
 use super::types::{DEPTH_FORMAT, SceneDescription, SceneUniforms};
 use crate::scene;
-use crate::texture::TOP_FORMAT;
 use otd_core::NodeId;
 use wgpu::util::DeviceExt;
 
 // ------------------------------------------------------------- the pass
 
 pub struct Renderer {
-    pipelines: std::collections::HashMap<(bool, u8), wgpu::RenderPipeline>,
+    pipelines: std::collections::HashMap<(bool, u8, wgpu::TextureFormat), wgpu::RenderPipeline>,
     layout: wgpu::BindGroupLayout,
     pipeline_layout: wgpu::PipelineLayout,
     module: wgpu::ShaderModule,
@@ -87,6 +86,7 @@ impl Renderer {
         device: &wgpu::Device,
         lines: bool,
         cull: Option<wgpu::Face>,
+        color_format: wgpu::TextureFormat,
     ) -> &wgpu::RenderPipeline {
         let key = (
             lines,
@@ -95,6 +95,7 @@ impl Renderer {
                 Some(wgpu::Face::Front) => 1,
                 None => 2,
             },
+            color_format,
         );
         self.pipelines.entry(key).or_insert_with(|| {
             device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
@@ -143,7 +144,7 @@ impl Renderer {
                     entry_point: Some("fs_main"),
                     compilation_options: Default::default(),
                     targets: &[Some(wgpu::ColorTargetState {
-                        format: TOP_FORMAT,
+                        format: color_format,
                         blend: None,
                         write_mask: wgpu::ColorWrites::ALL,
                     })],
@@ -165,6 +166,7 @@ impl Renderer {
         description: &SceneDescription,
         dummy_texture: &wgpu::TextureView,
         map_of: &dyn Fn(NodeId) -> Option<wgpu::TextureView>,
+        color_format: wgpu::TextureFormat,
     ) {
         // Buffers and bind groups are built before the pass, because a render
         // pass borrows the encoder for its whole life.
@@ -308,7 +310,7 @@ impl Renderer {
         // Pipelines are created up front for the same borrow reason.
         let pipelines: Vec<wgpu::RenderPipeline> = prepared
             .iter()
-            .map(|p| self.pipeline(device, p.lines, p.cull).clone())
+            .map(|p| self.pipeline(device, p.lines, p.cull, color_format).clone())
             .collect();
 
         let bg = description.background;

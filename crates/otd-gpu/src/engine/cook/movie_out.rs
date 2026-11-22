@@ -22,7 +22,8 @@ impl TopEngine {
     ) -> Result<(), CookError> {
         let input_size = self.input_size(graph, id, 0).unwrap_or(FALLBACK_SIZE);
         let (width, height) = ops::movie_output_dimensions(node, eval, input_size);
-        self.ensure_output(id, width, height);
+        let format = self.resolve_format(id, node, eval, self.input_format(graph, id, 0));
+        self.ensure_output(id, width, height, format);
         let in0 = self.input_view(graph, id, 0);
         let out = self.nodes[id].output.as_ref().unwrap().view.clone();
         let nearest = ops::movie_sampler_nearest(node, eval);
@@ -50,6 +51,7 @@ impl TopEngine {
             in0: &in0,
             in1: &dummy,
             nearest,
+            format,
         })?;
         self.cook_movie_out(id, node, eval);
         Ok(())
@@ -151,6 +153,7 @@ impl TopEngine {
             in0: &source_view,
             in1: &dummy,
             nearest: false,
+            format: self.output_format(id),
         })
     }
     pub(in crate::engine) fn cook_movie_out(&mut self, id: NodeId, node: &otd_core::Node, eval: &EvalContext) {

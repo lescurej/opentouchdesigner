@@ -26,6 +26,7 @@ impl TopEngine {
         label: &str,
     ) -> Result<CookOutput, CookError> {
         let node = graph.get(id).ok_or(CookError::NoSuchNode)?;
+        let format = self.resolve_format(id, node, eval, None);
         let kind = video_in_kind(&node.op_type).expect("cook_video on a video TOP");
         let live = kind != VideoInKind::File;
         let get = |key: &str| node.param(key).map(|p| p.eval(eval));
@@ -87,7 +88,7 @@ impl TopEngine {
                 && !playing
                 && self.videos.get(id).is_none()
             {
-                self.ensure_output(id, fallback.0, fallback.1);
+                self.ensure_output(id, fallback.0, fallback.1, format);
                 return self
                     .clear_to_black(id, ctx, label)
                     .map(|_| CookOutput::Updated);
@@ -98,7 +99,7 @@ impl TopEngine {
             // fallback size, so a downstream chain still has a shape.
             self.release_video(id);
             self.set_node_status(id, None);
-            self.ensure_output(id, fallback.0, fallback.1);
+            self.ensure_output(id, fallback.0, fallback.1, format);
             return self
                 .clear_to_black(id, ctx, label)
                 .map(|_| CookOutput::Updated);
@@ -177,7 +178,7 @@ impl TopEngine {
                 }
                 Err(e) => {
                     self.set_node_status(id, Some(e));
-                    self.ensure_output(id, fallback.0, fallback.1);
+                    self.ensure_output(id, fallback.0, fallback.1, format);
                     return self
                         .clear_to_black(id, ctx, label)
                         .map(|_| CookOutput::Updated);
@@ -346,7 +347,7 @@ impl TopEngine {
             // patch, not an error — unless the worker reported why not.
             let problem = self.videos[id].problem();
             self.set_node_status(id, problem);
-            self.ensure_output(id, fallback.0, fallback.1);
+            self.ensure_output(id, fallback.0, fallback.1, format);
             return self
                 .clear_to_black(id, ctx, label)
                 .map(|_| CookOutput::Updated);
@@ -364,7 +365,7 @@ impl TopEngine {
         // that has finished looks finished.
         let out_size = ops::movie_output_dimensions(node, eval, (frame.width, frame.height));
         if ended_message {
-            self.ensure_output(id, out_size.0, out_size.1);
+            self.ensure_output(id, out_size.0, out_size.1, format);
             return self
                 .clear_to_black(id, ctx, label)
                 .map(|_| CookOutput::Updated);
@@ -385,13 +386,13 @@ impl TopEngine {
         }
 
         if self.nodes[id].upload.is_none() {
-            self.ensure_output(id, out_size.0, out_size.1);
+            self.ensure_output(id, out_size.0, out_size.1, format);
             return self
                 .clear_to_black(id, ctx, label)
                 .map(|_| CookOutput::Updated);
         }
 
-        self.ensure_output(id, out_size.0, out_size.1);
+        self.ensure_output(id, out_size.0, out_size.1, format);
         let source_view = self.nodes[id].upload.as_ref().unwrap().view.clone();
         let out = self.nodes[id].output.as_ref().unwrap().view.clone();
         let nearest = ops::movie_sampler_nearest(node, eval);
@@ -419,6 +420,7 @@ impl TopEngine {
             in0: &source_view,
             in1: &dummy,
             nearest,
+            format,
         })
         .map(|_| CookOutput::Updated)
     }

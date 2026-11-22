@@ -22,7 +22,7 @@ pub mod video;
 pub use context::GpuContext;
 pub use engine::TopEngine;
 pub use render3d::OrbitCamera;
-pub use texture::{TOP_FORMAT, TopTexture};
+pub use texture::{optional_top_features, TOP_FORMAT, TopTexture};
 
 use otd_core::OpRegistry;
 
@@ -47,16 +47,14 @@ pub fn read_pixels_rgba8(
     Ok((w, h, out))
 }
 
-/// The same copy, keeping the full 16-bit float range.
+/// The same copy, in the texture's own pixel format, expanded to f32.
 ///
-/// TOPs are `Rgba16Float` throughout — that is the headline the README makes —
-/// so anything that reads pixels back in order to *compute* with them, rather
-/// than to write a PNG, has to see the values that are actually there.
-/// A TOP to CHOP that clamped to 0..1 would quietly destroy the HDR range the
-/// rest of the pipeline goes to some trouble to keep.
+/// An 8-bit TOP quantizes. A 16-bit or 32-bit float TOP keeps values outside
+/// 0..1, which is what a TOP to CHOP has to see.
 pub struct PendingPixelReadback {
     width: u32,
     height: u32,
+    format: wgpu::TextureFormat,
     unpadded: u64,
     padded: u64,
     buffer: wgpu::Buffer,
@@ -68,7 +66,8 @@ pub fn start_read_pixels_rgba_f32(
     tex: &TopTexture,
 ) -> Result<PendingPixelReadback, String> {
     let (w, h) = (tex.key.width, tex.key.height);
-    let unpadded = w as u64 * 8;
+    let bpp = texture::bytes_per_pixel(tex.key.format);
+    let unpadded = w as u64 * bpp;
     let padded = unpadded.div_ceil(256) * 256;
 
     let buffer = ctx.device.create_buffer(&wgpu::BufferDescriptor {
@@ -115,6 +114,7 @@ pub fn start_read_pixels_rgba_f32(
     Ok(PendingPixelReadback {
         width: w,
         height: h,
+        format: tex.key.format,
         unpadded,
         padded,
         buffer,
@@ -134,12 +134,10 @@ fn decode_readback_rgba_f32(
     let mut out = Vec::with_capacity((w * h * 4) as usize);
     for y in 0..h as usize {
         let row = &data[y * padded as usize..y * padded as usize + unpadded as usize];
+        let bpp = texture::bytes_per_pixel(pending.format) as usize;
         for x in 0..w as usize {
-            for c in 0..4 {
-                let i = x * 8 + c * 2;
-                let bits = u16::from_le_bytes([row[i], row[i + 1]]);
-                out.push(f16_to_f32(bits));
-            }
+            let texel = &row[x * bpp..x * bpp + bpp];
+            out.extend_from_slice(&decode_texel(pending.format, texel));
         }
     }
     drop(data);
@@ -179,6 +177,73 @@ pub fn read_pixels_rgba_f32(
         if let Some(done) = poll_pixel_readback(ctx, &mut pending)? {
             return Ok(done);
         }
+    }
+}
+
+fn decode_texel(format: wgpu::TextureFormat, texel: &[u8]) -> [f32; 4] {
+    use wgpu::TextureFormat::*;
+    match format {
+        Rgba8Unorm => {
+            let c = |i: usize| texel[i] as f32 / 255.0;
+            [c(0), c(1), c(2), c(3)]
+        }
+        Rgba8UnormSrgb => {
+            let c = |i: usize| srgb_to_linear(texel[i] as f32 / 255.0);
+            [c(0), c(1), c(2), texel[3] as f32 / 255.0]
+        }
+        Rgba16Unorm => {
+            let c = |i: usize| u16::from_le_bytes([texel[i], texel[i + 1]]) as f32 / 65535.0;
+            [c(0), c(2), c(4), c(6)]
+        }
+        Rgba16Float => {
+            let c = |i: usize| f16_to_f32(u16::from_le_bytes([texel[i], texel[i + 1]]));
+            [c(0), c(2), c(4), c(6)]
+        }
+        Rgba32Float => {
+            let c = |i: usize| f32::from_le_bytes(texel[i..i + 4].try_into().unwrap());
+            [c(0), c(4), c(8), c(12)]
+        }
+        Rgb10a2Unorm => {
+            let packed = u32::from_le_bytes(texel.try_into().unwrap());
+            [
+                (packed & 0x3ff) as f32 / 1023.0,
+                ((packed >> 10) & 0x3ff) as f32 / 1023.0,
+                ((packed >> 20) & 0x3ff) as f32 / 1023.0,
+                ((packed >> 30) & 0x3) as f32 / 3.0,
+            ]
+        }
+        Rg11b10Ufloat => {
+            let packed = u32::from_le_bytes(texel.try_into().unwrap());
+            [
+                unpack_ufloat(packed & 0x7ff, 6),
+                unpack_ufloat((packed >> 11) & 0x7ff, 6),
+                unpack_ufloat((packed >> 22) & 0x3ff, 5),
+                1.0,
+            ]
+        }
+        _ => [0.0, 0.0, 0.0, 1.0],
+    }
+}
+
+fn srgb_to_linear(c: f32) -> f32 {
+    if c <= 0.04045 {
+        c / 12.92
+    } else {
+        ((c + 0.055) / 1.055).powf(2.4)
+    }
+}
+
+fn unpack_ufloat(bits: u32, mantissa_bits: u32) -> f32 {
+    let exp = bits >> mantissa_bits;
+    let mant = bits & ((1 << mantissa_bits) - 1);
+    if exp == 0 {
+        let scale = 2.0f32.powi(1 - 15);
+        (mant as f32 / (1u32 << mantissa_bits) as f32) * scale
+    } else if exp == 31 {
+        if mant == 0 { f32::INFINITY } else { f32::NAN }
+    } else {
+        let scale = 2.0f32.powi(exp as i32 - 15);
+        (1.0 + mant as f32 / (1u32 << mantissa_bits) as f32) * scale
     }
 }
 

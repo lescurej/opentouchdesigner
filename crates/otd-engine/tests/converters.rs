@@ -250,9 +250,10 @@ fn a_top_reads_back_as_channels_one_frame_behind() {
     let r = rig.chan(to_chop, "r");
     let g = rig.chan(to_chop, "g");
     assert_eq!(r.len(), 1);
-    // 16-bit float, so exact equality is the wrong assertion to make.
-    assert!((r[0] - 0.25).abs() < 1e-3, "r was {}", r[0]);
-    assert!((g[0] - 0.5).abs() < 1e-3, "g was {}", g[0]);
+    // 8-bit fixed by default, so a channel is quantized to 1/255.
+    let step = 1.0 / 255.0;
+    assert!((r[0] - 0.25).abs() <= step, "r was {}", r[0]);
+    assert!((g[0] - 0.5).abs() <= step, "g was {}", g[0]);
 }
 
 #[test]

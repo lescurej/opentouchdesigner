@@ -36,7 +36,7 @@ impl GpuContext {
         let (device, queue) = adapter
             .request_device(&wgpu::DeviceDescriptor {
                 label: Some("otd headless device"),
-                required_features: wgpu::Features::empty(),
+                required_features: crate::texture::optional_top_features(&adapter),
                 required_limits: wgpu::Limits::default(),
                 memory_hints: wgpu::MemoryHints::Performance,
                 experimental_features: wgpu::ExperimentalFeatures::disabled(),
