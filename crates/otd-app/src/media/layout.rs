@@ -1,6 +1,6 @@
 use crate::app::OtdApp;
 
-const MAX_NAME: usize = 20;
+pub(super) const MAX_NAME: usize = 20;
 
 pub(crate) fn sanitise(hint: &str) -> Option<String> {
     let mut out = String::new();

@@ -4,7 +4,7 @@ use otd_core::{NodeId, Value};
 
 use crate::app::OtdApp;
 
-use super::classify::{classify, DropKind, AUDIO_EXT, IMAGE_EXT, MOVIE_EXT};
+use super::classify::{classify, DropKind, AUDIO_EXT, CHOP_EXT, IMAGE_EXT, MOVIE_EXT, SOP_EXT};
 use super::layout::default_pos;
 use super::routing::{accept, create_named, stored_path};
 
@@ -108,12 +108,16 @@ pub fn import_dialog(app: &mut OtdApp) {
     all.extend_from_slice(IMAGE_EXT);
     all.extend_from_slice(MOVIE_EXT);
     all.extend_from_slice(AUDIO_EXT);
+    all.extend_from_slice(CHOP_EXT);
+    all.extend_from_slice(SOP_EXT);
     let picked = rfd::FileDialog::new()
         .set_title("Import media")
-        .add_filter("Movies, images and audio", &all)
+        .add_filter("Movies, images, audio, channel clips and meshes", &all)
         .add_filter("Movies", MOVIE_EXT)
         .add_filter("Images", IMAGE_EXT)
         .add_filter("Audio", AUDIO_EXT)
+        .add_filter("Channel clips", CHOP_EXT)
+        .add_filter("Meshes", SOP_EXT)
         .add_filter("Anything", &["*"])
         .pick_files();
     if let Some(paths) = picked {
@@ -131,7 +135,7 @@ pub fn add_webcam(app: &mut OtdApp) {
     }
 }
 
-const ADD_OP_FAMILIES: [otd_core::Family; 6] = [
+pub(super) const ADD_OP_FAMILIES: [otd_core::Family; 6] = [
     otd_core::Family::Top,
     otd_core::Family::Chop,
     otd_core::Family::Sop,
@@ -140,7 +144,7 @@ const ADD_OP_FAMILIES: [otd_core::Family; 6] = [
     otd_core::Family::Comp,
 ];
 
-fn op_wires_after(def: &otd_core::OpDef, src: otd_core::Family) -> bool {
+pub(super) fn op_wires_after(def: &otd_core::OpDef, src: otd_core::Family) -> bool {
     if def.inputs.is_empty() {
         return true;
     }
@@ -227,6 +231,8 @@ pub fn pick_for(op_type: &str, key: &str) -> Option<std::path::PathBuf> {
     let dialog = rfd::FileDialog::new().set_title("Choose a file");
     let dialog = match (op_type, key) {
         (otd_chop::io::AUDIO_FILE, _) => dialog.add_filter("Audio (WAV)", &["wav"]),
+        (otd_chop::io::FILE_IN, _) => dialog.add_filter("Channel clip", CHOP_EXT),
+        ("fileinSOP" | "importselectSOP", _) => dialog.add_filter("Mesh", SOP_EXT),
         (_, "font") => dialog.add_filter("Font", &["ttf", "otf"]),
         (otd_gpu::ops::MOVIE_IN, _) => {
             let mut all: Vec<&str> = Vec::new();

@@ -112,8 +112,8 @@ pub fn accept(app: &mut OtdApp, paths: &[PathBuf], at: Option<egui::Pos2>) {
 
     if !skipped.is_empty() {
         app.document.status = format!(
-            "ignored {} — movies, images, audio, shaders, tables, fonts, .otd, .otdc, .tox and \
-             .toe are what this reads",
+            "ignored {} — movies, images, audio, .bclip, .och, .obj, .tog, shaders, tables, \
+             fonts, .otd, .otdc, .tox and .toe are what this reads",
             skipped.join(", ")
         );
     } else if added > 1 {
@@ -156,21 +156,27 @@ pub(crate) fn add_one(app: &mut OtdApp, path: &Path, pos: egui::Vec2) -> Option<
         DropKind::Audio => {
             let id = create_named(app, otd_chop::io::AUDIO_FILE, pos, &stem)?;
             let _ = app.graph.set_param(id, "file", Value::Str(stored));
-            app.document.status = if path
-                .extension()
-                .map(|e| e.eq_ignore_ascii_case("wav"))
-                .unwrap_or(false)
-            {
-                format!(
-                    "{} — drag a channel from the parameter panel onto any parameter",
-                    app.graph.node(id).name
-                )
-            } else {
-                format!(
-                    "{}: Audio File In reads WAV only — convert it, or use the movie's own audio",
-                    app.graph.node(id).name
-                )
-            };
+            app.document.status = format!(
+                "{} — drag a channel from the parameter panel onto any parameter",
+                app.graph.node(id).name
+            );
+            Some(id)
+        }
+        DropKind::Channels => {
+            let id = create_named(app, otd_chop::io::FILE_IN, pos, &stem)?;
+            let _ = app.graph.set_param(id, "file", Value::Str(stored));
+            app.graph.node_mut(id).flags.viewer = true;
+            app.document.status = format!(
+                "{} — drag a channel from the parameter panel onto any parameter",
+                app.graph.node(id).name
+            );
+            Some(id)
+        }
+        DropKind::Geometry => {
+            let id = create_named(app, "fileinSOP", pos, &stem)?;
+            let _ = app.graph.set_param(id, "file", Value::Str(stored));
+            app.graph.node_mut(id).flags.viewer = true;
+            app.document.status = format!("{} — mesh from the file", app.graph.node(id).name);
             Some(id)
         }
         DropKind::Component => {
@@ -239,6 +245,8 @@ fn retarget(app: &mut OtdApp, target: NodeId, path: &Path) -> bool {
         (op_type.as_str(), kind),
         (otd_gpu::ops::MOVIE_IN, DropKind::Image | DropKind::Movie)
             | (otd_chop::io::AUDIO_FILE, DropKind::Audio)
+            | (otd_chop::io::FILE_IN, DropKind::Channels)
+            | ("fileinSOP" | "importselectSOP", DropKind::Geometry)
     );
     if takes_file {
         app.edit("set file");
@@ -257,10 +265,10 @@ fn retarget(app: &mut OtdApp, target: NodeId, path: &Path) -> bool {
         return true;
     }
 
-    let wanted = if kind == DropKind::Audio {
-        otd_core::Family::Chop
-    } else {
-        otd_core::Family::Top
+    let wanted = match kind {
+        DropKind::Audio | DropKind::Channels => otd_core::Family::Chop,
+        DropKind::Geometry => otd_core::Family::Sop,
+        _ => otd_core::Family::Top,
     };
     let node = app.graph.node(target);
     let slot = node.inputs.iter().enumerate().position(|(i, s)| {

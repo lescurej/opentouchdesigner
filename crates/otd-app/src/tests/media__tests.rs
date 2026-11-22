@@ -1,12 +1,20 @@
-use super::*;
+use std::path::Path;
 
-use super::*;
+use super::classify::{classify, DropKind};
+use super::drop::{op_wires_after, ADD_OP_FAMILIES};
+use super::layout::{sanitise, MAX_NAME};
 
     #[test]
     fn extensions_choose_the_operator() {
         assert_eq!(classify(Path::new("a/b/clip.MP4")), DropKind::Movie);
         assert_eq!(classify(Path::new("still.png")), DropKind::Image);
         assert_eq!(classify(Path::new("loop.wav")), DropKind::Audio);
+        assert_eq!(classify(Path::new("wave.bclip")), DropKind::Channels);
+        assert_eq!(classify(Path::new("wave.BCLP")), DropKind::Channels);
+        assert_eq!(classify(Path::new("capture.och")), DropKind::Channels);
+        assert_eq!(classify(Path::new("mesh.obj")), DropKind::Geometry);
+        assert_eq!(classify(Path::new("mesh.TOG")), DropKind::Geometry);
+        assert_eq!(classify(Path::new("locked.data")), DropKind::Geometry);
         assert_eq!(classify(Path::new("show.otd")), DropKind::Project);
         assert_eq!(classify(Path::new("thing.otdc")), DropKind::Component);
         assert_eq!(classify(Path::new("warp.fs")), DropKind::Isf);
@@ -71,6 +79,9 @@ use super::*;
             (otd_gpu::ops::GLSL, &["language", "source"]),
             (otd_gpu::ops::TEXT, &["font", "text"]),
             (otd_chop::io::AUDIO_FILE, &["file"]),
+            (otd_chop::io::FILE_IN, &["file"]),
+            ("fileinSOP", &["file"]),
+            ("importselectSOP", &["file"]),
             (otd_dat::ops::TABLE, &["text", "delimiter"]),
             (otd_dat::ops::TEXT, &["text"]),
         ];
