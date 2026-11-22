@@ -3298,7 +3298,6 @@ name = "otd-sop"
 version = "0.1.0"
 dependencies = [
  "otd-core",
- "otd-td",
  "slotmap",
 ]
 

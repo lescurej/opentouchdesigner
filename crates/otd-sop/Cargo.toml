@@ -11,8 +11,5 @@ build = "build.rs"
 otd-core = { workspace = true }
 slotmap = "1.1.1"
 
-[dev-dependencies]
-otd-td = { workspace = true }
-
 [lints]
 workspace = true
