@@ -13,15 +13,15 @@ impl eframe::App for OtdApp {
         if ctx.current_pass_index() > 0 {
             return;
         }
-        crate::macos_open::install_once();
+        #[cfg(target_os = "macos")]
+        self.poll_macos_open_files();
+        #[cfg(not(target_os = "macos"))]
         self.run_pending_launch();
         crate::app::file_dialog::note_host(self, frame);
         let dialog_started = std::time::Instant::now();
         crate::app::file_dialog::poll(self, ctx);
         self.frame_perf_probe.poll_async_ms = dialog_started.elapsed().as_secs_f64() * 1000.0;
         crate::dat_external::poll_external_edits(self);
-        #[cfg(target_os = "macos")]
-        self.poll_macos_open_files();
         self.sync_viewport_playback(ctx);
         let now = std::time::Instant::now();
         let gap_ms = now
