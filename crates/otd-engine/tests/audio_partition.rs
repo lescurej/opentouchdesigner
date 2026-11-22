@@ -98,10 +98,7 @@ fn a_viewed_operator_keeps_frame_cooking_for_its_viewer() {
     graph.node_mut(rep).flags.viewer = true;
     let part = partition_audio_domain(&graph, 1);
     assert!(!skip_frame_chop_cook(&part, true, osc));
-    assert!(
-        skip_frame_chop_cook(&part, true, rep),
-        "a sink never sends from the frame"
-    );
+    assert!(!skip_frame_chop_cook(&part, true, rep));
 }
 
 #[test]

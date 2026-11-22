@@ -1,6 +1,5 @@
 use std::collections::HashSet;
 
-use otd_chop::ops::is_rt_audio_sink;
 use otd_chop::rt::wiring::{rt_inputs, rt_sinks, runs_on_worker};
 use otd_core::{Connector, Graph, NodeId};
 
@@ -60,7 +59,7 @@ fn frame_readers(graph: &Graph, audio_nodes: &HashSet<NodeId>) -> HashSet<NodeId
         }
     }
     for id in audio_nodes {
-        if graph.node(*id).flags.viewer && !is_rt_audio_sink(&graph.node(*id).op_type) {
+        if graph.node(*id).flags.viewer {
             read.insert(*id);
         }
     }

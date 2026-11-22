@@ -91,6 +91,11 @@ pub(crate) fn cook_reaper_out(c: &mut ChopCtx) -> ChopData {
     let input = c.input(0).clone();
     let path = c.path.to_string();
 
+    if c.io.rt_audio_armed() {
+        c.io.reaper_out.remove(&path);
+        return input;
+    }
+
     if !c.b("active") || input.num_channels() == 0 {
         c.io.reaper_out.remove(&path);
         return input;
