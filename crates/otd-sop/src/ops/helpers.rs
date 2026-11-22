@@ -33,7 +33,7 @@ pub(crate) fn load_geometry_path(path: &std::path::Path) -> Geometry {
         .to_ascii_lowercase();
     match ext.as_str() {
         "obj" => crate::obj::load(path, "").unwrap_or_default(),
-        "data" => crate::btog::load(path).unwrap_or_default(),
+        "tog" | "data" => crate::btog::load(path).unwrap_or_default(),
         _ => {
             if let Ok(bytes) = std::fs::read(path) {
                 if crate::btog::is_btog(&bytes) {

@@ -9,7 +9,7 @@ use super::{SopCtx, SopSpec, spec as sop_spec};
 
 pub(crate) fn params() -> IndexMap<String, Param> {
     params! {
-        "file" => Param::str("").with_label("File (.obj / .data)").as_file_ref(),
+        "file" => Param::str("").with_label("File (.obj, .tog, .data)").as_file_ref(),
         "geometry" => Param::str("").with_label("Geometry"),
         "mergeinput" => Param::bool(false).with_label("Merge Input"),
     }

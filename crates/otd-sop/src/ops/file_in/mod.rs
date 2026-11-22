@@ -10,7 +10,7 @@ pub const TYPE_NAME: &str = "fileinSOP";
 
 pub(crate) fn params() -> IndexMap<String, Param> {
     params! {
-        "file" => Param::str("").with_label("File (.obj / .data)").as_file_ref(),
+        "file" => Param::str("").with_label("File (.obj, .tog, .data)").as_file_ref(),
     }
 }
 
@@ -31,7 +31,7 @@ pub fn spec() -> SopSpec {
         TYPE_NAME,
         "File In",
         &[],
-        "Load triangle mesh from a Wavefront .obj file.",
+        "Load a mesh from a .obj, .tog or .data file.",
         params,
         cook,
     )

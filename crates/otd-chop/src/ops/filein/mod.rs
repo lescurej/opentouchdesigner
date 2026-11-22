@@ -11,7 +11,7 @@ use super::ChopSpec;
 
 pub(crate) fn params() -> IndexMap<String, Param> {
     params! {
-        "file" => Param::str("").with_label("File (.och)").as_file_ref(),
+        "file" => Param::str("").with_label("File (.bclip, .och)").as_file_ref(),
     }
 }
 

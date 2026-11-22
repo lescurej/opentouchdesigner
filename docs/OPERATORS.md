@@ -167,7 +167,7 @@ Generated from the operator registry — the same table the editor builds its me
 - [colorSOP](#color--colorsop) — Set the colour carried by every point.
 - [copySOP](#copy--copysop) — Stamp copies with a compounding transform.
 - [facetSOP](#facet--facetsop) — Recompute normals from the triangles.
-- [fileinSOP](#file-in--fileinsop) — Load triangle mesh from a Wavefront .obj file.
+- [fileinSOP](#file-in--fileinsop) — Load a mesh from a .obj, .tog or .data file.
 - [gridSOP](#grid--gridsop) — A flat grid of quads — the usual thing to displace.
 - [importselectSOP](#import-select--importselectsop) — Load one object/group from a .obj, optionally merged with the input.
 - [inSOP](#in--insop) — A geometry input on this component's node.
@@ -804,7 +804,7 @@ Load a .och or .bclip channel file.
 
 | Parameter | Name | Default | Range |
 |---|---|---|---|
-| File (.och) | `file` | *(empty)* |  |
+| File (.bclip, .och) | `file` | *(empty)* |  |
 
 ### File Out — `fileoutCHOP`
 
@@ -3006,13 +3006,13 @@ Recompute normals from the triangles.
 
 ### File In — `fileinSOP`
 
-Load triangle mesh from a Wavefront .obj file.
+Load a mesh from a .obj, .tog or .data file.
 
 *No inputs — this is a generator.*
 
 | Parameter | Name | Default | Range |
 |---|---|---|---|
-| File (.obj / .data) | `file` | *(empty)* |  |
+| File (.obj, .tog, .data) | `file` | *(empty)* |  |
 
 ### Grid — `gridSOP`
 
@@ -3036,7 +3036,7 @@ Load one object/group from a .obj, optionally merged with the input.
 
 | Parameter | Name | Default | Range |
 |---|---|---|---|
-| File (.obj / .data) | `file` | *(empty)* |  |
+| File (.obj, .tog, .data) | `file` | *(empty)* |  |
 | Geometry | `geometry` | *(empty)* |  |
 | Merge Input | `mergeinput` | `false` |  |
 
