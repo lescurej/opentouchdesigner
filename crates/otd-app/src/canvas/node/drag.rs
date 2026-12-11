@@ -4,7 +4,8 @@ use crate::app::OtdApp;
 
 pub(crate) fn node_drag_group(app: &OtdApp, primary: NodeId) -> Vec<NodeId> {
     let mut ids: Vec<NodeId> = if app.is_selected(primary) && app.canvas.selection.len() > 1 {
-        app.canvas.selection
+        app.canvas
+            .selection
             .iter()
             .copied()
             .filter(|n| app.graph.contains(*n) && !app.graph.node(*n).flags.lock)

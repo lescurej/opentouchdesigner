@@ -5,7 +5,6 @@ mod perform;
 mod roots;
 mod thumbs;
 
-
 const VIEWER_THUMB_MAX: u32 = 320;
 const VIEWER_THUMB_MAX_PLAYING: u32 = 192;
 
@@ -60,10 +59,9 @@ impl OtdApp {
         if !self.graph.contains(self.canvas.current) {
             return false;
         }
-        for bg in crate::canvas::comp_display::background_display_nodes(
-            &self.graph,
-            self.canvas.current,
-        ) {
+        for bg in
+            crate::canvas::comp_display::background_display_nodes(&self.graph, self.canvas.current)
+        {
             if bg == id {
                 return true;
             }
@@ -76,8 +74,7 @@ impl OtdApp {
         false
     }
 
-    pub(crate) fn audio_latency_ms(&self) -> u32 {
-        self.settings.audio_latency_ms
+    pub(crate) fn audio_ring_buffers(&self) -> u32 {
+        self.settings.audio_ring_buffers
     }
 }
-

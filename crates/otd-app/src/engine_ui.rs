@@ -2,7 +2,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use otd_core::{CookContext, Graph, NodeId, OpRegistry};
-use otd_engine::{FrameConfig, FrameResult, PlaybackState, ProjectRuntime, TickHint};
+use otd_engine::{CookHint, FrameConfig, FrameResult, PlaybackState, ProjectRuntime};
 use otd_gpu::GpuContext;
 
 pub struct UiEngine {
@@ -26,7 +26,7 @@ impl UiEngine {
         &mut self,
         graph: &mut Graph,
         time: &mut CookContext,
-        hint: TickHint,
+        hint: CookHint,
     ) -> (FrameResult, PlaybackState) {
         let now = Instant::now();
         let wall_dt = (now - self.last_tick).as_secs_f64().max(1e-6);
@@ -35,15 +35,13 @@ impl UiEngine {
         let mut rt = self.runtime.lock().expect("engine runtime lock");
         rt.graph.clone_from(graph);
         rt.time.clone_from(time);
-        rt.graph_shared.refresh_generation();
         let mut playback = hint.playback;
         let result = rt.tick_frame(
             FrameConfig {
                 dt,
                 roots: hint.roots,
-                audio_latency_ms: hint.audio_latency_ms,
+                audio_ring_buffers: hint.audio_ring_buffers,
                 input: hint.input,
-                display_blits: hint.display_blits,
                 defer_gpu_submit: hint.playback.playing,
                 max_time_slice_ms: hint.max_time_slice_ms,
                 advance_timeline: hint.advance_timeline,

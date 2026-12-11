@@ -12,8 +12,19 @@ impl OtdApp {
     }
 
     pub fn select_all(&mut self) {
-        self.canvas.selection = self.graph.node(self.canvas.current).children.iter().copied().collect();
-        if !self.canvas.selected.map(|s| self.canvas.selection.contains(&s)).unwrap_or(false) {
+        self.canvas.selection = self
+            .graph
+            .node(self.canvas.current)
+            .children
+            .iter()
+            .copied()
+            .collect();
+        if !self
+            .canvas
+            .selected
+            .map(|s| self.canvas.selection.contains(&s))
+            .unwrap_or(false)
+        {
             self.canvas.selected = self.canvas.selection.iter().next().copied();
         }
     }

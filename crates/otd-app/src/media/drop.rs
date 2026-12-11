@@ -4,7 +4,7 @@ use otd_core::{NodeId, Value};
 
 use crate::app::OtdApp;
 
-use super::classify::{classify, DropKind, AUDIO_EXT, CHOP_EXT, IMAGE_EXT, MOVIE_EXT, SOP_EXT};
+use super::classify::{AUDIO_EXT, CHOP_EXT, DropKind, IMAGE_EXT, MOVIE_EXT, SOP_EXT, classify};
 use super::layout::default_pos;
 use super::routing::{accept, create_named, stored_path};
 
@@ -157,7 +157,8 @@ pub fn add_operator_menu(
     only_family: Option<otd_core::Family>,
 ) {
     let src_family = app
-        .canvas.selected
+        .canvas
+        .selected
         .filter(|s| app.graph.contains(*s))
         .map(|s| app.graph.node(s).family);
 

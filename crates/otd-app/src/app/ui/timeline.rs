@@ -27,7 +27,8 @@ impl OtdApp {
                         .clicked()
                     {
                         self.time.time = self.transport.loop_range.0;
-                        self.time.frame = (self.transport.loop_range.0 * self.time.fps).round() as i64;
+                        self.time.frame =
+                            (self.transport.loop_range.0 * self.time.fps).round() as i64;
                     }
                     ui.toggle_value(&mut self.transport.looping, "Loop");
 

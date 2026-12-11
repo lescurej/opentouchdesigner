@@ -109,12 +109,7 @@ pub fn channel_names_at(
     if let Some(data) = engines.chop_data(id) {
         return data.channels.iter().map(|c| c.name.clone()).collect();
     }
-    let net = otd_chop::Network {
-        graph,
-        chops: &engines.channels,
-        panel: None,
-    };
-    net.channel_names(&resolved)
+    otd_chop::Network::new(graph, &engines.channels).channel_names(&resolved)
 }
 
 pub fn show_issues(ui: &mut egui::Ui, issues: &[PythonLint]) {

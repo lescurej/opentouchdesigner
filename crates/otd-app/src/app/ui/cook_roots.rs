@@ -27,7 +27,9 @@ pub(crate) fn cook_roots(
         let wanted = node.flags.render
             || node.flags.cook
             || otd_engine::execute::is_execute(&node.op_type)
-            || (node.flags.viewer && visible.contains(&id) && node.family != otd_core::Family::Comp);
+            || (node.flags.viewer
+                && visible.contains(&id)
+                && node.family != otd_core::Family::Comp);
         if wanted && !roots.contains(&id) {
             roots.push(id);
         }

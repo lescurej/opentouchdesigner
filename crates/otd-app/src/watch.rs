@@ -101,7 +101,8 @@ pub fn toggle(app: &mut OtdApp) {
 /// The selected camera, or the first one in the network being looked at.
 fn find_camera(app: &OtdApp) -> Option<NodeId> {
     let is_camera = |id: &NodeId| app.graph.node(*id).op_type == otd_gpu::ops::VIDEO_DEVICE_IN;
-    app.canvas.selected
+    app.canvas
+        .selected
         .filter(|id| app.graph.contains(*id))
         .filter(is_camera)
         .or_else(|| {

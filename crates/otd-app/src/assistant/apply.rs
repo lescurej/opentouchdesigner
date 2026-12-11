@@ -1,7 +1,6 @@
-
 use egui::RichText;
-use otd_ai::recipes::{self, Needs, Recipe};
 use otd_ai::patch;
+use otd_ai::recipes::{self, Needs, Recipe};
 use otd_core::{Family, NodeId};
 
 use crate::app::OtdApp;
@@ -33,7 +32,8 @@ pub fn apply_recipe(app: &mut OtdApp, recipe: &'static Recipe) {
         // parked a noise generator beside it was how `source1` ended up
         // dangling in real patches.
         let source = app
-            .canvas.selected
+            .canvas
+            .selected
             .filter(|id| app.graph.contains(*id))
             .filter(|id| app.graph.node(*id).family == Family::Top)
             .or_else(|| {
@@ -74,7 +74,8 @@ pub fn apply_recipe(app: &mut OtdApp, recipe: &'static Recipe) {
         .map(|id| app.graph.node(*id).pos[0])
         .fold(None, |m: Option<f32>, x| Some(m.map_or(x, |m| m.max(x))));
     let level = app
-        .canvas.selected
+        .canvas
+        .selected
         .filter(|id| app.graph.contains(*id))
         .map(|id| app.graph.node(id).pos[1])
         .or_else(|| children.first().map(|id| app.graph.node(*id).pos[1]));

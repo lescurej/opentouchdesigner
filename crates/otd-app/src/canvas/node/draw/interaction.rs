@@ -1,6 +1,8 @@
 use egui::{Color32, Pos2, Rect, Sense, Stroke, Vec2};
 use otd_core::{Family, NodeId};
 
+use super::super::drag::{node_drag_group, node_drag_snapshot};
+use super::super::menu::node_menu;
 use crate::app::OtdApp;
 use crate::canvas::callback_embed::{draw_fold_control, fold_strip_rect};
 use crate::canvas::chop::chop_tile_channel_handles;
@@ -8,10 +10,8 @@ use crate::canvas::flags::{handle_flag_clicks, handle_footer_flag_clicks, node_d
 use crate::canvas::input::release_param_focus;
 use crate::canvas::types::DragState;
 use crate::canvas::viewer_active::{
-    apply_panel_edits, handle_dat_viewer_input, handle_top_viewer_input,
+    apply_panel_edits, handle_dat_viewer_input, handle_sop_viewer_input, handle_top_viewer_input,
 };
-use super::super::drag::{node_drag_group, node_drag_snapshot};
-use super::super::menu::node_menu;
 
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn handle_node_interaction(
@@ -139,7 +139,8 @@ pub(crate) fn handle_node_interaction(
         node_menu(app, &body_resp, id, name_field);
     }
     if app
-        .canvas.canvas_rename
+        .canvas
+        .canvas_rename
         .as_ref()
         .is_some_and(|(rid, _)| *rid == id)
     {
@@ -189,9 +190,7 @@ pub(crate) fn handle_node_interaction(
             )
         };
         if viewer_operate {
-            tip.push_str(
-                "\nViewer Active — operate the viewer. Drag the name bar to move.",
-            );
+            tip.push_str("\nViewer Active — operate the viewer. Drag the name bar to move.");
         }
         if body_resp.hovered() {
             body_resp.on_hover_text(&tip);
@@ -265,6 +264,9 @@ pub(crate) fn handle_node_interaction(
         }
     }
     apply_panel_edits(app, &panel_edits);
+    if viewer_operate && family == Family::Sop {
+        handle_sop_viewer_input(app, ui, id, body);
+    }
     if viewer_operate && family == Family::Top && app.thumbnail(id).is_some() {
         let aspect = app
             .thumbnail(id)

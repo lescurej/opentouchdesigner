@@ -9,7 +9,6 @@ use crate::settings::{
 use super::helpers::lighten_network_theme;
 use super::theme::NetworkTheme;
 
-
 /// Network colors for the graph and chrome tint: dark palettes lighten when the UI is light.
 pub fn network_for_appearance(palette: UiPalette, chrome_dark: bool) -> NetworkTheme {
     if chrome_dark {

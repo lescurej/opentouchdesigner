@@ -23,8 +23,11 @@ pub fn show(app: &mut OtdApp, ctx: &egui::Context) {
             );
             ui.separator();
 
-            ui.checkbox(&mut app.perform_shell.start_in_perform_mode, "Start in Perform Mode")
-                .on_hover_text("Open the project in perform mode (F1) instead of the editor");
+            ui.checkbox(
+                &mut app.perform_shell.start_in_perform_mode,
+                "Start in Perform Mode",
+            )
+            .on_hover_text("Open the project in perform mode (F1) instead of the editor");
 
             ui.separator();
             ui.strong("Perform UI");

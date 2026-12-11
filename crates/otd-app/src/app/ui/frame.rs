@@ -24,27 +24,27 @@ impl eframe::App for OtdApp {
         crate::dat_external::poll_external_edits(self);
         self.sync_viewport_playback(ctx);
         let now = std::time::Instant::now();
-        let gap_ms = now
-            .duration_since(self.last_logic_at)
-            .as_secs_f64()
-            * 1000.0;
+        let gap_ms = now.duration_since(self.last_logic_at).as_secs_f64() * 1000.0;
         self.frame_perf_probe.event_loop_gap_ms = gap_ms;
-        self.transport.smoothed_wall_tick_ms = self.transport.smoothed_wall_tick_ms * 0.92 + gap_ms * 0.08;
+        self.transport.smoothed_wall_tick_ms =
+            self.transport.smoothed_wall_tick_ms * 0.92 + gap_ms * 0.08;
         self.last_logic_at = now;
         self.handle_main_close_request(ctx);
         let minimized = ctx.input(|i| i.viewport().minimized == Some(true));
         let cook_start = std::time::Instant::now();
         if minimized && self.transport.playing {
-            self.sync_background_cook(true);
+            self.cook_in_background();
         } else {
-            self.background_engine.pause_for_ui();
-            self.drain_background_reports();
+            self.take_cook_back();
             self.cook_frame(ctx, true, true);
         }
         self.frame_perf_probe.logic_ms = cook_start.elapsed().as_secs_f64() * 1000.0;
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        if ui.ctx().current_pass_index() == 0 {
+            self.sync_sop_viewers(ui.ctx());
+        }
         let ui_started = std::time::Instant::now();
         crate::shortcut_routing::begin_frame(self);
         if self.blur_params_on_select {
@@ -73,12 +73,16 @@ impl eframe::App for OtdApp {
             }
         }
         if self.perform_preview_only()
-            && ui.ctx().input(|i| i.key_pressed(egui::Key::Escape) || i.key_pressed(egui::Key::E))
+            && ui
+                .ctx()
+                .input(|i| i.key_pressed(egui::Key::Escape) || i.key_pressed(egui::Key::E))
         {
             self.perform_shell.perform_edit = true;
             self.focus_perform_ui_for_edit();
         }
-        if self.perform_shell.perform && self.perform_shell.perform_edit && ui.ctx().input(|i| i.key_pressed(egui::Key::Escape))
+        if self.perform_shell.perform
+            && self.perform_shell.perform_edit
+            && ui.ctx().input(|i| i.key_pressed(egui::Key::Escape))
         {
             self.leave_perform_for_edit();
         }
@@ -93,10 +97,16 @@ impl eframe::App for OtdApp {
         if ui.ctx().input(|i| i.key_pressed(egui::Key::F2)) {
             self.toggle_record();
         }
-        if ui.ctx().input(|i| i.modifiers.alt && i.key_pressed(egui::Key::T)) {
+        if ui
+            .ctx()
+            .input(|i| i.modifiers.alt && i.key_pressed(egui::Key::T))
+        {
             self.show_textport = !self.show_textport;
         }
-        if ui.ctx().input(|i| i.modifiers.alt && i.key_pressed(egui::Key::W)) {
+        if ui
+            .ctx()
+            .input(|i| i.modifiers.alt && i.key_pressed(egui::Key::W))
+        {
             self.perform_shell.show_window_placement = !self.perform_shell.show_window_placement;
         }
         if self.perform_shell.designer_position_pending {

@@ -22,11 +22,15 @@ impl OtdApp {
     }
 
     pub fn perform_ui(&self) -> Option<NodeId> {
-        crate::window_comp::resolve_perform_ui(&self.graph, &self.perform_shell.main_perform_ui_path)
+        crate::window_comp::resolve_perform_ui(
+            &self.graph,
+            &self.perform_shell.main_perform_ui_path,
+        )
     }
 
     pub fn recording(&self) -> bool {
-        self.perform_shell.recorder
+        self.perform_shell
+            .recorder
             .filter(|id| self.graph.contains(*id))
             .map(|id| self.graph.node(id).params["record"].value == Value::Bool(true))
             .unwrap_or(false)
@@ -42,7 +46,8 @@ impl OtdApp {
             return;
         }
         let Some(comp) = self.perform_ui() else {
-            self.document.status = "Nothing to record: designate a Perform UI container in Window Placement".into();
+            self.document.status =
+                "Nothing to record: designate a Perform UI container in Window Placement".into();
             return;
         };
         let Some(out_top) = self
@@ -61,7 +66,11 @@ impl OtdApp {
         else {
             return;
         };
-        let id = match self.perform_shell.recorder.filter(|id| self.graph.contains(*id)) {
+        let id = match self
+            .perform_shell
+            .recorder
+            .filter(|id| self.graph.contains(*id))
+        {
             Some(id) => id,
             None => {
                 let pos = self.graph.node(comp).pos;

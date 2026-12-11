@@ -47,14 +47,11 @@ pub(crate) fn file_row(app: &mut OtdApp, ui: &mut egui::Ui, id: otd_core::NodeId
     }
     // The commonest reason a media node shows nothing is that the path is
     // wrong. Say so here rather than making somebody guess at a black frame.
-    if !path.trim().is_empty() {
-        let resolved = app.graph.resolve_external(path.trim());
-        if !resolved.exists() {
-            ui.label(
-                RichText::new(format!("no file at {}", resolved.display()))
-                    .small()
-                    .color(Color32::from_rgb(230, 130, 130)),
-            );
-        }
+    if let Some(message) = otd_core::media::missing_media_message(&app.graph, path.trim()) {
+        ui.label(
+            RichText::new(message)
+                .small()
+                .color(Color32::from_rgb(230, 130, 130)),
+        );
     }
 }

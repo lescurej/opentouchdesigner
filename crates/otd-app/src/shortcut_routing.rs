@@ -36,9 +36,9 @@ pub fn network_owns_keyboard_focus(app: &OtdApp, ctx: &Context) -> bool {
         return false;
     }
     let Some(focused) = ctx.memory(|m| m.focused()) else {
-        return ctx
-            .pointer_latest_pos()
-            .is_some_and(|p| app.canvas.canvas_rect.contains(p) && !pointer_over_floating_ui(app, p));
+        return ctx.pointer_latest_pos().is_some_and(|p| {
+            app.canvas.canvas_rect.contains(p) && !pointer_over_floating_ui(app, p)
+        });
     };
     app.canvas.network_view_id == Some(focused)
 }

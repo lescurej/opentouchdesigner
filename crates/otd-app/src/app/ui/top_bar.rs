@@ -41,7 +41,8 @@ impl OtdApp {
                     }
                     ui.separator();
                     let on_comp = self
-                        .canvas.selected
+                        .canvas
+                        .selected
                         .and_then(|s| self.graph.get(s))
                         .map(|n| n.family == otd_core::Family::Comp)
                         .unwrap_or(false);
@@ -74,9 +75,14 @@ impl OtdApp {
                         for item in otd_engine::palette::ITEMS {
                             if ui.button(item.name).on_hover_text(item.summary).clicked() {
                                 self.edit("palette");
-                                let id = item.build(&mut self.graph, &self.registry, self.canvas.current);
+                                let id = item.build(
+                                    &mut self.graph,
+                                    &self.registry,
+                                    self.canvas.current,
+                                );
                                 self.select_only(id);
-                                self.document.status = format!("added {} from the palette", item.name);
+                                self.document.status =
+                                    format!("added {} from the palette", item.name);
                                 ui.close();
                             }
                         }
@@ -84,7 +90,8 @@ impl OtdApp {
                 });
                 ui.menu_button("Edit", |ui| {
                     let (back, ahead) = self.document.history.depth();
-                    let has_sel = !self.canvas.selection.is_empty() || self.canvas.selected.is_some();
+                    let has_sel =
+                        !self.canvas.selection.is_empty() || self.canvas.selected.is_some();
                     let can_paste = !self.document.node_clipboard.nodes.is_empty();
                     if ui
                         .add_enabled(back > 0, egui::Button::new("Undo").shortcut_text("Cmd+Z"))
@@ -126,7 +133,10 @@ impl OtdApp {
                         let pointer = ctx
                             .pointer_latest_pos()
                             .unwrap_or_else(|| self.canvas.canvas_rect.center());
-                        let world = self.canvas.view.to_world(self.canvas.canvas_rect.min, pointer);
+                        let world = self
+                            .canvas
+                            .view
+                            .to_world(self.canvas.canvas_rect.min, pointer);
                         self.queue_paste_clipboard([world.x, world.y]);
                         ui.close();
                     }
@@ -226,7 +236,10 @@ impl OtdApp {
                         egui::RichText::new(name).weak()
                     };
                     let nav = *id;
-                    if ui.push_id((*id, "otd_bc"), |ui| ui.selectable_label(false, text)).inner.clicked()
+                    if ui
+                        .push_id((*id, "otd_bc"), |ui| ui.selectable_label(false, text))
+                        .inner
+                        .clicked()
                     {
                         self.switch_network(nav);
                         self.clear_selection();
@@ -249,7 +262,8 @@ impl OtdApp {
                 let label = if recording { "⏹ Stop" } else { "⏺ Record" };
                 if ui
                     .push_id(egui::Id::new("otd_topbar_record"), |ui| {
-                        ui.button(label).on_hover_text("Record the viewer to a movie file (F2)")
+                        ui.button(label)
+                            .on_hover_text("Record the viewer to a movie file (F2)")
                     })
                     .inner
                     .clicked()
@@ -307,7 +321,8 @@ impl OtdApp {
             ui.separator();
 
             let selected = self
-                .canvas.selected
+                .canvas
+                .selected
                 .filter(|s| self.graph.contains(*s))
                 .map(|s| (self.graph.node(s).name.clone(), self.graph.node(s).family));
             let label = match &selected {

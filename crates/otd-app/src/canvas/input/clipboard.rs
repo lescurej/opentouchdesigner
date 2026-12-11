@@ -79,7 +79,9 @@ pub(crate) fn operator_clipboard_keys(app: &mut OtdApp, ctx: &egui::Context) {
                 .pointer_latest_pos()
                 .filter(|p| app.canvas.canvas_rect.contains(*p))
                 .unwrap_or_else(|| app.canvas.canvas_rect.center());
-            app.canvas.view.to_world(app.canvas.canvas_rect.min, pointer)
+            app.canvas
+                .view
+                .to_world(app.canvas.canvas_rect.min, pointer)
         } else {
             egui::vec2(120.0, 120.0)
         };

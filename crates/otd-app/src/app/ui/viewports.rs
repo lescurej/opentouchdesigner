@@ -4,7 +4,11 @@ use super::*;
 
 impl OtdApp {
     pub(super) fn output_viewport(&mut self, ctx: &egui::Context) {
-        if self.perform_shell.output_closed.swap(false, Ordering::Relaxed) {
+        if self
+            .perform_shell
+            .output_closed
+            .swap(false, Ordering::Relaxed)
+        {
             self.perform_shell.output_window = false;
         }
         if !self.perform_shell.output_window {

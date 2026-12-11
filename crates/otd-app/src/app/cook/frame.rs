@@ -1,9 +1,6 @@
-
 use crate::engine_ui::playback_from_app;
 use otd_core::NodeId;
-use otd_engine::TickHint;
-
-use super::{VIEWER_THUMB_MAX, VIEWER_THUMB_MAX_PLAYING};
+use otd_engine::CookHint;
 
 impl super::super::OtdApp {
     pub(crate) fn cook_frame(
@@ -14,8 +11,7 @@ impl super::super::OtdApp {
     ) {
         let roots = self.cook_roots(include_editor);
         let _ = ctx;
-        let hint = TickHint {
-            graph: self.graph.clone(),
+        let hint = CookHint {
             time: self.time,
             roots,
             playback: playback_from_app(
@@ -25,9 +21,8 @@ impl super::super::OtdApp {
                 self.transport.loop_range,
             ),
             input: self.input_state.clone(),
-            audio_latency_ms: self.audio_latency_ms(),
+            audio_ring_buffers: self.audio_ring_buffers(),
             fps: self.time.fps,
-            display_blits: Vec::new(),
             defer_gpu_submit: self.transport.playing,
             max_time_slice_ms: self.settings.max_time_slice_ms,
             advance_timeline,
@@ -41,12 +36,6 @@ impl super::super::OtdApp {
     }
 
     pub(super) fn take_texture_sync_batch(&mut self) -> Vec<NodeId> {
-        let thumb_cap = if self.transport.playing {
-            VIEWER_THUMB_MAX_PLAYING
-        } else {
-            VIEWER_THUMB_MAX
-        };
-        let _ = thumb_cap;
         let mut pending = std::mem::take(&mut self.pending_texture_sync);
         if self.transport.playing {
             let (live, rest): (Vec<_>, Vec<_>) = pending
@@ -65,10 +54,12 @@ impl super::super::OtdApp {
         self.last_frame_timing = frame_result.timing;
 
         if frame_result.graph_sync.replicated > 0 {
-            self.document.status = format!("replicated {} node(s)", frame_result.graph_sync.replicated);
+            self.document.status =
+                format!("replicated {} node(s)", frame_result.graph_sync.replicated);
             self.repair_app_graph_pointers();
         } else if frame_result.graph_sync.clones_synced > 0 {
-            self.document.status = format!("synced {} clone(s)", frame_result.graph_sync.clones_synced);
+            self.document.status =
+                format!("synced {} clone(s)", frame_result.graph_sync.clones_synced);
             self.repair_app_graph_pointers();
         }
 

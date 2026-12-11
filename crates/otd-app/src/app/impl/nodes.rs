@@ -48,7 +48,8 @@ impl OtdApp {
 
     pub(crate) fn open_create_operator_dialog(&mut self, world_pos: egui::Vec2) {
         let family = self
-            .canvas.selected
+            .canvas
+            .selected
             .filter(|id| self.graph.contains(*id))
             .map(|id| self.graph.node(id).family)
             .unwrap_or(otd_core::Family::Top);

@@ -1,11 +1,10 @@
-
 use egui::{Color32, RichText};
 use otd_ai::Provider;
 
 use crate::app::OtdApp;
 
-use super::labels::{attachment_row, model_label};
 use super::apply::recipes_menu;
+use super::labels::{attachment_row, model_label};
 use super::patch::{poll, scope_of, send};
 pub fn bar(app: &mut OtdApp, ctx: &egui::Context) {
     // Before anything that might return early: a hidden bar still watches.

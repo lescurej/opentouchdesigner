@@ -57,6 +57,7 @@ impl OtdApp {
                 viewer_top_pan: std::collections::HashMap::new(),
                 viewer_top_zoom: std::collections::HashMap::new(),
                 viewer_dat_scroll: std::collections::HashMap::new(),
+                viewer_sop_orbit: std::collections::HashMap::new(),
                 visible: Vec::new(),
                 skip_canvas_deselect_once: false,
                 canvas_rename: None,
@@ -114,6 +115,7 @@ impl OtdApp {
             new_param_type: "float".to_string(),
             param_inspector_page: std::collections::HashMap::new(),
             thumbs: std::collections::HashMap::new(),
+            sop_thumbs: std::collections::HashMap::new(),
             thumb_sizes: std::collections::HashMap::new(),
             pending_texture_sync: Vec::new(),
             ui_snapshot: super::engine_snapshot::EngineUiSnapshot::default(),
@@ -134,8 +136,10 @@ impl OtdApp {
         };
 
         app.apply_settings(&cc.egui_ctx);
-        app.textport
-            .info(0, "Textport — cook errors, callbacks, and Python (Enter to run).");
+        app.textport.info(
+            0,
+            "Textport — cook errors, callbacks, and Python (Enter to run).",
+        );
         if let Some(e) = app.engine.python_error() {
             app.textport.error(0, e);
         }
@@ -147,10 +151,7 @@ impl OtdApp {
     }
 
     pub(crate) fn engine_rt(&self) -> std::sync::MutexGuard<'_, ProjectRuntime> {
-        self.engine
-            .runtime
-            .lock()
-            .expect("engine runtime lock")
+        self.engine.runtime.lock().expect("engine runtime lock")
     }
 
     pub(crate) fn effective_settings(&self) -> &crate::settings::AppSettings {
@@ -169,12 +170,7 @@ impl OtdApp {
     pub fn apply_settings(&mut self, ctx: &egui::Context) {
         self.show_perf = self.settings.show_node_cook_time;
         self.document.history.set_limit(self.settings.undo_limit);
-        crate::ui_palette::apply(
-            ctx,
-            self.settings.ui_palette,
-            self.settings.ui_theme,
-            None,
-        );
+        crate::ui_palette::apply(ctx, self.settings.ui_palette, self.settings.ui_theme, None);
     }
 
     pub(crate) fn ask_save_project(&mut self, then_close: bool) {
@@ -219,6 +215,7 @@ impl OtdApp {
                         self.free_thumbnail(id);
                     }
                     self.thumbs.clear();
+                    self.free_all_sop_viewers();
                     self.thumb_sizes.clear();
                     self.document.history.clear();
                     self.clear_selection();
@@ -288,5 +285,4 @@ impl OtdApp {
             Err(e) => self.document.status = format!("Export failed: {e}"),
         }
     }
-
 }

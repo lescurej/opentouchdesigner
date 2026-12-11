@@ -2,7 +2,7 @@ use egui::{Align2, Color32, FontId, Pos2, Rect, Vec2};
 use otd_core::{Family, NodeId};
 
 use crate::app::OtdApp;
-use crate::canvas::bodies::{draw_dat_body, draw_sop_body};
+use crate::canvas::bodies::{draw_dat_body, draw_sop_viewer};
 use crate::canvas::chop::draw_chop_body;
 use crate::canvas::comp_display::comp_view_top;
 use crate::canvas::flags::{draw_bypass_body_fx, family_icon_label};
@@ -93,29 +93,27 @@ pub(crate) fn paint_node_body(
                     );
                 }
             }
-            Family::Sop => draw_sop_body(app, ui, id, body, zoom),
-            Family::Comp
-                if panel_local_empty && !otd_engine::panel::is_panel_type(op_label) =>
-            {
+            Family::Sop => draw_sop_viewer(app, ui, id, body, zoom),
+            Family::Comp if panel_local_empty && !otd_engine::panel::is_panel_type(op_label) => {
                 if let Some(out) = comp_view_top(&app.graph, id) {
-                        if let Some((tid, size)) = app.thumbnail(out) {
-                            let aspect = size[0] as f32 / size[1].max(1) as f32;
-                            let draw = if aspect > body.width() / body.height() {
-                                let h = body.width() / aspect;
-                                Rect::from_center_size(body.center(), Vec2::new(body.width(), h))
-                            } else {
-                                let w = body.height() * aspect;
-                                Rect::from_center_size(body.center(), Vec2::new(w, body.height()))
-                            };
-                            ui.painter().image(
-                                tid,
-                                draw,
-                                Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
-                                Color32::WHITE,
-                            );
-                        }
+                    if let Some((tid, size)) = app.thumbnail(out) {
+                        let aspect = size[0] as f32 / size[1].max(1) as f32;
+                        let draw = if aspect > body.width() / body.height() {
+                            let h = body.width() / aspect;
+                            Rect::from_center_size(body.center(), Vec2::new(body.width(), h))
+                        } else {
+                            let w = body.height() * aspect;
+                            Rect::from_center_size(body.center(), Vec2::new(w, body.height()))
+                        };
+                        ui.painter().image(
+                            tid,
+                            draw,
+                            Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
+                            Color32::WHITE,
+                        );
                     }
                 }
+            }
             _ => {}
         }
     }

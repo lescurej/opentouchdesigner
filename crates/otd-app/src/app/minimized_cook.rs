@@ -1,7 +1,5 @@
-use otd_engine::{
-    CookHint, CookReport, ProjectRuntime, background_cook_loop, graph_audio_generation,
-};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use otd_engine::{CookHint, CookReport, GraphSync, ProjectRuntime, background_cook_loop};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 
@@ -13,8 +11,7 @@ pub(super) struct BackgroundEngine {
     hint: Arc<Mutex<CookHint>>,
     reports: Arc<Mutex<Vec<CookReport>>>,
     join: Option<JoinHandle<()>>,
-    last_graph_gen: AtomicU64,
-    include_editor: AtomicBool,
+    graph_sync: GraphSync,
 }
 
 impl BackgroundEngine {
@@ -25,8 +22,7 @@ impl BackgroundEngine {
             hint: Arc::new(Mutex::new(CookHint::default())),
             reports: Arc::new(Mutex::new(Vec::new())),
             join: None,
-            last_graph_gen: AtomicU64::new(0),
-            include_editor: AtomicBool::new(false),
+            graph_sync: GraphSync::default(),
         }
     }
 
@@ -34,12 +30,10 @@ impl BackgroundEngine {
         self.join.is_some() && self.ui_owns.load(Ordering::Acquire)
     }
 
-    pub(super) fn ensure_started(&mut self, runtime: Arc<Mutex<ProjectRuntime>>) {
+    fn ensure_started(&mut self, runtime: Arc<Mutex<ProjectRuntime>>) {
         if self.join.is_some() {
             return;
         }
-        self.stop.store(false, Ordering::Relaxed);
-        self.ui_owns.store(true, Ordering::Release);
         let stop = self.stop.clone();
         let ui_owns = self.ui_owns.clone();
         let hint = self.hint.clone();
@@ -51,25 +45,10 @@ impl BackgroundEngine {
         self.join = Some(join);
     }
 
-    pub(super) fn release_to_background(&self) {
-        self.ui_owns.store(false, Ordering::Release);
-    }
-
-    pub(super) fn pause_for_ui(&self) {
-        self.ui_owns.store(true, Ordering::Release);
-    }
-
-    pub(super) fn publish(&self, app: &OtdApp) {
-        let graph_gen = graph_audio_generation(&app.graph);
-        let last = self.last_graph_gen.load(Ordering::Relaxed);
+    fn publish(&self, app: &OtdApp) {
         let mut hint = self.hint.lock().expect("cook hint");
-        if graph_gen != last {
-            hint.graph = app.graph.clone();
-            self.last_graph_gen.store(graph_gen, Ordering::Release);
-        }
         hint.time = app.time;
-        let include_editor = self.include_editor.load(Ordering::Relaxed);
-        hint.roots = app.cook_roots(include_editor);
+        hint.roots = app.cook_roots(false);
         hint.playback = crate::engine_ui::playback_from_app(
             app.transport.playing,
             app.transport.looping,
@@ -78,7 +57,7 @@ impl BackgroundEngine {
         );
         hint.input = app.input_state.clone();
         hint.fps = app.time.fps;
-        hint.audio_latency_ms = app.audio_latency_ms();
+        hint.audio_ring_buffers = app.audio_ring_buffers();
         hint.defer_gpu_submit = app.transport.playing;
         hint.max_time_slice_ms = app.settings.max_time_slice_ms;
         hint.advance_timeline = true;
@@ -88,37 +67,48 @@ impl BackgroundEngine {
         std::mem::take(&mut *self.reports.lock().expect("cook reports"))
     }
 
-    pub(super) fn shutdown(&mut self) {
+    fn shutdown(&mut self) {
         self.stop.store(true, Ordering::Relaxed);
-        self.ui_owns.store(true, Ordering::Release);
         if let Some(join) = self.join.take() {
             let _ = join.join();
         }
-        self.ui_owns.store(false, Ordering::Relaxed);
-        self.stop.store(false, Ordering::Relaxed);
-        self.last_graph_gen.store(0, Ordering::Relaxed);
     }
 }
 
 impl OtdApp {
-    pub(super) fn sync_background_cook(&mut self, minimized: bool) {
+    pub(super) fn cook_in_background(&mut self) {
         self.background_engine
             .ensure_started(self.engine.runtime().clone());
-        let include_editor = !minimized && !self.perform_preview_only();
+        self.sync_graph_with_cook_thread();
+        self.drain_background_reports();
+        self.background_engine.publish(self);
         self.background_engine
-            .include_editor
-            .store(include_editor, Ordering::Relaxed);
-        if self.transport.playing {
-            self.drain_background_reports();
-            self.background_engine.publish(self);
-            self.background_engine.release_to_background();
-        } else {
-            self.background_engine.pause_for_ui();
-            self.drain_background_reports();
+            .ui_owns
+            .store(false, Ordering::Release);
+    }
+
+    pub(super) fn take_cook_back(&mut self) {
+        if !self.background_engine.ui_owns.swap(true, Ordering::AcqRel) {
+            self.sync_graph_with_cook_thread();
+            self.background_engine.graph_sync = GraphSync::default();
+        }
+        self.drain_background_reports();
+    }
+
+    fn sync_graph_with_cook_thread(&mut self) {
+        let runtime = self.engine.runtime().clone();
+        let cook_wrote = {
+            let mut rt = runtime.lock().expect("engine runtime lock");
+            self.background_engine
+                .graph_sync
+                .sync(&mut self.graph, &mut rt.graph)
+        };
+        if cook_wrote {
+            self.repair_app_graph_pointers();
         }
     }
 
-    pub(super) fn drain_background_reports(&mut self) {
+    fn drain_background_reports(&mut self) {
         let pending = self.background_engine.drain();
         if !pending.is_empty() {
             self.frame_perf_probe.did_cook = true;

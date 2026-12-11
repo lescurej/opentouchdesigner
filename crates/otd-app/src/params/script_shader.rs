@@ -9,9 +9,11 @@ pub(crate) fn script_editor(app: &mut OtdApp, ui: &mut egui::Ui, id: otd_core::N
     ui.horizontal(|ui| {
         ui.strong("Source");
         ui.label(
-            RichText::new("Python — set `rows` for Script DAT; `def onFrameStart` for Execute DATs")
-                .weak()
-                .small(),
+            RichText::new(
+                "Python — set `rows` for Script DAT; `def onFrameStart` for Execute DATs",
+            )
+            .weak()
+            .small(),
         );
     });
     let editor_id = ui.id().with(("script", id));

@@ -28,7 +28,6 @@ type PlanReply = Result<(String, Option<otd_ai::Repair>), String>;
 
 use otd_ai::{Keys, Provider, cli};
 
-
 pub struct Assistant {
     /// The settings window: providers, keys, what was skipped.
     pub open: bool,

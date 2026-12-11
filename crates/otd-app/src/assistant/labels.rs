@@ -1,4 +1,3 @@
-
 use egui::RichText;
 use otd_ai::recipes::{self};
 

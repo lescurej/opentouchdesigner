@@ -235,7 +235,8 @@ pub(crate) fn show_wire_menu(app: &mut OtdApp, ui: &egui::Ui) {
     .open_bool(&mut open)
     .show(|ui| {
         let locked = app
-            .canvas.selected_wire
+            .canvas
+            .selected_wire
             .is_some_and(|(dst, _)| app.graph.contains(dst) && app.graph.node(dst).flags.lock);
         if ui
             .add_enabled(!locked, egui::Button::new("Disconnect"))
@@ -315,7 +316,8 @@ pub(crate) fn finish_wire(app: &mut OtdApp, ui: &egui::Ui, rects: &[(NodeId, Rec
     };
     let zoom = app.canvas.view.zoom;
     let hit = |center: Pos2, input: bool| port_hit_rect(center, zoom, input).contains(pointer);
-    let drop_in_void = app.canvas.canvas_rect.is_positive() && app.canvas.canvas_rect.contains(pointer);
+    let drop_in_void =
+        app.canvas.canvas_rect.is_positive() && app.canvas.canvas_rect.contains(pointer);
 
     match app.canvas.drag {
         Some(DragState::Wire { from, output }) => {
@@ -341,7 +343,10 @@ pub(crate) fn finish_wire(app: &mut OtdApp, ui: &egui::Ui, rects: &[(NodeId, Rec
                 return;
             }
             if drop_in_void {
-                let world = app.canvas.view.to_world(app.canvas.canvas_rect.min, pointer);
+                let world = app
+                    .canvas
+                    .view
+                    .to_world(app.canvas.canvas_rect.min, pointer);
                 app.open_create_operator_dialog_for_wire(
                     world,
                     crate::app::WireDrop::FromOutput { from, output },
@@ -383,7 +388,10 @@ pub(crate) fn finish_wire(app: &mut OtdApp, ui: &egui::Ui, rects: &[(NodeId, Rec
                 return;
             }
             if drop_in_void && !had_wire {
-                let world = app.canvas.view.to_world(app.canvas.canvas_rect.min, pointer);
+                let world = app
+                    .canvas
+                    .view
+                    .to_world(app.canvas.canvas_rect.min, pointer);
                 app.open_create_operator_dialog_for_wire(
                     world,
                     crate::app::WireDrop::ToInput { dst, input },

@@ -164,9 +164,9 @@ pub(crate) fn parse_appearance_key(s: &mut AppSettings, key: &str, value: &str) 
                 s.network_canvas_bg_gamma = clamp_network_canvas_bg_gamma(v);
             }
         }
-        "audio_latency_ms" => {
+        "audio_ring_buffers" => {
             if let Ok(v) = value.parse::<u32>() {
-                s.audio_latency_ms = v.clamp(0, 500);
+                s.audio_ring_buffers = otd_chop::clamp_audio_ring_buffers(v);
             }
         }
         "default_project_sample_rate" => {
@@ -215,7 +215,7 @@ pub(crate) fn write_appearance_fields(s: &AppSettings, out: &mut String) {
         "network_canvas_bg_gamma = {}\n",
         s.network_canvas_bg_gamma
     ));
-    out.push_str(&format!("audio_latency_ms = {}\n", s.audio_latency_ms));
+    out.push_str(&format!("audio_ring_buffers = {}\n", s.audio_ring_buffers));
     out.push_str(&format!(
         "default_project_sample_rate = {}\n",
         s.default_project_sample_rate

@@ -21,8 +21,7 @@ impl OtdApp {
                     ui.separator();
                     let (passes, megabytes) = {
                         let rt = self.engine_rt();
-                        let bytes =
-                            rt.engines.top.resident_bytes() + rt.engines.top.pooled_bytes();
+                        let bytes = rt.engines.top.resident_bytes() + rt.engines.top.pooled_bytes();
                         (rt.engines.top.passes_this_frame, bytes as f64 / 1.0e6)
                     };
                     ui.push_id(egui::Id::new("otd_status_gpu"), |ui| {
@@ -32,7 +31,10 @@ impl OtdApp {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let (text, color) = match &self.document.cook_error {
                             Some(err) => (err.as_str(), egui::Color32::from_rgb(230, 110, 110)),
-                            None => (&self.document.status as &str, ui.style().visuals.text_color()),
+                            None => (
+                                &self.document.status as &str,
+                                ui.style().visuals.text_color(),
+                            ),
                         };
                         ui.push_id(egui::Id::new("otd_status"), |ui| {
                             ui.add(

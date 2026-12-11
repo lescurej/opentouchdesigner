@@ -36,8 +36,7 @@ impl OtdApp {
         use crate::settings::StartupMode;
         match self.settings.startup_mode {
             StartupMode::DefaultExample => {
-                let name = if otd_engine::demo::NAMES
-                    .contains(&self.settings.startup_demo.as_str())
+                let name = if otd_engine::demo::NAMES.contains(&self.settings.startup_demo.as_str())
                 {
                     self.settings.startup_demo.clone()
                 } else {
@@ -63,7 +62,8 @@ impl OtdApp {
                 if path.as_os_str().is_empty() || !path.is_file() {
                     self.load_blank();
                     if !path.as_os_str().is_empty() {
-                        self.document.status = format!("Last opened file not found: {}", path.display());
+                        self.document.status =
+                            format!("Last opened file not found: {}", path.display());
                     }
                 } else {
                     self.load_project_file(path);
@@ -74,7 +74,8 @@ impl OtdApp {
 
     pub fn export_bundle(&mut self) {
         let name = self
-            .document.project_path
+            .document
+            .project_path
             .as_ref()
             .and_then(|p| p.file_stem())
             .map(|s| s.to_string_lossy().to_string())
@@ -129,8 +130,7 @@ impl OtdApp {
     }
 
     pub fn import_isf(&mut self, id: NodeId) {
-        let dialog =
-            rfd::AsyncFileDialog::new().add_filter("ISF shader", &["fs", "isf", "frag"]);
+        let dialog = rfd::AsyncFileDialog::new().add_filter("ISF shader", &["fs", "isf", "frag"]);
         crate::app::file_dialog::request(
             self,
             dialog,
@@ -165,6 +165,7 @@ impl OtdApp {
         self.graph = Graph::new();
         self.engine.reset_cook_state();
         self.thumbs.clear();
+        self.free_all_sop_viewers();
         self.document.history.clear();
         self.document.project_path = None;
         self.document.document_dirty = false;
@@ -188,6 +189,7 @@ impl OtdApp {
         self.graph = graph;
         self.engine.reset_cook_state();
         self.thumbs.clear();
+        self.free_all_sop_viewers();
         self.document.history.clear();
         self.document.project_path = None;
         self.document.document_dirty = false;
@@ -237,7 +239,8 @@ impl OtdApp {
 
     pub fn save_as(&mut self) {
         let suggested = self
-            .document.project_path
+            .document
+            .project_path
             .as_ref()
             .and_then(|p| p.file_name())
             .map(|n| n.to_string_lossy().to_string())

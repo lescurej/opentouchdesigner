@@ -58,7 +58,8 @@ impl OtdApp {
                     decode: Some(decode),
                 });
                 if gaps {
-                    self.document.status = "TouchDesigner import — missing operators or parameters".into();
+                    self.document.status =
+                        "TouchDesigner import — missing operators or parameters".into();
                 } else {
                     self.apply_td_graph_import();
                 }

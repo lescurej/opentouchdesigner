@@ -93,7 +93,11 @@ pub(crate) fn draw_node(app: &mut OtdApp, ui: &mut egui::Ui, id: NodeId, rect: R
         );
     }
     let frame_w = (2.5 * zoom).clamp(1.5, 4.0);
-    let frame_c = if selected { fc } else { fc.gamma_multiply(0.45) };
+    let frame_c = if selected {
+        fc
+    } else {
+        fc.gamma_multiply(0.45)
+    };
     painter.rect_stroke(
         main_rect,
         0.0,
@@ -131,7 +135,8 @@ pub(crate) fn draw_node(app: &mut OtdApp, ui: &mut egui::Ui, id: NodeId, rect: R
     painter.rect_filled(name_field, 0.0, Color32::from_rgb(18, 19, 22));
     draw_footer_status_flags(painter, footer, &flags_view, zoom, family);
     let renaming = app
-        .canvas.canvas_rename
+        .canvas
+        .canvas_rename
         .as_ref()
         .is_some_and(|(rid, _)| *rid == id);
     if zoom > 0.35 && !renaming {

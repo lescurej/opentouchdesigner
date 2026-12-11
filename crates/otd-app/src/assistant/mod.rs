@@ -21,7 +21,6 @@
 //! decides which panel a provider gets, and [`Assistant::ready`] is the one
 //! question the picker asks either way.
 
-
 mod apply;
 mod bar;
 mod drop;
@@ -30,10 +29,10 @@ mod patch;
 mod state;
 mod window;
 
-pub use state::Assistant;
-pub use drop::{claim_drop, would_claim};
-pub use bar::bar;
-pub use window::window;
 pub use apply::apply_recipe;
+pub use bar::bar;
+pub use drop::{claim_drop, would_claim};
+pub use state::Assistant;
+pub use window::window;
 
 pub(crate) use patch::send;

@@ -180,8 +180,8 @@ fn draw_chop_multisample(painter: &egui::Painter, data: &ChopData, body: Rect, z
         ((plot_area.width() / (36.0 * zoom).clamp(28.0, 44.0)).floor() as usize).clamp(3, 8);
     let x_indices = sample_index_ticks(ns, max_x_ticks);
     if shared_axis {
-        if let Some((lo, hi, _)) = spans.first().and_then(|s| s.as_ref()) {
-            let (lo, hi) = pad_value_bounds(*lo, *hi);
+        if let Some(span) = spans.first().and_then(|s| s.as_ref()) {
+            let (lo, hi) = pad_value_bounds(span.lo, span.hi);
             let y_ticks = nice_value_ticks(lo, hi, 5);
             draw_chop_plot_grid(painter, plot_area, &y_ticks, &x_indices, last, lo, hi);
             draw_chop_y_axis(painter, y_axis, plot_area, lo, hi, zoom);
@@ -218,13 +218,13 @@ fn draw_chop_multisample(painter: &egui::Painter, data: &ChopData, body: Rect, z
         } else {
             lane.shrink2(Vec2::new(0.0, 1.0))
         };
-        if let Some((lo, hi, columns)) = span {
+        if let Some(span) = span {
             draw_lane_curve(
                 painter,
                 wave_rect,
-                columns,
-                *lo,
-                *hi,
+                &span.columns,
+                span.lo,
+                span.hi,
                 channel_color(*ci),
                 zoom,
             );

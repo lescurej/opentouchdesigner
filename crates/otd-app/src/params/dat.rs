@@ -36,16 +36,16 @@ pub(crate) fn show_dat_text_editor(
             engines,
         });
         crate::code_editor::show(
-        ui,
-        &mut text,
-        crate::code_editor::CodeEditorConfig {
-            language,
-            rows,
-            id: text_area_id,
-            interactive,
-        },
-        extras,
-    )
+            ui,
+            &mut text,
+            crate::code_editor::CodeEditorConfig {
+                language,
+                rows,
+                id: text_area_id,
+                interactive,
+            },
+            extras,
+        )
     };
     if response.changed() && interactive {
         app.edit(&format!("text:{id:?}"));
@@ -65,7 +65,10 @@ pub(crate) fn dat_text_editor_is_python(app: &OtdApp, id: otd_core::NodeId) -> b
 }
 pub(crate) fn dat_uses_text_param_editor(app: &OtdApp, id: otd_core::NodeId) -> bool {
     app.graph.node(id).params.contains_key("text")
-        && app.engine_rt().engines.dat_data(id)
+        && app
+            .engine_rt()
+            .engines
+            .dat_data(id)
             .is_some_and(|d| d.is_text)
 }
 pub(crate) fn dat_node_viewer_editor(

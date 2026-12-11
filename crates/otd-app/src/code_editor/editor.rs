@@ -1,6 +1,6 @@
 use egui::{
-    Align, Align2, Color32, FontId, Frame, Key, Layout, Margin, Modifiers, Popup, Sense,
-    Stroke, TextStyle, Ui, Vec2,
+    Align, Align2, Color32, FontId, Frame, Key, Layout, Margin, Modifiers, Popup, Sense, Stroke,
+    TextStyle, Ui, Vec2,
 };
 use egui_extras::syntax_highlighting::{CodeTheme, highlight_with};
 
@@ -9,7 +9,7 @@ use super::paint::{
     code_pixel_width, indent_guide_columns, paint_indent_guides, paint_issue_squiggles,
 };
 use super::util::{
-    byte_cursor, dat_text_edit_id, popup_was_open, set_text_edit_cursor, syntect_language, SYNTECT,
+    SYNTECT, byte_cursor, dat_text_edit_id, popup_was_open, set_text_edit_cursor, syntect_language,
 };
 use super::{CodeEditorConfig, CodeEditorExtras};
 

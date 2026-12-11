@@ -137,7 +137,9 @@ impl OtdApp {
         if self.perform_shell.main_perform_window_path.is_empty() {
             return;
         }
-        self.perform_shell.main_perform_window = self.graph.find(&self.perform_shell.main_perform_window_path);
+        self.perform_shell.main_perform_window = self
+            .graph
+            .find(&self.perform_shell.main_perform_window_path);
     }
 
     pub fn sync_main_perform_ui_from_path(&mut self) {
@@ -169,7 +171,8 @@ impl OtdApp {
 
     pub fn project_settings(&self) -> otd_core::ProjectSettings {
         let main_perform_window = self
-            .perform_shell.main_perform_window
+            .perform_shell
+            .main_perform_window
             .map(|id| self.graph.path(id))
             .unwrap_or_else(|| self.perform_shell.main_perform_window_path.clone());
         let main_perform_ui = self
@@ -242,7 +245,8 @@ impl OtdApp {
 
         for id in windows {
             let closed = self
-                .perform_shell.window_close_flags
+                .perform_shell
+                .window_close_flags
                 .get(&id)
                 .is_some_and(|f| f.swap(false, Ordering::Relaxed));
             if closed {
@@ -254,7 +258,12 @@ impl OtdApp {
             }
 
             let open_now = is_open(&self.graph, id);
-            let was_open = self.perform_shell.window_was_open.get(&id).copied().unwrap_or(false);
+            let was_open = self
+                .perform_shell
+                .window_was_open
+                .get(&id)
+                .copied()
+                .unwrap_or(false);
             if open_now && !was_open {
                 if let Some(p) = pointer {
                     self.perform_shell.window_open_anchors.insert(id, p);
@@ -263,7 +272,12 @@ impl OtdApp {
             self.perform_shell.window_was_open.insert(id, open_now);
 
             let cfg = window_layout::window_comp_config(&self.graph, id);
-            let anchor = self.perform_shell.window_open_anchors.get(&id).copied().or(pointer);
+            let anchor = self
+                .perform_shell
+                .window_open_anchors
+                .get(&id)
+                .copied()
+                .or(pointer);
             let tex_top = display_top(&self.graph, id);
             let tex = tex_top.and_then(|top| self.thumbnail(top));
             let tex_size = tex.as_ref().map(|(_, s)| *s);
@@ -302,7 +316,8 @@ impl OtdApp {
     }
 
     fn window_comp_closed(&mut self, id: NodeId) -> Arc<AtomicBool> {
-        self.perform_shell.window_close_flags
+        self.perform_shell
+            .window_close_flags
             .entry(id)
             .or_insert_with(|| Arc::new(AtomicBool::new(false)))
             .clone()

@@ -23,6 +23,7 @@ pub struct CanvasState {
     pub viewer_top_pan: HashMap<NodeId, egui::Vec2>,
     pub viewer_top_zoom: HashMap<NodeId, f32>,
     pub viewer_dat_scroll: HashMap<NodeId, egui::Vec2>,
+    pub viewer_sop_orbit: HashMap<NodeId, otd_gpu::OrbitCamera>,
     pub visible: Vec<NodeId>,
     pub(crate) skip_canvas_deselect_once: bool,
     pub canvas_rename: Option<(NodeId, String)>,

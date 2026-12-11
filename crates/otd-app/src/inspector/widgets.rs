@@ -32,7 +32,7 @@ pub fn panel_param_row(
         } else if matches!(value, Value::Float(_) | Value::Int(_)) && range.is_some() {
             changed |= td_slider_field(ui, key, value, range);
         } else {
-            changed |= value_widget_basic(ui, key, value, range, menu);
+            changed |= value_widget_basic(ui, key, value, range, menu, false);
         }
     });
     changed
@@ -93,7 +93,7 @@ pub fn td_slider_field(
             });
             changed
         }
-        _ => value_widget_basic(ui, key, value, range, None),
+        _ => value_widget_basic(ui, key, value, range, None, false),
     }
 }
 
@@ -103,12 +103,24 @@ pub fn value_widget_basic(
     value: &mut Value,
     range: Option<(f64, f64)>,
     menu: Option<&[otd_core::SelectOption]>,
+    refresh_live_devices: bool,
 ) -> bool {
     if let Some(items) = menu {
         let mut current = value.as_str();
         let mut changed = false;
-        egui::ComboBox::from_id_salt(key)
-            .selected_text(&current)
+        let shown = items
+            .iter()
+            .find(|item| current == item.value || current == item.option)
+            .map(|item| {
+                if item.option.is_empty() {
+                    item.value.clone()
+                } else {
+                    item.option.clone()
+                }
+            })
+            .unwrap_or_else(|| current.clone());
+        let response = egui::ComboBox::from_id_salt(key)
+            .selected_text(shown)
             .width(ui.available_width())
             .show_ui(ui, |ui| {
                 for item in items {
@@ -124,6 +136,9 @@ pub fn value_widget_basic(
                     }
                 }
             });
+        if refresh_live_devices && response.response.clicked() {
+            otd_chop::io::refresh_audio_device_lists();
+        }
         if changed {
             *value = match value {
                 Value::Select(_) => Value::Select(current),

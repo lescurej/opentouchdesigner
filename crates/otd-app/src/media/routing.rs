@@ -4,7 +4,7 @@ use otd_core::{NodeId, Value};
 
 use crate::app::OtdApp;
 
-use super::classify::{classify, DropKind};
+use super::classify::{DropKind, classify};
 use super::layout::{default_pos, free_spot, sanitise};
 
 pub fn apply_add_effect(app: &mut OtdApp, type_name: &str) {
@@ -39,7 +39,10 @@ pub fn apply_add_effect(app: &mut OtdApp, type_name: &str) {
                 app.graph.node(id).name
             );
         }
-        Err(e) => app.document.status = format!("{} does not take that input: {e}", app.graph.node(id).name),
+        Err(e) => {
+            app.document.status =
+                format!("{} does not take that input: {e}", app.graph.node(id).name)
+        }
     }
 }
 
@@ -86,7 +89,9 @@ pub fn accept(app: &mut OtdApp, paths: &[PathBuf], at: Option<egui::Pos2>) {
     }
 
     let base = match at {
-        Some(p) if app.canvas.canvas_rect.contains(p) => app.canvas.view.to_world(app.canvas.canvas_rect.min, p),
+        Some(p) if app.canvas.canvas_rect.contains(p) => {
+            app.canvas.view.to_world(app.canvas.canvas_rect.min, p)
+        }
         _ => default_pos(app),
     };
 
@@ -323,7 +328,12 @@ pub(crate) fn read_text(path: &Path) -> Option<String> {
     std::fs::read_to_string(path).ok()
 }
 
-pub(crate) fn create_named(app: &mut OtdApp, type_name: &str, pos: egui::Vec2, hint: &str) -> Option<NodeId> {
+pub(crate) fn create_named(
+    app: &mut OtdApp,
+    type_name: &str,
+    pos: egui::Vec2,
+    hint: &str,
+) -> Option<NodeId> {
     let id = app.create_node(type_name, pos)?;
     if let Some(name) = sanitise(hint) {
         let parent = app.graph.node(id).parent.unwrap_or(app.graph.root());

@@ -73,7 +73,8 @@ impl OtdApp {
             return;
         }
         let doomed: Vec<NodeId> = self
-            .canvas.selection
+            .canvas
+            .selection
             .iter()
             .copied()
             .filter(|id| self.graph.contains(*id) && !self.graph.node(*id).flags.lock)
@@ -88,7 +89,8 @@ impl OtdApp {
             self.canvas.selection.remove(id);
         }
         self.canvas.selected = self
-            .canvas.selected
+            .canvas
+            .selected
             .filter(|s| self.canvas.selection.contains(s))
             .or_else(|| self.canvas.selection.iter().next().copied());
         self.delete_all(&doomed);
@@ -97,9 +99,11 @@ impl OtdApp {
     pub(crate) fn forget_node_runtime(&mut self, id: NodeId) {
         self.engine.forget_node(id);
         self.free_thumbnail(id);
+        self.free_sop_viewer(id);
         self.canvas.viewer_top_pan.remove(&id);
         self.canvas.viewer_top_zoom.remove(&id);
         self.canvas.viewer_dat_scroll.remove(&id);
+        self.canvas.viewer_sop_orbit.remove(&id);
         self.param_inspector_page.remove(&id);
         self.canvas.callback_embedded.remove(&id);
         self.perform_shell.window_close_flags.remove(&id);
@@ -115,5 +119,21 @@ impl OtdApp {
                 .free_texture(&view.egui_id);
         }
         self.pending_texture_sync.retain(|pending| *pending != id);
+    }
+
+    pub(crate) fn free_sop_viewer(&mut self, id: NodeId) {
+        if let Some(view) = self.sop_thumbs.remove(&id) {
+            self.render_state
+                .renderer
+                .write()
+                .free_texture(&view.egui_id);
+        }
+    }
+
+    pub(crate) fn free_all_sop_viewers(&mut self) {
+        let ids: Vec<_> = self.sop_thumbs.keys().copied().collect();
+        for id in ids {
+            self.free_sop_viewer(id);
+        }
     }
 }

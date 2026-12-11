@@ -16,7 +16,8 @@ pub fn append_cook_roots(graph: &Graph, open: &BTreeSet<NodeId>, roots: &mut Vec
 
 pub fn show(app: &mut OtdApp, ctx: &egui::Context) {
     let stale: Vec<NodeId> = app
-        .canvas.open_container_views
+        .canvas
+        .open_container_views
         .iter()
         .copied()
         .filter(|id| !graph_contains_container(app, *id))

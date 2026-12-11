@@ -2,7 +2,6 @@
 use egui::Color32;
 use otd_core::Family;
 
-
 use super::helpers::family_index;
 
 /// Colors and drawing style for the network editor.

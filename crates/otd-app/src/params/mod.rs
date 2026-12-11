@@ -19,9 +19,7 @@ use crate::app::OtdApp;
 pub use show::show;
 
 pub(crate) use component::{component_links, custom_param_editor};
-pub(crate) use dat::{
-    dat_node_viewer_editor, dat_uses_text_param_editor,
-};
+pub(crate) use dat::{dat_node_viewer_editor, dat_uses_text_param_editor};
 
 #[derive(Clone, Debug)]
 pub struct ChannelDrag {
@@ -50,12 +48,22 @@ pub(crate) fn migrate_legacy_modes(app: &mut OtdApp, id: otd_core::NodeId) {
         if mode == ParamMode::Export {
             if let Some((op, ch)) = p.source_parts() {
                 let expr = channel_expr_snippet(op, ch);
-                app.graph.node_mut(id).params.get_mut(&key).unwrap().set_expression(&expr);
+                app.graph
+                    .node_mut(id)
+                    .params
+                    .get_mut(&key)
+                    .unwrap()
+                    .set_expression(&expr);
             }
         } else if mode == ParamMode::Bind {
             if let Some((op, par)) = p.source_parts() {
                 let expr = format!("par('{op}', '{par}')");
-                app.graph.node_mut(id).params.get_mut(&key).unwrap().set_expression(&expr);
+                app.graph
+                    .node_mut(id)
+                    .params
+                    .get_mut(&key)
+                    .unwrap()
+                    .set_expression(&expr);
             }
         }
     }

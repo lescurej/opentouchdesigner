@@ -1,13 +1,7 @@
 use super::super::*;
 
 impl OtdApp {
-    pub(crate) fn apply_connect(
-        &mut self,
-        from: NodeId,
-        output: usize,
-        dst: NodeId,
-        input: usize,
-    ) {
+    pub(crate) fn apply_connect(&mut self, from: NodeId, output: usize, dst: NodeId, input: usize) {
         self.edit("wire");
         self.document.history.end_gesture();
         match self.graph.connect_from_output(from, output, dst, input) {
@@ -72,7 +66,11 @@ impl OtdApp {
                 continue;
             }
             if self.canvas.current != root
-                && !crate::canvas::comp_display::is_descendant_of(&self.graph, root, self.canvas.current)
+                && !crate::canvas::comp_display::is_descendant_of(
+                    &self.graph,
+                    root,
+                    self.canvas.current,
+                )
             {
                 continue;
             }
@@ -82,10 +80,13 @@ impl OtdApp {
                 .parent
                 .filter(|p| self.graph.contains(*p))
                 .unwrap_or_else(|| self.graph.root());
-            self.canvas.network_views.insert(self.canvas.current, self.canvas.view);
+            self.canvas
+                .network_views
+                .insert(self.canvas.current, self.canvas.view);
             self.canvas.current = parent;
             self.canvas.view = self
-                .canvas.network_views
+                .canvas
+                .network_views
                 .get(&parent)
                 .copied()
                 .unwrap_or_default();
@@ -97,8 +98,15 @@ impl OtdApp {
         if id == self.canvas.current || !self.graph.contains(id) {
             return;
         }
-        self.canvas.network_views.insert(self.canvas.current, self.canvas.view);
+        self.canvas
+            .network_views
+            .insert(self.canvas.current, self.canvas.view);
         self.canvas.current = id;
-        self.canvas.view = self.canvas.network_views.get(&id).copied().unwrap_or_default();
+        self.canvas.view = self
+            .canvas
+            .network_views
+            .get(&id)
+            .copied()
+            .unwrap_or_default();
     }
 }

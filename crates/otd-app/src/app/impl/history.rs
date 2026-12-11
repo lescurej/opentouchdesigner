@@ -16,21 +16,28 @@ impl OtdApp {
             self.graph.contains(*id) && self.graph.node(*id).family == otd_core::Family::Comp
         });
         if !self.perform_shell.main_perform_ui_path.is_empty()
-            && self.graph.find(&self.perform_shell.main_perform_ui_path).is_none()
+            && self
+                .graph
+                .find(&self.perform_shell.main_perform_ui_path)
+                .is_none()
         {
             self.perform_shell.main_perform_ui_path.clear();
         }
         if !self.graph.contains(self.canvas.current) {
             self.canvas.current = self.graph.root();
             self.canvas.view = self
-                .canvas.network_views
+                .canvas
+                .network_views
                 .get(&self.canvas.current)
                 .copied()
                 .unwrap_or_default();
         }
         self.canvas.visible.retain(|id| self.graph.contains(*id));
-        self.canvas.network_views.retain(|id, _| self.graph.contains(*id));
-        self.canvas.open_container_views
+        self.canvas
+            .network_views
+            .retain(|id, _| self.graph.contains(*id));
+        self.canvas
+            .open_container_views
             .retain(|id| self.graph.contains(*id));
     }
 

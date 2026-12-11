@@ -29,7 +29,11 @@ pub(crate) enum CompletionKind {
     },
 }
 
-pub(crate) fn completion_context(text: &str, cursor_byte: usize, _me_path: &str) -> Option<CompletionKind> {
+pub(crate) fn completion_context(
+    text: &str,
+    cursor_byte: usize,
+    _me_path: &str,
+) -> Option<CompletionKind> {
     if let Some((replace_start, replace_end, quote, prefix)) =
         call_open_string(text, cursor_byte, "op(")
     {

@@ -13,5 +13,5 @@ mod timeline;
 mod top_bar;
 mod viewports;
 
-pub(crate) use panel_draw::{draw_panel_comp, draw_texture_stretch};
 pub(super) use panel_draw::{draw_panel, draw_panel_texture, letterbox};
+pub(crate) use panel_draw::{draw_panel_comp, draw_texture_stretch};

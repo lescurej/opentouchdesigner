@@ -3,8 +3,8 @@ use otd_core::{ParamMode, Value};
 
 use crate::app::OtdApp;
 
-use super::{channel_expr_snippet, format_value};
 use super::ChannelDrag;
+use super::{channel_expr_snippet, format_value};
 
 pub(crate) fn constant_chop_row_count(app: &OtdApp, id: otd_core::NodeId) -> usize {
     app.graph
@@ -21,7 +21,11 @@ pub(crate) struct ConstantChopRow {
     expression: String,
     preview: Option<Result<Value, String>>,
 }
-pub(crate) fn constant_chop_read_rows(app: &OtdApp, id: otd_core::NodeId, rows: usize) -> Vec<ConstantChopRow> {
+pub(crate) fn constant_chop_read_rows(
+    app: &OtdApp,
+    id: otd_core::NodeId,
+    rows: usize,
+) -> Vec<ConstantChopRow> {
     (0..rows)
         .map(|i| {
             let name = app
@@ -45,7 +49,8 @@ pub(crate) fn constant_chop_read_rows(app: &OtdApp, id: otd_core::NodeId, rows: 
                 .unwrap_or((0.0, ParamMode::Constant, String::new()));
             let preview = if mode == ParamMode::Expression {
                 Some(
-                    app.engine_rt().engines
+                    app.engine_rt()
+                        .engines
                         .eval_param_checked(&app.graph, id, &key, &app.time),
                 )
             } else {
@@ -75,11 +80,9 @@ pub(crate) fn constant_chop_write_rows(
         .graph
         .set_param(id, "rows", Value::Int(rows.len() as i64));
     for (i, row) in rows.iter().enumerate() {
-        let _ = app.graph.set_param(
-            id,
-            &format!("name{i}"),
-            Value::Str(row.name.clone()),
-        );
+        let _ = app
+            .graph
+            .set_param(id, &format!("name{i}"), Value::Str(row.name.clone()));
         let key = format!("value{i}");
         if row.mode == ParamMode::Expression {
             let _ = app.graph.set_expression(id, &key, &row.expression);
@@ -107,9 +110,11 @@ pub(crate) fn constant_chop_rows(app: &mut OtdApp, ui: &mut egui::Ui, id: otd_co
         }
     });
     ui.label(
-        RichText::new("Patterns like chan[1-4] share one value; reorder rows to reorder channel groups.")
-            .weak()
-            .small(),
+        RichText::new(
+            "Patterns like chan[1-4] share one value; reorder rows to reorder channel groups.",
+        )
+        .weak()
+        .small(),
     );
 
     let mut row_data = constant_chop_read_rows(app, id, rows);
@@ -133,10 +138,7 @@ pub(crate) fn constant_chop_rows(app: &mut OtdApp, ui: &mut egui::Ui, id: otd_co
             }
             ui.label(RichText::new("Name").small().weak());
             changed |= ui
-                .add(
-                    egui::TextEdit::singleline(&mut row_data[i].name)
-                        .desired_width(120.0),
-                )
+                .add(egui::TextEdit::singleline(&mut row_data[i].name).desired_width(120.0))
                 .changed();
             ui.label(RichText::new("Value").small().weak());
             let (_, payload) = ui.dnd_drop_zone::<ChannelDrag, _>(egui::Frame::NONE, |ui| {
@@ -168,7 +170,8 @@ pub(crate) fn constant_chop_rows(app: &mut OtdApp, ui: &mut egui::Ui, id: otd_co
                                     .on_hover_text("Use copied channel expression")
                                     .clicked()
                             {
-                                row_data[i].expression = app.document.channel_expr_clipboard.clone();
+                                row_data[i].expression =
+                                    app.document.channel_expr_clipboard.clone();
                                 row_data[i].mode = ParamMode::Expression;
                                 changed = true;
                             }

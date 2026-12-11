@@ -139,13 +139,15 @@ pub(crate) fn send(app: &mut OtdApp) {
 pub(crate) fn scope_of(app: &OtdApp) -> Vec<NodeId> {
     if !app.canvas.selection.is_empty() {
         return app
-            .canvas.selection
+            .canvas
+            .selection
             .iter()
             .copied()
             .filter(|id| app.graph.contains(*id))
             .collect();
     }
-    app.canvas.selected
+    app.canvas
+        .selected
         .filter(|id| app.graph.contains(*id))
         .into_iter()
         .collect()
@@ -247,10 +249,10 @@ pub(crate) fn land(app: &mut OtdApp, plan: &patch::Plan, broken: Vec<(String, St
                 app.select_only(id);
             }
             if !app
-                .canvas.viewer
+                .canvas
+                .viewer
                 .map(|id| {
-                    app.graph.contains(id)
-                        && app.graph.node(id).family == otd_core::Family::Comp
+                    app.graph.contains(id) && app.graph.node(id).family == otd_core::Family::Comp
                 })
                 .unwrap_or(false)
             {

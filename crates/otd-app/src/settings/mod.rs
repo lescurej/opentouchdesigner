@@ -6,9 +6,9 @@ use std::path::{Path, PathBuf};
 use otd_ai::keys;
 
 pub use appearance::{
-    clamp_network_canvas_bg_gamma, clamp_network_grid_opacity, ChopViewerLimits,
-    NetworkGridDraw, NetworkGridStyle, UiPalette, CHOP_VIEWER_MAX_SAMPLES_SCAN_DEFAULT,
-    CHOP_VIEWER_MAX_WAVEFORM_PX_DEFAULT,
+    CHOP_VIEWER_MAX_SAMPLES_SCAN_DEFAULT, CHOP_VIEWER_MAX_WAVEFORM_PX_DEFAULT, ChopViewerLimits,
+    NetworkGridDraw, NetworkGridStyle, UiPalette, clamp_network_canvas_bg_gamma,
+    clamp_network_grid_opacity,
 };
 pub use panel::show;
 
@@ -95,7 +95,7 @@ pub struct AppSettings {
     pub network_grid_style: NetworkGridStyle,
     pub network_grid_opacity: f32,
     pub network_canvas_bg_gamma: f32,
-    pub audio_latency_ms: u32,
+    pub audio_ring_buffers: u32,
     pub default_project_sample_rate: f64,
     pub max_time_slice_ms: f64,
     pub chop_viewer_max_samples_scan: usize,
@@ -126,7 +126,7 @@ impl Default for AppSettings {
             network_grid_style: NetworkGridStyle::default(),
             network_grid_opacity: 1.0,
             network_canvas_bg_gamma: 1.0,
-            audio_latency_ms: 0,
+            audio_ring_buffers: otd_chop::AUDIO_RING_DEFAULT,
             default_project_sample_rate: 44_100.0,
             max_time_slice_ms: 0.0_f64,
             chop_viewer_max_samples_scan: CHOP_VIEWER_MAX_SAMPLES_SCAN_DEFAULT,
@@ -229,10 +229,7 @@ impl AppSettings {
             "# OpenTouchDesigner editor preferences.\n\
              # Not part of any project.\n",
         );
-        out.push_str(&format!(
-            "startup_mode = {}\n",
-            self.startup_mode.as_str()
-        ));
+        out.push_str(&format!("startup_mode = {}\n", self.startup_mode.as_str()));
         out.push_str(&format!("startup_demo = {}\n", self.startup_demo));
         out.push_str(&format!(
             "startup_custom_path = {}\n",
@@ -258,7 +255,10 @@ impl AppSettings {
             "enable_playbar_shortcuts = {}\n",
             bool_str(self.enable_playbar_shortcuts)
         ));
-        out.push_str(&format!("start_playing = {}\n", bool_str(self.start_playing)));
+        out.push_str(&format!(
+            "start_playing = {}\n",
+            bool_str(self.start_playing)
+        ));
         out.push_str(&format!(
             "default_loop_start = {}\n",
             self.default_loop_start
@@ -301,11 +301,7 @@ pub(crate) fn parse_bool(s: &str, default: bool) -> bool {
     }
 }
 pub(crate) fn bool_str(v: bool) -> &'static str {
-    if v {
-        "true"
-    } else {
-        "false"
-    }
+    if v { "true" } else { "false" }
 }
 pub(crate) fn theme_label(theme: UiTheme) -> &'static str {
     match theme {

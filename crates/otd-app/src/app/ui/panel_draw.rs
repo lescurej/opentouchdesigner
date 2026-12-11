@@ -28,10 +28,7 @@ pub(crate) fn draw_texture_stretch(
             let mut r = egui::Rect::from_center_size(area.center(), egui::vec2(w, h));
             if w > avail.x + 0.5 || h > avail.y + 0.5 {
                 let scale = (avail.x / w).max(avail.y / h);
-                r = egui::Rect::from_center_size(
-                    area.center(),
-                    egui::vec2(w * scale, h * scale),
-                );
+                r = egui::Rect::from_center_size(area.center(), egui::vec2(w * scale, h * scale));
             }
             r
         }
@@ -131,7 +128,11 @@ pub(crate) fn draw_panel_comp_look(
     painter.rect_filled(area, 0.0, color);
 }
 
-fn draw_panel_widget_look(painter: &egui::Painter, rect: egui::Rect, w: &otd_engine::panel::Widget) {
+fn draw_panel_widget_look(
+    painter: &egui::Painter,
+    rect: egui::Rect,
+    w: &otd_engine::panel::Widget,
+) {
     let alpha = (w.opacity * w.bg[3]).clamp(0.0, 1.0);
     if alpha <= 0.001 {
         return;
@@ -193,11 +194,8 @@ pub(crate) fn draw_panel(
         }
         if matches!(w.kind, Kind::Container) {
             if let Some(app) = app.as_mut() {
-                let nested =
-                    otd_engine::panel::panel_display_widgets(&app.graph, w.id);
-                changed.extend(draw_panel_comp(
-                    ui, app, w.id, rect, &nested, interact,
-                ));
+                let nested = otd_engine::panel::panel_display_widgets(&app.graph, w.id);
+                changed.extend(draw_panel_comp(ui, app, w.id, rect, &nested, interact));
             } else {
                 draw_panel_widget_look(ui.painter(), rect, w);
             }

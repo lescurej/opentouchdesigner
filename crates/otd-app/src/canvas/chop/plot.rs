@@ -1,8 +1,6 @@
 use egui::{Align2, Color32, FontId, Pos2, Rect, Stroke, Vec2};
 use otd_chop::ChopData;
 
-
-
 pub(crate) fn chop_axis_font(zoom: f32) -> FontId {
     FontId::proportional((8.0 * zoom).clamp(7.0, 11.0))
 }
@@ -178,7 +176,14 @@ pub(crate) fn draw_chop_plot_grid(
     }
 }
 
-pub(crate) fn draw_chop_y_axis(painter: &egui::Painter, axis: Rect, plot: Rect, lo: f32, hi: f32, zoom: f32) {
+pub(crate) fn draw_chop_y_axis(
+    painter: &egui::Painter,
+    axis: Rect,
+    plot: Rect,
+    lo: f32,
+    hi: f32,
+    zoom: f32,
+) {
     let font = chop_axis_font(zoom);
     let color = Color32::from_rgb(130, 132, 140);
     let tick = Color32::from_rgb(58, 60, 66);
@@ -201,7 +206,13 @@ pub(crate) fn draw_chop_y_axis(painter: &egui::Painter, axis: Rect, plot: Rect, 
     }
 }
 
-pub(crate) fn draw_chop_x_axis(painter: &egui::Painter, axis: Rect, plot: Rect, ns: usize, zoom: f32) {
+pub(crate) fn draw_chop_x_axis(
+    painter: &egui::Painter,
+    axis: Rect,
+    plot: Rect,
+    ns: usize,
+    zoom: f32,
+) {
     if ns == 0 {
         return;
     }
@@ -239,7 +250,8 @@ pub(crate) fn draw_chop_x_axis(painter: &egui::Painter, axis: Rect, plot: Rect, 
 }
 
 pub(crate) fn displayed_sample_count(data: &ChopData) -> usize {
-    data.num_samples().min(super::viewer_limits().max_samples_scan)
+    data.num_samples()
+        .min(super::viewer_limits().max_samples_scan)
 }
 
 pub(crate) fn pad_value_bounds(min_v: f32, max_v: f32) -> (f32, f32) {
@@ -255,11 +267,15 @@ pub(crate) fn pad_value_bounds(min_v: f32, max_v: f32) -> (f32, f32) {
     (min_v - pad, max_v + pad)
 }
 
-pub(crate) fn lane_span(
-    samples: &[f32],
-    columns: usize,
-    max_scan: usize,
-) -> Option<(f32, f32, Vec<(f32, f32)>)> {
+pub(crate) type ColumnExtent = (f32, f32);
+
+pub(crate) struct LaneSpan {
+    pub lo: f32,
+    pub hi: f32,
+    pub columns: Vec<ColumnExtent>,
+}
+
+pub(crate) fn lane_span(samples: &[f32], columns: usize, max_scan: usize) -> Option<LaneSpan> {
     let n = samples.len();
     if n == 0 || columns == 0 {
         return None;
@@ -303,7 +319,17 @@ pub(crate) fn lane_span(
     if !lo.is_finite() {
         return None;
     }
-    Some((lo, hi, out))
+    Some(LaneSpan {
+        lo,
+        hi,
+        columns: out,
+    })
+}
+
+pub(crate) fn chop_bipolar_peak(data: &ChopData, channels: usize, samples: usize) -> f32 {
+    let indices: Vec<usize> = (0..channels.min(data.channels.len())).collect();
+    let (lo, hi) = chop_value_bounds_channels(data, &indices, samples);
+    lo.abs().max(hi.abs()).max(1e-6)
 }
 
 pub(crate) fn chop_value_bounds_channels(
@@ -337,16 +363,10 @@ mod tests {
         let mut samples = vec![0.0; 10_000];
         samples[0] = -5.0;
         samples[9_999] = 8.0;
-        let (lo, hi, cols) = lane_span(&samples, 8, 64).unwrap();
-        assert!((lo - -5.0).abs() < 1e-5);
-        assert!((hi - 8.0).abs() < 1e-5);
-        assert!(cols.first().unwrap().0 <= -5.0 + 1e-5);
-        assert!(cols.last().unwrap().1 >= 8.0 - 1e-5);
+        let span = lane_span(&samples, 8, 64).unwrap();
+        assert!((span.lo - -5.0).abs() < 1e-5);
+        assert!((span.hi - 8.0).abs() < 1e-5);
+        assert!(span.columns.first().unwrap().0 <= -5.0 + 1e-5);
+        assert!(span.columns.last().unwrap().1 >= 8.0 - 1e-5);
     }
-}
-
-pub(crate) fn chop_bipolar_peak(data: &ChopData, channels: usize, samples: usize) -> f32 {
-    let indices: Vec<usize> = (0..channels.min(data.channels.len())).collect();
-    let (lo, hi) = chop_value_bounds_channels(data, &indices, samples);
-    lo.abs().max(hi.abs()).max(1e-6)
 }

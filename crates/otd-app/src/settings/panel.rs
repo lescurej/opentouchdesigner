@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use super::{theme_label, StartupMode, UiTheme};
+use super::{StartupMode, UiTheme, theme_label};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Page {
@@ -35,9 +35,11 @@ pub fn show(app: &mut crate::app::OtdApp, ctx: &egui::Context) {
         .default_width(520.0)
         .show(ctx, |ui| {
             ui.label(
-                egui::RichText::new("Editor preferences — saved for this user, not in the project.")
-                    .weak()
-                    .small(),
+                egui::RichText::new(
+                    "Editor preferences — saved for this user, not in the project.",
+                )
+                .weak()
+                .small(),
             );
             ui.add_space(4.0);
             ui.horizontal(|ui| {
@@ -68,8 +70,7 @@ pub fn show(app: &mut crate::app::OtdApp, ctx: &egui::Context) {
         });
     ctx.data_mut(|d| d.insert_temp(page_id(), page));
     if browse_startup {
-        let dialog =
-            rfd::AsyncFileDialog::new().add_filter("OpenTouchDesigner project", &["otd"]);
+        let dialog = rfd::AsyncFileDialog::new().add_filter("OpenTouchDesigner project", &["otd"]);
         crate::app::file_dialog::request(
             app,
             dialog,
@@ -128,7 +129,11 @@ fn startup_page(ui: &mut egui::Ui, draft: &mut super::AppSettings, browse_startu
                     .selected_text(&draft.startup_demo)
                     .show_ui(ui, |ui| {
                         for name in otd_engine::demo::NAMES {
-                            ui.selectable_value(&mut draft.startup_demo, (*name).to_string(), *name);
+                            ui.selectable_value(
+                                &mut draft.startup_demo,
+                                (*name).to_string(),
+                                *name,
+                            );
                         }
                     });
                 ui.end_row();
@@ -168,12 +173,34 @@ fn editor_page(ui: &mut egui::Ui, draft: &mut super::AppSettings) {
     ui.checkbox(&mut draft.snap_nodes_to_grid, "Snap nodes to grid");
     ui.horizontal(|ui| {
         ui.label("Undo steps (0 = off)");
-        ui.add(egui::DragValue::new(&mut draft.undo_limit).speed(1).range(0..=500));
+        ui.add(
+            egui::DragValue::new(&mut draft.undo_limit)
+                .speed(1)
+                .range(0..=500),
+        );
+    });
+    ui.horizontal(|ui| {
+        ui.label("Audio output buffers");
+        let mut buffers = draft.audio_ring_buffers as i32;
+        if ui
+            .add(
+                egui::DragValue::new(&mut buffers)
+                    .speed(1)
+                    .range(otd_chop::AUDIO_RING_MIN as i32..=otd_chop::AUDIO_RING_MAX as i32),
+            )
+            .changed()
+        {
+            draft.audio_ring_buffers = otd_chop::clamp_audio_ring_buffers(buffers as u32);
+        }
     });
 }
 
 fn timeline_page(ui: &mut egui::Ui, draft: &mut super::AppSettings) {
-    ui.label(egui::RichText::new("Defaults for a new project").weak().small());
+    ui.label(
+        egui::RichText::new("Defaults for a new project")
+            .weak()
+            .small(),
+    );
     ui.add_space(4.0);
     ui.checkbox(&mut draft.start_playing, "Start playing");
     ui.checkbox(&mut draft.default_looping, "Loop enabled");

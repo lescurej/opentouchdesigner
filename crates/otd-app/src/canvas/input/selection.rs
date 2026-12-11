@@ -13,7 +13,8 @@ pub(crate) enum SelectionFlag {
 
 fn selection_targets(app: &OtdApp) -> Vec<NodeId> {
     if !app.canvas.selection.is_empty() {
-        app.canvas.selection
+        app.canvas
+            .selection
             .iter()
             .copied()
             .filter(|id| app.graph.contains(*id))
@@ -27,7 +28,8 @@ fn selection_targets(app: &OtdApp) -> Vec<NodeId> {
 
 pub(crate) fn toggle_flag_on_selection(app: &mut OtdApp, flag: SelectionFlag) {
     let Some(anchor) = app
-        .canvas.selected
+        .canvas
+        .selected
         .filter(|id| app.graph.contains(*id))
         .or_else(|| app.canvas.selection.iter().next().copied())
     else {

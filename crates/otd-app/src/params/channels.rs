@@ -82,7 +82,6 @@ pub(crate) fn chop_input_channel_picker(
                 }
             });
     });
-    menu.response
-        .on_hover_text("Channels on the Select input");
+    menu.response.on_hover_text("Channels on the Select input");
     changed
 }

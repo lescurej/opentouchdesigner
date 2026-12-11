@@ -1,7 +1,7 @@
+use super::super::NativeTopView;
 use super::{VIEWER_THUMB_MAX, VIEWER_THUMB_MAX_PLAYING};
 use egui::TextureId;
 use otd_core::NodeId;
-use super::super::NativeTopView;
 
 impl super::super::OtdApp {
     pub fn thumbnail(&mut self, id: NodeId) -> Option<(TextureId, [u32; 2])> {
@@ -47,7 +47,8 @@ impl super::super::OtdApp {
             return;
         }
         let queue: Vec<NodeId> = self
-            .canvas.visible
+            .canvas
+            .visible
             .iter()
             .copied()
             .filter(|id| self.wants_live_thumbnail(*id))
@@ -213,5 +214,173 @@ impl super::super::OtdApp {
             },
         );
         true
+    }
+
+    pub(crate) fn sop_viewer_image(&self, id: NodeId) -> Option<TextureId> {
+        self.sop_thumbs.get(&id).map(|thumb| thumb.egui_id)
+    }
+
+    pub(crate) fn sync_sop_viewers(&mut self, ctx: &egui::Context) {
+        let wanted = self.sop_viewer_ids();
+        let staged: Vec<(NodeId, otd_gpu::OrbitCamera)> = wanted
+            .iter()
+            .map(|id| {
+                (
+                    *id,
+                    self.canvas
+                        .viewer_sop_orbit
+                        .get(id)
+                        .copied()
+                        .unwrap_or_default(),
+                )
+            })
+            .collect();
+        let orbits: Vec<(NodeId, otd_gpu::OrbitCamera)> = {
+            let rt = self.engine_rt();
+            staged
+                .into_iter()
+                .filter(|(id, _)| {
+                    rt.engines
+                        .geometry_of(*id)
+                        .is_some_and(|geo| !geo.points.is_empty())
+                })
+                .collect()
+        };
+        let keep: Vec<NodeId> = orbits.iter().map(|(id, _)| *id).collect();
+        let gone: Vec<NodeId> = self
+            .sop_thumbs
+            .keys()
+            .copied()
+            .filter(|id| !keep.contains(id))
+            .collect();
+        for id in gone {
+            self.free_sop_viewer(id);
+        }
+        if orbits.is_empty() {
+            let mut rt = self.engine_rt();
+            rt.engines.drop_sop_previews_except(&[]);
+            return;
+        }
+
+        let size = otd_gpu::engine::SOP_PREVIEW_SIZE;
+        for (id, _) in &orbits {
+            self.prepare_sop_viewer_target(*id, size);
+        }
+        let targets: Vec<(NodeId, wgpu::TextureView, otd_gpu::OrbitCamera)> = orbits
+            .iter()
+            .filter_map(|(id, orbit)| {
+                self.sop_thumbs
+                    .get(id)
+                    .map(|thumb| (*id, thumb.view.clone(), *orbit))
+            })
+            .collect();
+        let time = self.time;
+        let mut failed = Vec::new();
+        {
+            let mut rt = self.engine.runtime.lock().expect("engine runtime lock");
+            rt.engines.flush_deferred_gpu_submit();
+            rt.engines.top.begin_frame();
+            let keep_ids: Vec<NodeId> = targets.iter().map(|(id, _, _)| *id).collect();
+            rt.engines.drop_sop_previews_except(&keep_ids);
+            for (id, dst, orbit) in &targets {
+                let rendered = rt.engines.render_stored_sop_preview(*id, orbit);
+                let src = rt.engines.top.sop_preview_texture(*id).cloned();
+                let blitted = rendered.is_ok()
+                    && src.is_some_and(|src| {
+                        rt.engines
+                            .top
+                            .blit_to_rgba8_unorm(&self.graph, &src, dst, &time)
+                            .is_ok()
+                    });
+                if !blitted {
+                    failed.push(*id);
+                }
+            }
+            rt.engines.finish_thumb_blit_frame();
+        }
+        for id in failed {
+            self.free_sop_viewer(id);
+        }
+        let _ = ctx;
+    }
+
+    fn sop_viewer_ids(&self) -> Vec<NodeId> {
+        let mut ids = Vec::new();
+        for &id in &self.canvas.visible {
+            if !self.graph.contains(id) {
+                continue;
+            }
+            let node = self.graph.node(id);
+            if node.family == otd_core::Family::Sop && node.flags.viewer {
+                ids.push(id);
+            }
+        }
+        if self.graph.contains(self.canvas.current) {
+            for id in crate::canvas::comp_display::background_display_nodes(
+                &self.graph,
+                self.canvas.current,
+            ) {
+                if self.graph.node(id).family == otd_core::Family::Sop && !ids.contains(&id) {
+                    ids.push(id);
+                }
+            }
+        }
+        ids
+    }
+
+    fn prepare_sop_viewer_target(&mut self, id: NodeId, size: u32) {
+        let w = size.max(1);
+        let h = size.max(1);
+        let need_alloc = self
+            .sop_thumbs
+            .get(&id)
+            .map(|thumb| thumb.texture.width() != w || thumb.texture.height() != h)
+            .unwrap_or(true);
+        if !need_alloc {
+            return;
+        }
+        let device = self.render_state.device.clone();
+        let texture = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("otd sop viewer"),
+            size: wgpu::Extent3d {
+                width: w,
+                height: h,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba8Unorm,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        });
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let egui_id = if let Some(old) = self.sop_thumbs.get(&id) {
+            self.render_state
+                .renderer
+                .write()
+                .update_egui_texture_from_wgpu_texture(
+                    &device,
+                    &view,
+                    wgpu::FilterMode::Linear,
+                    old.egui_id,
+                );
+            old.egui_id
+        } else {
+            self.render_state.renderer.write().register_native_texture(
+                &device,
+                &view,
+                wgpu::FilterMode::Linear,
+            )
+        };
+        self.sop_thumbs.insert(
+            id,
+            NativeTopView {
+                texture,
+                view,
+                egui_id,
+                version: 0,
+            },
+        );
     }
 }

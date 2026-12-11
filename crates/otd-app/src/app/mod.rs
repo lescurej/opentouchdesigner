@@ -62,6 +62,7 @@ pub struct OtdApp {
     pub param_inspector_page: HashMap<NodeId, String>,
 
     thumbs: HashMap<NodeId, NativeTopView>,
+    sop_thumbs: HashMap<NodeId, NativeTopView>,
     thumb_sizes: HashMap<NodeId, [u32; 2]>,
     pending_texture_sync: Vec<NodeId>,
     ui_snapshot: engine_snapshot::EngineUiSnapshot,
@@ -120,18 +121,18 @@ pub struct CreateDialog {
     pub wire_drop: Option<WireDrop>,
 }
 
-mod cook;
-mod engine_snapshot;
-mod transport;
 mod canvas_state;
-mod perform_shell;
+mod cook;
 mod document;
+mod engine_snapshot;
 pub(crate) mod file_dialog;
 mod graph_commands;
-mod minimized_cook;
-mod playback_activity;
-mod ui;
 mod r#impl;
+mod minimized_cook;
+mod perform_shell;
+mod playback_activity;
+mod transport;
+mod ui;
 
 pub use canvas_state::CanvasState;
 pub use document::DocumentState;
@@ -145,9 +146,6 @@ impl Drop for OtdApp {
         self.shutdown_background_engine();
     }
 }
-
-
-
 
 fn network_path(graph: &Graph, id: NodeId) -> Option<String> {
     if !graph.contains(id) {

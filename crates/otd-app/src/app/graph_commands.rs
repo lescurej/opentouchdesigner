@@ -122,7 +122,6 @@ impl OtdApp {
             crate::media::accept(self, &paths, at);
         }
         let cmds = std::mem::take(&mut self.graph_commands);
-        let had_edits = !cmds.is_empty();
         for cmd in cmds {
             match cmd {
                 GraphCommand::DeleteSelection => self.delete_selected(),
@@ -156,9 +155,6 @@ impl OtdApp {
                     source,
                 } => crate::canvas::apply_param_reference(self, target, &key, source),
             }
-        }
-        if had_edits && self.transport.playing {
-            self.background_engine.publish(self);
         }
     }
 }

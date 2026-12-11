@@ -30,7 +30,8 @@ pub(crate) fn sanitise(hint: &str) -> Option<String> {
 
 pub(crate) fn default_pos(app: &OtdApp) -> egui::Vec2 {
     if app.canvas.canvas_rect.is_positive() {
-        app.canvas.view
+        app.canvas
+            .view
             .to_world(app.canvas.canvas_rect.min, app.canvas.canvas_rect.center())
             - egui::vec2(crate::canvas::NODE_W, crate::canvas::NODE_H) * 0.5
     } else {

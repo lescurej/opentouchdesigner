@@ -43,12 +43,16 @@ impl OtdApp {
         if ids.is_empty() {
             return;
         }
-        self.document.node_clipboard = copy_selection(&self.graph, self.canvas.current, &ids, &self.registry);
+        self.document.node_clipboard =
+            copy_selection(&self.graph, self.canvas.current, &ids, &self.registry);
         if self.document.node_clipboard.nodes.is_empty() {
             self.document.status = "Nothing to copy (locked or outside this network)".into();
         } else {
             self.document.paste_count = 0;
-            self.document.status = format!("Copied {} operator(s)", self.document.node_clipboard.nodes.len());
+            self.document.status = format!(
+                "Copied {} operator(s)",
+                self.document.node_clipboard.nodes.len()
+            );
             if let Some(text) = otd_core::encode_operator_clipboard(&self.document.node_clipboard) {
                 ctx.copy_text(text);
             }

@@ -1,5 +1,3 @@
-
-
 use crate::app::OtdApp;
 
 pub(crate) const IMAGE_EXTENSIONS: &[&str] = &[

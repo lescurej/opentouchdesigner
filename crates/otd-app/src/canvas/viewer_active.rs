@@ -58,7 +58,12 @@ pub(crate) fn top_viewer_screen_rect_for(
     body: Rect,
     aspect: f32,
 ) -> Rect {
-    let pan = app.canvas.viewer_top_pan.get(&id).copied().unwrap_or_default();
+    let pan = app
+        .canvas
+        .viewer_top_pan
+        .get(&id)
+        .copied()
+        .unwrap_or_default();
     let zoom = app.canvas.viewer_top_zoom.get(&id).copied().unwrap_or(1.0);
     top_viewer_screen_rect(body, aspect, pan, zoom)
 }
@@ -77,7 +82,11 @@ pub(crate) fn apply_panel_edits(app: &mut OtdApp, edits: &[(NodeId, f64)]) {
 }
 
 pub(crate) fn dat_viewer_scroll(app: &OtdApp, id: NodeId) -> Vec2 {
-    app.canvas.viewer_dat_scroll.get(&id).copied().unwrap_or_default()
+    app.canvas
+        .viewer_dat_scroll
+        .get(&id)
+        .copied()
+        .unwrap_or_default()
 }
 
 pub(crate) fn handle_dat_viewer_input(app: &mut OtdApp, ui: &mut Ui, id: NodeId, body: Rect) {
@@ -106,9 +115,56 @@ pub(crate) fn handle_dat_viewer_input(app: &mut OtdApp, ui: &mut Ui, id: NodeId,
     }
 }
 
+pub(crate) fn handle_sop_viewer_input(app: &mut OtdApp, ui: &mut Ui, id: NodeId, body: Rect) {
+    let resp = ui.interact(
+        body,
+        egui::Id::new(("viewer_sop", id)),
+        Sense::click_and_drag(),
+    );
+    if resp.hovered() || resp.dragged() {
+        ui.ctx().set_cursor_icon(CursorIcon::Grab);
+    }
+    let orbit = app.canvas.viewer_sop_orbit.entry(id).or_default();
+    if resp.double_clicked() {
+        *orbit = otd_gpu::OrbitCamera::reset_view();
+    }
+    if resp.dragged() {
+        let delta = resp.drag_delta();
+        let shift = ui.input(|i| i.modifiers.shift);
+        if shift {
+            let scale = 0.01 * orbit.distance.max(0.35);
+            orbit.pan[0] -= delta.x * scale;
+            orbit.pan[1] += delta.y * scale;
+        } else {
+            orbit.yaw += delta.x * 0.01;
+            orbit.pitch = (orbit.pitch - delta.y * 0.01).clamp(-1.4, 1.4);
+        }
+    }
+    if resp.hovered() {
+        let scroll = ui.input_mut(|i| {
+            let y = i.smooth_scroll_delta.y;
+            if y.abs() > 0.0 {
+                i.smooth_scroll_delta.y = 0.0;
+            }
+            y
+        });
+        if scroll.abs() > 0.0 {
+            orbit.distance = (orbit.distance * (1.0 - scroll * 0.002)).clamp(0.35, 8.0);
+        }
+    }
+}
+
 pub(crate) fn prune_viewer_state(app: &mut OtdApp) {
-    app.canvas.viewer_top_pan.retain(|id, _| app.graph.contains(*id));
-    app.canvas.viewer_top_zoom.retain(|id, _| app.graph.contains(*id));
-    app.canvas.viewer_dat_scroll
+    app.canvas
+        .viewer_top_pan
+        .retain(|id, _| app.graph.contains(*id));
+    app.canvas
+        .viewer_top_zoom
+        .retain(|id, _| app.graph.contains(*id));
+    app.canvas
+        .viewer_dat_scroll
+        .retain(|id, _| app.graph.contains(*id));
+    app.canvas
+        .viewer_sop_orbit
         .retain(|id, _| app.graph.contains(*id));
 }

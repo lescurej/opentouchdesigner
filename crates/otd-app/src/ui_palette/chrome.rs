@@ -1,9 +1,7 @@
 //! Editor color palettes — network chrome and egui chrome, not project media.
 use egui::{Context, Theme, ThemePreference, Visuals};
 
-use crate::settings::{
-    UiPalette, UiTheme,
-};
+use crate::settings::{UiPalette, UiTheme};
 
 use super::helpers::rgb;
 use super::network::network_for_appearance;

@@ -1,4 +1,3 @@
-
 use egui::{Color32, RichText};
 use otd_ai::Provider;
 
