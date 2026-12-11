@@ -38,8 +38,8 @@
 mod defs;
 
 pub use defs::{
-    defs, register, BUTTON, CONTAINER, CONTAINER_DEF, FIELD, GLSL_PANEL, LIST, OP_VIEWER,
-    PARAMETER, SELECT, SLIDER, TABLE, TEXT, WIDGET, is_panel, is_panel_type, panel_display_visible,
+    BUTTON, CONTAINER, CONTAINER_DEF, FIELD, OP_VIEWER, SLIDER, TEXT, defs, is_panel,
+    is_panel_type, panel_display_visible, register,
 };
 
 use otd_core::{EvalContext, Graph, NodeId};
@@ -96,9 +96,7 @@ pub fn container_view_pixel_size(graph: &Graph, id: NodeId) -> (f32, f32) {
 }
 
 pub fn layout_rect(graph: &Graph, id: NodeId) -> Option<[f32; 4]> {
-    crate::layout::resolve_panel_rects(graph)
-        .get(&id)
-        .copied()
+    crate::layout::resolve_panel_rects(graph).get(&id).copied()
 }
 
 pub fn panel_direct_display_widgets(graph: &Graph, comp: NodeId) -> Vec<Widget> {

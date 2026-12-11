@@ -12,7 +12,7 @@ use super::http::{
     bind_addr, header_value, is_websocket_upgrade, read_http_request, split_uri,
     write_http_response, write_ws_handshake,
 };
-use super::types::{HttpJob, OutboundWs, WebSocketEvent, WebServer};
+use super::types::{HttpJob, OutboundWs, WebServer, WebSocketEvent};
 use super::ws::spawn_ws_client;
 
 pub(crate) fn handle_connection(

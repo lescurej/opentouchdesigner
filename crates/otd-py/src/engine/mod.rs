@@ -1,11 +1,11 @@
 use super::*;
 
-mod core;
-mod eval;
 mod callbacks;
-mod webserver;
-mod edits;
+mod core;
 mod default;
+mod edits;
+mod eval;
+mod webserver;
 
 pub struct PyEngine {
     globals: Py<PyDict>,

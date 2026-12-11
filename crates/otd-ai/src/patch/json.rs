@@ -43,4 +43,3 @@ pub fn extract_json(reply: &str) -> Result<serde_json::Value, String> {
     }
     Err("the reply had an unterminated JSON object — the model may have been cut off".into())
 }
-

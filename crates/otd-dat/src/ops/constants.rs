@@ -46,17 +46,6 @@ def onReceiveText(dat, rowIndex, message):
     pass
 ";
 
-pub const MQTT_CLIENT_CALLBACKS: &str = "\
-def onConnect(dat):
-    pass
-
-def onDisconnect(dat):
-    pass
-
-def onMessage(dat, topic, payload):
-    pass
-";
-
 pub const FILE_IN: &str = "fileinDAT";
 pub const FILE_OUT: &str = "fileoutDAT";
 pub const FOLDER: &str = "folderDAT";
@@ -65,8 +54,6 @@ pub const REORDER: &str = "reorderDAT";
 pub const XML: &str = "xmlDAT";
 pub const KEYBOARD_IN: &str = "keyboardinDAT";
 pub const MONITOR: &str = "monitorDAT";
-pub const MQTT_CLIENT: &str = "mqttclientDAT";
-pub const NDI: &str = "ndiDAT";
 pub const OSC_IN: &str = "oscinDAT";
 pub const OSC_OUT: &str = "oscoutDAT";
 pub const SERIAL: &str = "serialDAT";

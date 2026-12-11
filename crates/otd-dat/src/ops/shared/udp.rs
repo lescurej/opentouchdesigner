@@ -1,12 +1,11 @@
-
 use otd_core::indexmap::IndexMap;
 use otd_core::{Param, Value};
 
 use crate::DatData;
 
+use super::super::DatCtx;
 use super::super::callbacks::fire;
 use super::super::constants::UDP_RECEIVE_CALLBACKS;
-use super::super::DatCtx;
 
 pub(crate) fn params_udp_common() -> IndexMap<String, Param> {
     params! {

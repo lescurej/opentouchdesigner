@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 
 use tungstenite::protocol::{Message, Role};
-use tungstenite::{stream::MaybeTlsStream, WebSocket};
+use tungstenite::{WebSocket, stream::MaybeTlsStream};
 
 use super::http::push_event;
 use super::types::{OutboundWs, WebSocketEvent};

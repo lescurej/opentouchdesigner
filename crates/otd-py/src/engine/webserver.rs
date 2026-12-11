@@ -75,14 +75,17 @@ impl PyEngine {
                     .map_err(|e| format_error(py, &e))?;
                 match (uri, text, binary) {
                     (Some(uri), None, None) => {
-                        f.call1((dat, client, uri)).map_err(|e| format_error(py, &e))?;
+                        f.call1((dat, client, uri))
+                            .map_err(|e| format_error(py, &e))?;
                     }
                     (None, Some(text), None) => {
-                        f.call1((dat, client, text)).map_err(|e| format_error(py, &e))?;
+                        f.call1((dat, client, text))
+                            .map_err(|e| format_error(py, &e))?;
                     }
                     (None, None, Some(bytes)) => {
                         let b = PyBytes::new(py, bytes);
-                        f.call1((dat, client, b)).map_err(|e| format_error(py, &e))?;
+                        f.call1((dat, client, b))
+                            .map_err(|e| format_error(py, &e))?;
                     }
                     (None, None, None) => {
                         f.call1((dat, client)).map_err(|e| format_error(py, &e))?;
@@ -186,6 +189,4 @@ impl PyEngine {
         after_script_invoke()?;
         Ok(out)
     }
-
-
 }

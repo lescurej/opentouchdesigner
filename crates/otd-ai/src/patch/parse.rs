@@ -4,9 +4,7 @@ use std::collections::BTreeMap;
 
 use otd_core::OpRegistry;
 
-use super::helpers::{
-    first_array, json_to_value, unknown_keys, DELETE_KEYS, SET_KEYS, string_map,
-};
+use super::helpers::{DELETE_KEYS, SET_KEYS, first_array, json_to_value, string_map, unknown_keys};
 use super::types::*;
 
 pub fn parse_plan(value: &serde_json::Value, registry: &OpRegistry) -> Result<Plan, String> {
@@ -214,4 +212,3 @@ pub fn gate_scope(plan: &mut Plan, scope: &[String]) -> Option<String> {
         spared.join(", ")
     ))
 }
-

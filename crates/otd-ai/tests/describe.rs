@@ -33,11 +33,7 @@ fn exports_loops_and_the_viewer_are_said_out_loud() {
         .set_param(fb, "target", Value::Str("out1".into()))
         .unwrap();
     graph
-        .set_expression(
-            decay,
-            "brightness",
-            &channel_expression("/lfo1", "lfo"),
-        )
+        .set_expression(decay, "brightness", &channel_expression("/lfo1", "lfo"))
         .unwrap();
 
     let text = describe(&graph, root, None, Some(out), &[], &reg);

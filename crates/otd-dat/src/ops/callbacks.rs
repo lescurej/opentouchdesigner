@@ -128,4 +128,3 @@ pub(crate) fn fire_at(c: &mut DatCtx, source: &str, func: &str, args: &[Value], 
         }
     }
 }
-

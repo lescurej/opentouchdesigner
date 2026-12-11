@@ -18,7 +18,7 @@ pub(crate) fn no_params() -> IndexMap<String, Param> {
     params! {}
 }
 
-use crate::{Geometry};
+use crate::Geometry;
 
 use super::SopCtx;
 

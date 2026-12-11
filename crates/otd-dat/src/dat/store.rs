@@ -1,5 +1,5 @@
-use otd_core::graph::Graph;
 use otd_core::NodeId;
+use otd_core::graph::Graph;
 use slotmap::SecondaryMap;
 
 use super::data::DatData;

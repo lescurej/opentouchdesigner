@@ -24,15 +24,23 @@ pub(crate) fn selection(spec: &str, headings: &[String], count: usize) -> Vec<us
         return (0..count).collect();
     }
     let mut out = Vec::new();
+    let mut names = Vec::new();
     for token in spec.split_whitespace() {
         if let Ok(i) = token.parse::<usize>() {
             if i < count && !out.contains(&i) {
                 out.push(i);
             }
-            continue;
+        } else {
+            names.push(token);
         }
-        for (i, h) in headings.iter().enumerate() {
-            if glob(token, h) && !out.contains(&i) {
+    }
+    if !names.is_empty() {
+        let pattern = names.join(" ");
+        for (i, heading) in headings.iter().enumerate() {
+            if i < count
+                && !out.contains(&i)
+                && otd_core::pattern_matches_channel(&pattern, heading)
+            {
                 out.push(i);
             }
         }
@@ -45,26 +53,10 @@ pub(crate) fn selected<'a>(pattern: &str, names: &'a [String]) -> Vec<&'a String
     if pattern.is_empty() || pattern == "*" {
         return names.iter().collect();
     }
-    let wanted: Vec<&str> = pattern.split_whitespace().collect();
     names
         .iter()
-        .filter(|n| {
-            wanted.iter().any(|w| {
-                w.strip_suffix('*')
-                    .map(|prefix| n.starts_with(prefix))
-                    .unwrap_or(*w == n.as_str())
-            })
-        })
+        .filter(|n| otd_core::pattern_matches_channel(pattern, n))
         .collect()
-}
-
-pub fn glob(pattern: &str, name: &str) -> bool {
-    match pattern.split_once('*') {
-        None => pattern == name,
-        Some((head, tail)) => {
-            name.len() >= head.len() + tail.len() && name.starts_with(head) && name.ends_with(tail)
-        }
-    }
 }
 
 pub(crate) fn network_callback_params(default_source: &'static str) -> IndexMap<String, Param> {

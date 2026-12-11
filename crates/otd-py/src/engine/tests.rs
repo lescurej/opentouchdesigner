@@ -24,12 +24,8 @@ impl ChannelSource for FakeNet {
         (op_path == "/text1").then(|| "from the dat".into())
     }
     fn dat_rows(&self, op_path: &str) -> Option<Vec<Vec<String>>> {
-        (op_path == "/table1").then(|| {
-            vec![
-                vec!["a".into(), "b".into()],
-                vec!["1".into(), "2".into()],
-            ]
-        })
+        (op_path == "/table1")
+            .then(|| vec![vec!["a".into(), "b".into()], vec!["1".into(), "2".into()]])
     }
 }
 

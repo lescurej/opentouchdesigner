@@ -210,8 +210,13 @@ pub const JUDGE_H: u32 = 144;
 pub fn judging_size(width: u32, height: u32, rgba: Vec<u8>) -> Option<Vec<u8>> {
     let frame = image::RgbaImage::from_raw(width, height, rgba)?;
     Some(
-        image::imageops::resize(&frame, JUDGE_W, JUDGE_H, image::imageops::FilterType::Triangle)
-            .into_raw(),
+        image::imageops::resize(
+            &frame,
+            JUDGE_W,
+            JUDGE_H,
+            image::imageops::FilterType::Triangle,
+        )
+        .into_raw(),
     )
 }
 
@@ -289,7 +294,11 @@ pub fn mean_abs_diff(a: &[u8], b: &[u8]) -> f64 {
     if a.is_empty() {
         return 0.0;
     }
-    a.iter().zip(b).map(|(x, y)| x.abs_diff(*y) as f64).sum::<f64>() / a.len() as f64
+    a.iter()
+        .zip(b)
+        .map(|(x, y)| x.abs_diff(*y) as f64)
+        .sum::<f64>()
+        / a.len() as f64
 }
 
 /// Deliberately not printing the bytes. A `{:?}` on a request should not

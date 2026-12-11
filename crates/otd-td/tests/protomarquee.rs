@@ -21,4 +21,3 @@ fn protomarquee_native_decode_if_present() {
     let expanded = load_dir(&dir).unwrap();
     assert_eq!(native.len(), expanded.len(), "file count vs toeexpand");
 }
-

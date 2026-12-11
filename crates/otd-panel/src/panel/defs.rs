@@ -6,18 +6,9 @@ pub const SLIDER: &str = "sliderCOMP";
 pub const FIELD: &str = "fieldCOMP";
 pub const CONTAINER: &str = "containerCOMP";
 pub const TEXT: &str = "textCOMP";
-pub const GLSL_PANEL: &str = "glslCOMP";
-pub const LIST: &str = "listCOMP";
 pub const OP_VIEWER: &str = "opviewerCOMP";
-pub const PARAMETER: &str = "parameterCOMP";
-pub const SELECT: &str = "selectCOMP";
-pub const TABLE: &str = "tableCOMP";
-pub const WIDGET: &str = "widgetCOMP";
 
-const PANEL_TYPES: &[&str] = &[
-    BUTTON, SLIDER, FIELD, CONTAINER, TEXT, GLSL_PANEL, LIST, OP_VIEWER, PARAMETER, SELECT, TABLE,
-    WIDGET,
-];
+const PANEL_TYPES: &[&str] = &[BUTTON, SLIDER, FIELD, CONTAINER, TEXT, OP_VIEWER];
 
 pub fn is_panel_type(op_type: &str) -> bool {
     PANEL_TYPES.contains(&op_type)
@@ -148,20 +139,6 @@ fn params_op_viewer() -> IndexMap<String, Param> {
     })
 }
 
-fn stub_panel(type_name: &'static str, label: &'static str, summary: &'static str) -> OpDef {
-    OpDef {
-        type_name,
-        input_families: &[],
-        label,
-        family: Family::Comp,
-        inputs: &[],
-        summary,
-        time_dependent: false,
-        params: || with_layout(params! {}),
-        connector: Connector::None,
-    }
-}
-
 pub fn defs() -> Vec<OpDef> {
     vec![
         OpDef {
@@ -187,16 +164,6 @@ pub fn defs() -> Vec<OpDef> {
             params: params_field,
             connector: Connector::None,
         },
-        stub_panel(
-            GLSL_PANEL,
-            "GLSL",
-            "Panel region filled from an interior glslTOP network (layout only until cook hook lands).",
-        ),
-        stub_panel(
-            LIST,
-            "List",
-            "Scrollable list panel — parameters match TD; rendering uses interior TOPs.",
-        ),
         OpDef {
             type_name: OP_VIEWER,
             input_families: &[],
@@ -208,16 +175,6 @@ pub fn defs() -> Vec<OpDef> {
             params: params_op_viewer,
             connector: Connector::None,
         },
-        stub_panel(
-            PARAMETER,
-            "Parameter",
-            "Auto-layout of another operator's custom parameters (stub — build from par + TOP).",
-        ),
-        stub_panel(
-            SELECT,
-            "Select",
-            "Displays another panel COMP by path (stub — use opviewer + container for now).",
-        ),
         OpDef {
             type_name: SLIDER,
             input_families: &[],
@@ -229,11 +186,6 @@ pub fn defs() -> Vec<OpDef> {
             params: params_slider,
             connector: Connector::None,
         },
-        stub_panel(
-            TABLE,
-            "Table",
-            "Tabular panel tied to a tableDAT (stub — interior TOP/DAT wiring).",
-        ),
         OpDef {
             type_name: TEXT,
             input_families: &[],
@@ -245,11 +197,6 @@ pub fn defs() -> Vec<OpDef> {
             params: params_text_comp,
             connector: Connector::None,
         },
-        stub_panel(
-            WIDGET,
-            "Widget",
-            "Reusable panel asset hook (stub — same graph-in-COMP model as other panels).",
-        ),
     ]
 }
 

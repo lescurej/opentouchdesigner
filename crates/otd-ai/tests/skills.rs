@@ -44,7 +44,11 @@ fn every_operator_a_skill_names_is_registered() {
             }
         }
     }
-    assert!(missing.is_empty(), "skills name operators that do not exist:\n{}", missing.join("\n"));
+    assert!(
+        missing.is_empty(),
+        "skills name operators that do not exist:\n{}",
+        missing.join("\n")
+    );
 }
 
 #[test]
@@ -55,14 +59,23 @@ fn every_skill_has_frontmatter_matching_its_folder() {
             .and_then(|t| t.split_once("\n---\n"))
             .map(|(f, _)| f)
             .unwrap_or_else(|| panic!("{dir}: no frontmatter"));
-        assert!(front.lines().any(|l| l == format!("name: {dir}")), "{dir}: name must match folder");
+        assert!(
+            front.lines().any(|l| l == format!("name: {dir}")),
+            "{dir}: name must match folder"
+        );
         let desc = front.lines().find_map(|l| l.strip_prefix("description: "));
-        assert!(desc.is_some_and(|d| d.len() > 40 && d.contains("Use ")), "{dir}: description must say when to use it");
+        assert!(
+            desc.is_some_and(|d| d.len() > 40 && d.contains("Use ")),
+            "{dir}: description must say when to use it"
+        );
     }
 }
 
 #[test]
 fn the_scanner_finds_operators_and_ignores_prose() {
-    assert_eq!(operator_names("wire `lagCHOP` into a TOP, then noiseSOP."), ["lagCHOP", "noiseSOP"]);
+    assert_eq!(
+        operator_names("wire `lagCHOP` into a TOP, then noiseSOP."),
+        ["lagCHOP", "noiseSOP"]
+    );
     assert!(operator_names("TOP CHOP sTD2DInputs").is_empty());
 }

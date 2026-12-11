@@ -53,19 +53,15 @@ impl Runtime {
             FrameConfig {
                 dt,
                 roots: roots.to_vec(),
-                audio_latency_ms: 0,
+                audio_ring_buffers: 0,
                 input: Default::default(),
-                display_blits: Vec::new(),
                 defer_gpu_submit: false,
                 max_time_slice_ms: otd_core::project::DEFAULT_MAX_TIME_SLICE_MS,
                 advance_timeline: true,
             },
             &mut playback,
         );
-        result
-            .cook_error
-            .map(Err)
-            .unwrap_or(Ok(result.timing))
+        result.cook_error.map(Err).unwrap_or(Ok(result.timing))
     }
 
     pub fn read(&self, id: NodeId) -> Result<(u32, u32, Vec<u8>), String> {

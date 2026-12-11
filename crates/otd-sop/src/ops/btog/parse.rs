@@ -1,6 +1,6 @@
 use crate::Point;
 
-use super::crypto::{decrypt_p, apply_attr};
+use super::crypto::{apply_attr, decrypt_p};
 use super::header::{HEADER_LEN, P_CHAIN_SEED};
 use super::types::{Attrib, Counts, Detail, Prim, Rd};
 

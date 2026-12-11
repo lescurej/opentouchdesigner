@@ -102,16 +102,16 @@ fn parse(argv: Vec<String>) -> Result<Args, Fail> {
     }
     if command == "td" {
         let sub = it.next().ok_or_else(|| {
-            Fail::Err(format!("`td` needs a subcommand — try: otd td report <file>\n\n{USAGE}"))
+            Fail::Err(format!(
+                "`td` needs a subcommand — try: otd td report <file>\n\n{USAGE}"
+            ))
         })?;
         if sub != "report" {
             return Err(format!("unknown td subcommand `{sub}` — try: report\n\n{USAGE}").into());
         }
-        let path = PathBuf::from(
-            it.next().ok_or_else(|| {
-                Fail::Err(format!("`td report` needs a .toe or .tox file\n\n{USAGE}"))
-            })?,
-        );
+        let path = PathBuf::from(it.next().ok_or_else(|| {
+            Fail::Err(format!("`td report` needs a .toe or .tox file\n\n{USAGE}"))
+        })?);
         return Ok(Args {
             command: "td-report".into(),
             project: path,

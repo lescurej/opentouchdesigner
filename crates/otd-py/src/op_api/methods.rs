@@ -88,7 +88,9 @@ impl OpRef {
     #[pyo3(name = "insertRow")]
     fn insert_row(&self, index: i64, cells: Bound<'_, PyList>) -> PyResult<()> {
         if index < 0 {
-            return Err(pyo3::exceptions::PyValueError::new_err("row index must be >= 0"));
+            return Err(pyo3::exceptions::PyValueError::new_err(
+                "row index must be >= 0",
+            ));
         }
         let path = resolve_op_ref_path(&self.path);
         let row: Result<Vec<String>, String> = cells
@@ -97,7 +99,10 @@ impl OpRef {
             .collect();
         let row = row.map_err(pyo3::exceptions::PyRuntimeError::new_err)?;
         dat_grid_mut(&path, |data| {
-            data.insert_row(index as usize, &row.iter().map(|s| s.as_str()).collect::<Vec<_>>());
+            data.insert_row(
+                index as usize,
+                &row.iter().map(|s| s.as_str()).collect::<Vec<_>>(),
+            );
             Ok(())
         })
         .map_err(pyo3::exceptions::PyRuntimeError::new_err)
@@ -106,7 +111,9 @@ impl OpRef {
     #[pyo3(name = "deleteRow")]
     fn delete_row(&self, index: i64) -> PyResult<()> {
         if index < 0 {
-            return Err(pyo3::exceptions::PyValueError::new_err("row index must be >= 0"));
+            return Err(pyo3::exceptions::PyValueError::new_err(
+                "row index must be >= 0",
+            ));
         }
         let path = resolve_op_ref_path(&self.path);
         dat_grid_mut(&path, |data| {
@@ -127,8 +134,8 @@ impl OpRef {
     fn send_osc(&self, address: &str, args: Bound<'_, PyList>) -> PyResult<()> {
         let path = resolve_op_ref_path(&self.path);
         let args = py_osc_args(args)?;
-        let payload = encode_message(address, &args)
-            .map_err(pyo3::exceptions::PyRuntimeError::new_err)?;
+        let payload =
+            encode_message(address, &args).map_err(pyo3::exceptions::PyRuntimeError::new_err)?;
         script_actions()
             .udp_send(&path, &payload)
             .map_err(pyo3::exceptions::PyRuntimeError::new_err)
@@ -182,14 +189,10 @@ impl OpRef {
             .map_err(pyo3::exceptions::PyRuntimeError::new_err)
     }
 
-    fn __setitem__(
-        &self,
-        key: Bound<'_, PyAny>,
-        value: Bound<'_, PyAny>,
-    ) -> PyResult<()> {
-        let (row, col) = key
-            .extract::<(i64, i64)>()
-            .map_err(|_| pyo3::exceptions::PyTypeError::new_err("DAT assignment uses [row, col]"))?;
+    fn __setitem__(&self, key: Bound<'_, PyAny>, value: Bound<'_, PyAny>) -> PyResult<()> {
+        let (row, col) = key.extract::<(i64, i64)>().map_err(|_| {
+            pyo3::exceptions::PyTypeError::new_err("DAT assignment uses [row, col]")
+        })?;
         let value = value.str()?.to_string();
         let path = resolve_op_ref_path(&self.path);
         dat_set_cell(&path, row, col, &value).map_err(pyo3::exceptions::PyRuntimeError::new_err)

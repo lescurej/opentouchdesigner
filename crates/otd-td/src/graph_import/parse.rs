@@ -134,7 +134,9 @@ pub(crate) fn parse_dock_shown(text: &str) -> bool {
         return true;
     };
     let parts: Vec<&str> = line.split_whitespace().collect();
-    !parts.windows(2).any(|w| w[0] == "showDocked" && w[1] == "off")
+    !parts
+        .windows(2)
+        .any(|w| w[0] == "showDocked" && w[1] == "off")
 }
 
 pub(crate) fn attach_docks(graph: &mut Graph, docks: &[(NodeId, String, bool)]) {

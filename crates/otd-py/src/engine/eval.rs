@@ -74,10 +74,8 @@ impl PyEngine {
                 locals.set_item("me", me_op_ref()).ok();
                 let src = CString::new(source).map_err(|_| "script contains a NUL byte")?;
                 let builtins = py.import("builtins").map_err(|e| format_error(py, &e))?;
-                let compiled = builtins.call_method1(
-                    "compile",
-                    (src.to_str().unwrap(), "<textport>", "eval"),
-                );
+                let compiled =
+                    builtins.call_method1("compile", (src.to_str().unwrap(), "<textport>", "eval"));
                 if let Ok(code) = compiled {
                     let result = builtins
                         .call_method1("eval", (code, globals.clone(), locals))
@@ -141,6 +139,4 @@ impl PyEngine {
         after_script_invoke()?;
         Ok(out)
     }
-
-
 }

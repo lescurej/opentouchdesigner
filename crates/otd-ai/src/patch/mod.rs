@@ -10,18 +10,17 @@ mod prompts;
 mod shader_check;
 mod types;
 
-pub use types::{
-    Applied, Plan, PlannedNode, PlannedSet, PlannedWire,
-};
+pub use apply::{apply, splices_for};
 pub use catalogue::catalogue;
 pub use describe::describe;
-pub use prompts::{
-    camera_prompt, reverse_engineer_prompt, result_prompt, system_prompt, NO_DELETE_RULE, SCOPE_RULE,
-};
 pub use json::extract_json;
 pub use parse::{gate_scope, parse_plan};
-pub use apply::{apply, splices_for};
-pub use shader_check::{dangling, shader_problems, unresolved_refs, ShaderCheck};
+pub use prompts::{
+    NO_DELETE_RULE, SCOPE_RULE, camera_prompt, result_prompt, reverse_engineer_prompt,
+    system_prompt,
+};
+pub use shader_check::{ShaderCheck, dangling, shader_problems, unresolved_refs};
+pub use types::{Applied, Plan, PlannedNode, PlannedSet, PlannedWire};
 
 #[cfg(test)]
 #[path = "../tests/patch__tests.rs"]

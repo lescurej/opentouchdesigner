@@ -8,10 +8,7 @@ pub(crate) fn format_console_value(v: &Value) -> String {
         Value::Str(s) | Value::Select(s) => s.clone(),
         Value::Vec2(a) => format!("({:.4}, {:.4})", a[0], a[1]),
         Value::Vec3(a) => format!("({:.4}, {:.4}, {:.4})", a[0], a[1], a[2]),
-        Value::Vec4(a) => format!(
-            "({:.4}, {:.4}, {:.4}, {:.4})",
-            a[0], a[1], a[2], a[3]
-        ),
+        Value::Vec4(a) => format!("({:.4}, {:.4}, {:.4}, {:.4})", a[0], a[1], a[2], a[3]),
     }
 }
 
@@ -32,7 +29,12 @@ pub(crate) fn drain_captured_stdout(_py: Python<'_>, cap: &Bound<'_, PyAny>) -> 
         .unwrap_or_default()
 }
 
-pub(crate) fn restore_stdio(py: Python<'_>, sys: &Bound<'_, PyModule>, out: Py<PyAny>, err: Py<PyAny>) {
+pub(crate) fn restore_stdio(
+    py: Python<'_>,
+    sys: &Bound<'_, PyModule>,
+    out: Py<PyAny>,
+    err: Py<PyAny>,
+) {
     let _ = sys.setattr("stdout", out.bind(py));
     let _ = sys.setattr("stderr", err.bind(py));
 }
@@ -45,17 +47,21 @@ type StdioCapture<'py> = (
 );
 
 pub(crate) fn capture_stdio(py: Python<'_>) -> Result<StdioCapture<'_>, String> {
-    let sys = py
-        .import("sys")
-        .map_err(|e| format_error(py, &e))?;
+    let sys = py.import("sys").map_err(|e| format_error(py, &e))?;
     let io = py.import("io").map_err(|e| format_error(py, &e))?;
     let cap = io
         .getattr("StringIO")
         .map_err(|e| format_error(py, &e))?
         .call0()
         .map_err(|e| format_error(py, &e))?;
-    let old_out = sys.getattr("stdout").map_err(|e| format_error(py, &e))?.unbind();
-    let old_err = sys.getattr("stderr").map_err(|e| format_error(py, &e))?.unbind();
+    let old_out = sys
+        .getattr("stdout")
+        .map_err(|e| format_error(py, &e))?
+        .unbind();
+    let old_err = sys
+        .getattr("stderr")
+        .map_err(|e| format_error(py, &e))?
+        .unbind();
     sys.setattr("stdout", &cap)
         .map_err(|e| format_error(py, &e))?;
     sys.setattr("stderr", &cap)

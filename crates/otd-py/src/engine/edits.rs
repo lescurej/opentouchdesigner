@@ -13,9 +13,7 @@ impl PyEngine {
     }
 
     pub fn lint_script(&self, source: &str, filename: &str) -> Vec<PythonLint> {
-        Python::attach(|py| {
-            lint::lint_script(py, self.startup_error.as_deref(), source, filename)
-        })
+        Python::attach(|py| lint::lint_script(py, self.startup_error.as_deref(), source, filename))
     }
 
     /// Rows of text produced by a script, for a Script DAT.

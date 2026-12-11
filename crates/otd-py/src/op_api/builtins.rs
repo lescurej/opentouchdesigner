@@ -35,7 +35,9 @@ pub(crate) fn mod_op(py: Python<'_>, op_path: &str) -> PyResult<Py<PyAny>> {
         return Err(pyo3::exceptions::PyValueError::new_err("DAT text is empty"));
     }
     let types = py.import("types")?;
-    let module = types.getattr("ModuleType")?.call1((format!("mod_{abs}"),))?;
+    let module = types
+        .getattr("ModuleType")?
+        .call1((format!("mod_{abs}"),))?;
     let module_dict = module
         .cast::<PyDict>()
         .map_err(|_| pyo3::exceptions::PyRuntimeError::new_err("module type"))?;

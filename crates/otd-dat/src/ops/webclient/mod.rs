@@ -106,12 +106,8 @@ pub(crate) fn cook(c: &mut DatCtx) -> DatData {
         return DatData::text("");
     }
 
-    if !c.watched.started {
-        c.watched.started = true;
-        let dat_path = Value::Str(c.path.to_string());
-        fire(c, &source, "onConnect", std::slice::from_ref(&dat_path));
-    }
-    DatData::text(format!("WebSocket is not implemented yet.\n{}", url.trim()))
+    c.error = Some("Web Client DAT only speaks HTTP.".into());
+    DatData::text("")
 }
 pub const TYPE_NAME: &str = "webclientDAT";
 

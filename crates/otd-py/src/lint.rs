@@ -25,10 +25,16 @@ fn syntax_from_err(py: Python<'_>, err: &PyErr) -> PythonLint {
     let mut message = crate::format_error(py, err);
     if err.is_instance_of::<PySyntaxError>(py) {
         let value = err.value(py);
-        if let Ok(Some(l)) = value.getattr("lineno").and_then(|v| v.extract::<Option<u32>>()) {
+        if let Ok(Some(l)) = value
+            .getattr("lineno")
+            .and_then(|v| v.extract::<Option<u32>>())
+        {
             line = l.max(1);
         }
-        if let Ok(c) = value.getattr("offset").and_then(|v| v.extract::<Option<u32>>()) {
+        if let Ok(c) = value
+            .getattr("offset")
+            .and_then(|v| v.extract::<Option<u32>>())
+        {
             column = c.unwrap_or(0);
         }
         if let Ok(msg) = value.getattr("msg").and_then(|v| v.extract::<String>()) {
@@ -139,8 +145,16 @@ pub fn lint_script(
         if row.len() != 4 {
             continue;
         }
-        let line: u32 = row.get_item(0).ok().and_then(|v| v.extract().ok()).unwrap_or(1);
-        let column: u32 = row.get_item(1).ok().and_then(|v| v.extract().ok()).unwrap_or(0);
+        let line: u32 = row
+            .get_item(0)
+            .ok()
+            .and_then(|v| v.extract().ok())
+            .unwrap_or(1);
+        let column: u32 = row
+            .get_item(1)
+            .ok()
+            .and_then(|v| v.extract().ok())
+            .unwrap_or(0);
         let message: String = row
             .get_item(2)
             .ok()

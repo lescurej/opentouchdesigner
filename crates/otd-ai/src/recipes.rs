@@ -325,8 +325,18 @@ pub fn examples_for(prompt: &str, has_source: bool) -> String {
 /// Looks that read at a glance on a live camera, strongest first. The Watch
 /// brief shows two of these in full and names the rest.
 pub const CAMERA_LOOKS: &[&str] = &[
-    "blobhud", "ascii", "halftone", "pointcloud", "neon", "thermal", "datamosh",
-    "glitch", "kaleidoscope", "motionpaint", "toon", "nightvision",
+    "blobhud",
+    "ascii",
+    "halftone",
+    "pointcloud",
+    "neon",
+    "thermal",
+    "datamosh",
+    "glitch",
+    "kaleidoscope",
+    "motionpaint",
+    "toon",
+    "nightvision",
 ];
 
 /// Worked examples for a request made of a camera frame rather than words.

@@ -61,12 +61,30 @@ use otd_gpu::GpuContext;
 /// and phrased the way somebody types rather than the way an operator is
 /// named, because a prompt that names the operator is not testing anything.
 const PROMPTS: &[(&str, &str)] = &[
-    ("datamosh", "smear my camera in the direction of movement with optical flow feedback datamoshing"),
-    ("greenscreen", "replace my camera green screen with a glowing animated purple portal"),
-    ("nightvision", "give my webcam a green night vision look with grain scanlines and a dark vignette"),
-    ("relief", "make my camera look like a metallic embossed relief lit from the side"),
-    ("mosaic", "turn my camera into a colourful tiled pixel mosaic with dark grout"),
-    ("watercolour", "turn my camera into soft watercolour washes with ink outlines"),
+    (
+        "datamosh",
+        "smear my camera in the direction of movement with optical flow feedback datamoshing",
+    ),
+    (
+        "greenscreen",
+        "replace my camera green screen with a glowing animated purple portal",
+    ),
+    (
+        "nightvision",
+        "give my webcam a green night vision look with grain scanlines and a dark vignette",
+    ),
+    (
+        "relief",
+        "make my camera look like a metallic embossed relief lit from the side",
+    ),
+    (
+        "mosaic",
+        "turn my camera into a colourful tiled pixel mosaic with dark grout",
+    ),
+    (
+        "watercolour",
+        "turn my camera into soft watercolour washes with ink outlines",
+    ),
     (
         "glitch",
         "make the video glitch out with rgb split and scanlines",
@@ -118,7 +136,6 @@ const PROMPTS: &[(&str, &str)] = &[
         "make it properly psychedelic — colour cycling, feedback, the works",
     ),
 ];
-
 
 fn main() {
     let keys = Keys::load();
@@ -252,13 +269,19 @@ fn main() {
                     false => Seen::Reference,
                 };
                 let first = match sabotage {
-                    true => otd_ai::plan_from_reply(SABOTAGE, &reg).map_err(|e| format!("PLAN REJECTED {e}")),
-                    false => ask_model(provider, &key, &keys, &reg, &graph, source, None, prompt, frame, seen),
+                    true => otd_ai::plan_from_reply(SABOTAGE, &reg)
+                        .map_err(|e| format!("PLAN REJECTED {e}")),
+                    false => ask_model(
+                        provider, &key, &keys, &reg, &graph, source, None, prompt, frame, seen,
+                    ),
                 };
                 match first {
                     Ok(p) => p,
                     Err(e) => {
-                        println!("{name:<11} {:>5} {:>6} {:>7} {:>7}  {e}", "-", "-", "-", "-");
+                        println!(
+                            "{name:<11} {:>5} {:>6} {:>7} {:>7}  {e}",
+                            "-", "-", "-", "-"
+                        );
                         continue;
                     }
                 }
@@ -336,8 +359,16 @@ fn main() {
             if watch && (!measured.is_empty() || !shader_errors.is_empty()) {
                 let frame = grab(&gpu, &mut graph, watched);
                 let fixed = ask_model(
-                    provider, &key, &keys, &reg, &graph, source, Some(watched), "",
-                    frame, Seen::Result(measured),
+                    provider,
+                    &key,
+                    &keys,
+                    &reg,
+                    &graph,
+                    source,
+                    Some(watched),
+                    "",
+                    frame,
+                    Seen::Result(measured),
                 )
                 .and_then(|plan| patch::apply(&mut graph, root, &reg, &plan).map(|a| (plan, a)));
                 match fixed {
@@ -354,8 +385,17 @@ fn main() {
                         }
                         println!(
                             "{:<11} {:>5} {:>6.1} {:>7.2} {:>7.2} {:>7.1}  {}",
-                            "  +fix", "", m.luma, m.motion, m.source_motion, m.from_source,
-                            if ok { "ok (after one fix)".to_string() } else { format!("{} {:?}", faults.join(" "), errors) },
+                            "  +fix",
+                            "",
+                            m.luma,
+                            m.motion,
+                            m.source_motion,
+                            m.from_source,
+                            if ok {
+                                "ok (after one fix)".to_string()
+                            } else {
+                                format!("{} {:?}", faults.join(" "), errors)
+                            },
                         );
                         println!("{:>12}fix notes: {}", "", first_words(&plan.notes));
                     }
@@ -621,9 +661,10 @@ fn read(gpu: &GpuContext, engines: &Engines, graph: &Graph, id: NodeId) -> Optio
     otd_gpu::read_pixels_rgba8(gpu, &tex)
         .ok()
         .and_then(|(w, h, p)| image::RgbaImage::from_raw(w, h, p))
-        .map(|image| image::imageops::resize(
-            &image, 256, 144, image::imageops::FilterType::Triangle,
-        ).into_raw())
+        .map(|image| {
+            image::imageops::resize(&image, 256, 144, image::imageops::FilterType::Triangle)
+                .into_raw()
+        })
 }
 
 /// Parameters naming an operator that is not there — the quiet 3D failure.

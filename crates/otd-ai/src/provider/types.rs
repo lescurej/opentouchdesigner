@@ -22,7 +22,6 @@
 
 use std::time::Duration;
 
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Provider {
     Anthropic,
@@ -246,4 +245,3 @@ impl Request {
         }
     }
 }
-

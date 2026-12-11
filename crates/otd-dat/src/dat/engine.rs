@@ -1,6 +1,4 @@
-use otd_core::{
-    CookContext, CookError, Crossings, EvalContext, Graph, NodeId,
-};
+use otd_core::{CookContext, CookError, Crossings, EvalContext, Graph, NodeId};
 
 use super::data::DatData;
 use super::store::DatStore;

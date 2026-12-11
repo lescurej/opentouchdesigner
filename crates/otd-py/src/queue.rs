@@ -15,7 +15,10 @@ pub(crate) fn queue_recook(path: &str, deferred: bool) {
     script_actions().run_op(path, deferred);
 }
 
-pub(crate) fn dat_grid_mut(path: &str, edit: impl FnOnce(&mut DatData) -> Result<(), String>) -> Result<(), String> {
+pub(crate) fn dat_grid_mut(
+    path: &str,
+    edit: impl FnOnce(&mut DatData) -> Result<(), String>,
+) -> Result<(), String> {
     let mut data = DatData::table(dat_grid(path).unwrap_or_default());
     edit(&mut data)?;
     queue_dat_text(path, data.to_param_text());

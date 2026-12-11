@@ -64,7 +64,10 @@ impl PyEngine {
                 )
                 .map_err(|e| e.to_string())?;
             globals
-                .set_item("mod", wrap_pyfunction!(mod_op, py).map_err(|e| e.to_string())?)
+                .set_item(
+                    "mod",
+                    wrap_pyfunction!(mod_op, py).map_err(|e| e.to_string())?,
+                )
                 .map_err(|e| e.to_string())?;
             // Helpers with no Python equivalent that artists expect.
             py.run(
@@ -117,4 +120,3 @@ def smoothstep(lo, hi, v):
         }
     }
 }
-

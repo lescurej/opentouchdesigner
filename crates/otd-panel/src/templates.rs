@@ -1,6 +1,6 @@
 use otd_core::{Graph, NodeId, OpRegistry, Value};
 
-use crate::panel as panel;
+use crate::panel;
 
 const BUTTON_PANELEXEC: &str = "\
 def onOffToOn(panelValue):

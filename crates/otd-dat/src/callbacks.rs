@@ -30,7 +30,6 @@ pub fn operator_uses_callbacks_dat(op_type: &str) -> bool {
             | ops::TCPIP
             | ops::SERIAL
             | ops::WEBSOCKET
-            | ops::MQTT_CLIENT
     )
 }
 
@@ -46,7 +45,6 @@ pub fn default_inline_script(op_type: &str) -> &'static str {
         ops::TCPIP => ops::TCPIP_RECEIVE_CALLBACKS,
         ops::SERIAL => ops::SERIAL_RECEIVE_CALLBACKS,
         ops::WEBSOCKET => ops::WEBSOCKET_CALLBACKS,
-        ops::MQTT_CLIENT => ops::MQTT_CLIENT_CALLBACKS,
         _ => "",
     }
 }

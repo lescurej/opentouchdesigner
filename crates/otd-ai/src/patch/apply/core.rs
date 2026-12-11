@@ -6,8 +6,8 @@ use otd_core::{Graph, NodeId, OpRegistry, Value};
 use crate::patch::helpers::{json_to_value, split_export};
 use crate::patch::types::*;
 
-use super::starved::starved_loops;
 use super::splices::splices_for;
+use super::starved::starved_loops;
 
 pub fn apply(
     graph: &mut Graph,

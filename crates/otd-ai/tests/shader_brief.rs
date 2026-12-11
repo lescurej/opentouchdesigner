@@ -28,8 +28,14 @@ fn shader(body: &str) -> String {
 #[test]
 fn the_names_the_brief_promises_are_the_ones_that_compile() {
     for (what, body) in [
-        ("iChannel0", "fragColor = texture(iChannel0, fragCoord / iResolution.xy);"),
-        ("iChannel1", "fragColor = texture(iChannel1, fragCoord / iResolution.xy);"),
+        (
+            "iChannel0",
+            "fragColor = texture(iChannel0, fragCoord / iResolution.xy);",
+        ),
+        (
+            "iChannel1",
+            "fragColor = texture(iChannel1, fragCoord / iResolution.xy);",
+        ),
         ("U.p0 (uniform1)", "fragColor = vec4(U.p0.rgb, 1.0);"),
         ("iTime", "fragColor = vec4(vec3(sin(iTime)), 1.0);"),
         ("iFrame", "fragColor = vec4(vec3(float(iFrame)), 1.0);"),
@@ -45,10 +51,19 @@ fn the_names_the_brief_warns_off_really_are_rejected() {
     // If one of these ever starts working, the warning is misinformation and
     // should come out of the prompt rather than sit there costing tokens.
     for (what, body) in [
-        ("sTD2DInputs[0]", "fragColor = texture(sTD2DInputs[0], fragCoord / iResolution.xy);"),
-        ("sIn0", "fragColor = texture(sIn0, fragCoord / iResolution.xy);"),
+        (
+            "sTD2DInputs[0]",
+            "fragColor = texture(sTD2DInputs[0], fragCoord / iResolution.xy);",
+        ),
+        (
+            "sIn0",
+            "fragColor = texture(sIn0, fragCoord / iResolution.xy);",
+        ),
         ("a bare uniform1", "fragColor = vec4(uniform1.rgb, 1.0);"),
-        ("texture2D", "fragColor = texture2D(iChannel0, fragCoord / iResolution.xy);"),
+        (
+            "texture2D",
+            "fragColor = texture2D(iChannel0, fragCoord / iResolution.xy);",
+        ),
     ] {
         assert!(
             compiles(&shader(body)).is_err(),
@@ -97,7 +112,10 @@ fn the_worked_example_in_the_prompt_compiles() {
 #[test]
 fn the_brief_tells_the_model_how_to_read_its_input() {
     let prompt = patch::system_prompt(&otd_engine::registry());
-    assert!(prompt.contains("iChannel0"), "no input sampler named at all");
+    assert!(
+        prompt.contains("iChannel0"),
+        "no input sampler named at all"
+    );
     assert!(
         prompt.contains("sTD2DInputs"),
         "the TouchDesigner name is the one a model reaches for; say it is wrong"

@@ -56,7 +56,6 @@ pub fn dump_text(data: &[u8]) -> String {
     }
 }
 
-
 pub fn dump_path(path: &Path) -> Result<String, String> {
     let data = std::fs::read(path).map_err(|e| format!("{e}"))?;
     Ok(dump_text(&data))

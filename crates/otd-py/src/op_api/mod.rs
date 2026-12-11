@@ -1,8 +1,8 @@
 use super::*;
 
-mod types;
 mod builtins;
 mod methods;
+mod types;
 
-pub(crate) use types::*;
 pub(crate) use builtins::*;
+pub(crate) use types::*;

@@ -11,8 +11,8 @@ use crate::Geometry;
 
 #[macro_use]
 mod helpers;
-mod table;
 pub mod btog;
+mod table;
 
 pub(crate) use helpers::try_locked_sidecar_geometry;
 

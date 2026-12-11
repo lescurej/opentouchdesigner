@@ -4,7 +4,7 @@ use otd_core::{EvalContext, Graph, NodeId};
 
 use otd_core::Family;
 
-use crate::panel::{self, is_panel_surface_widget, CONTAINER};
+use crate::panel::{self, CONTAINER, is_panel_surface_widget};
 
 fn param_f(node: &otd_core::Node, key: &str, ctx: &EvalContext, default: f32) -> f32 {
     node.param(key)

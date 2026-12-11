@@ -4,7 +4,6 @@ use std::collections::BTreeMap;
 
 use otd_core::{OpRegistry, Value};
 
-
 /// Every operator, compactly, for the model to read.
 pub fn catalogue(registry: &OpRegistry) -> String {
     let mut by_family: BTreeMap<&'static str, Vec<&otd_core::OpDef>> = BTreeMap::new();
