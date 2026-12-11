@@ -65,12 +65,12 @@ pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
 pub const TYPE_NAME: &str = "waveCHOP";
 
 pub fn spec() -> ChopSpec {
-    super::spec(
+    super::on_frame_clock(super::spec(
         TYPE_NAME,
         "Wave",
         &[],
         "One cycle of a sine, triangle, ramp, square, pulse or gaussian.",
         params,
         cook,
-    )
+    ))
 }

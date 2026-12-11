@@ -151,13 +151,15 @@ pub(crate) fn cook_spectrum(c: &mut ChopCtx) -> ChopData {
     };
     let ch_count = names.len();
 
-    let path = c.path.to_string();
-    let entry = c.io.spectra.entry(path).or_insert_with(|| Spectrum {
-        windows: Vec::new(),
-        fft_size: 0,
-        fft: None,
-        planner: rustfft::FftPlanner::new(),
-    });
+    if c.state.slot_mut::<Spectrum>().is_none() {
+        c.state.insert_slot(Spectrum {
+            windows: Vec::new(),
+            fft_size: 0,
+            fft: None,
+            planner: rustfft::FftPlanner::new(),
+        });
+    }
+    let entry = c.state.slot_mut::<Spectrum>().unwrap();
 
     if entry.fft_size != size {
         entry.fft_size = size;

@@ -2,32 +2,34 @@ use std::collections::hash_map::DefaultHasher;
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
 
-use otd_audio::{AudioKernel, AudioPlan, BLOCK_FRAMES, ControlPort, MAX_STEP_INPUTS, PlanStep};
+use otd_audio::{
+    AudioKernel, AudioPlan, BLOCK_FRAMES, ControlPort, MAX_STEP_INPUTS, PlanStep, PlanTap,
+    tap_channel,
+};
 use otd_core::{Graph, NodeId};
 
 use crate::io::AUDIO_OUT;
 
 use super::bridge::{BridgeFeed, BridgeLink, bridge};
-use super::cook_kernel::{CookWrapKernel, KernelInput, SinkGainKernel, can_compile_rt_node};
+use super::channel_names::ChannelNames;
+use super::cook_kernel::{CookWrapKernel, KernelInput, SinkGainKernel};
 use super::frame_share::FrameShare;
 use super::reaper_sink::{ReaperFeed, ReaperSinkKernel};
+use super::tap::NodeTap;
 use super::wiring::{rt_inputs, rt_source};
 
 const BRIDGE_CAPACITY_FRAMES: usize = BLOCK_FRAMES * 64;
+const TAP_CAPACITY_FRAMES: usize = BLOCK_FRAMES * 256;
 
 pub enum SinkKind {
-    Device {
-        volume: Arc<ControlPort>,
-        device: String,
-    },
+    Device { volume: Arc<ControlPort> },
+    OtherDevice,
     Reaper(ReaperFeed),
 }
 
 pub struct SinkBuild {
     pub id: NodeId,
-    pub channels: usize,
     pub kind: SinkKind,
 }
 
@@ -35,34 +37,92 @@ pub struct PlanBuild {
     pub sinks: Vec<SinkBuild>,
     /// Output layout of the clock: the device's, or the first stream's.
     pub channels: usize,
-    pub tap_node: NodeId,
-    pub tap_channels: usize,
+    pub device: Option<String>,
+    pub taps: Vec<NodeTap>,
     pub bridges: Vec<(NodeId, BridgeFeed)>,
     pub share: Arc<FrameShare>,
-    produced: HashMap<NodeId, Arc<AtomicUsize>>,
 }
 
 impl PlanBuild {
     /// Channels the worker last cooked for `id`, once it has cooked a block.
     pub fn produced_channels(&self, id: NodeId) -> Option<usize> {
-        self.produced
-            .get(&id)
-            .map(|c| c.load(Ordering::Relaxed))
+        self.taps
+            .iter()
+            .find(|tap| tap.id == id)
+            .map(|tap| tap.names.count())
             .filter(|c| *c > 0)
     }
+}
 
-    pub fn device(&self) -> Option<&str> {
-        self.sinks.iter().find_map(|s| match &s.kind {
-            SinkKind::Device { device, .. } => Some(device.as_str()),
-            SinkKind::Reaper(_) => None,
+/// One plan per output device. Outs aimed at the same device share a plan and
+/// are mixed. Reaper Outs ride the first device's clock; with no device out
+/// they get a plan of their own.
+pub fn build_audio_plans(
+    graph: &Graph,
+    sinks: &[NodeId],
+    audio_nodes: &HashSet<NodeId>,
+    bridge_nodes: &HashSet<NodeId>,
+    channel_count: &dyn Fn(NodeId) -> Option<usize>,
+) -> Vec<(AudioPlan, PlanBuild)> {
+    sink_groups(graph, sinks)
+        .iter()
+        .filter_map(|group| {
+            build_audio_plan(graph, group, audio_nodes, bridge_nodes, channel_count)
         })
+        .collect()
+}
+
+fn output_device_name(graph: &Graph, id: NodeId) -> Option<String> {
+    let node = graph.get(id)?;
+    if node.op_type != AUDIO_OUT {
+        return None;
     }
+    let raw = node
+        .params
+        .get("device")
+        .map(|param| param.value.as_str())
+        .unwrap_or_default();
+    Some(otd_audio::resolve_output_device_name(&raw))
+}
+
+fn sink_groups(graph: &Graph, sinks: &[NodeId]) -> Vec<Vec<NodeId>> {
+    let mut tagged = Vec::with_capacity(sinks.len());
+    let mut devices = Vec::new();
+    for id in sinks {
+        let device = output_device_name(graph, *id);
+        if let Some(name) = &device
+            && !devices.iter().any(|known| known == name)
+        {
+            devices.push(name.clone());
+        }
+        tagged.push((*id, device));
+    }
+    if devices.is_empty() {
+        return vec![tagged.into_iter().map(|(id, _)| id).collect()];
+    }
+    devices
+        .into_iter()
+        .enumerate()
+        .map(|(index, name)| {
+            tagged
+                .iter()
+                .filter_map(|(id, device)| match device {
+                    Some(found) if found == &name => Some(*id),
+                    None if index == 0 => Some(*id),
+                    _ => None,
+                })
+                .collect()
+        })
+        .collect()
 }
 
 /// Compiles every sink and the operators feeding them into one plan, so a
 /// Reaper Out and an Audio Device Out share one clock and one render.
+/// Audio Device Outs on the clock owner's device are mixed; one on another
+/// device keeps its chain on the worker and plays nothing.
 /// `channel_count` reports what the frame engine last cooked for a node, so
-/// slots are sized to the real channel layout rather than a guess.
+/// slots are sized to the real channel layout rather than a guess: a node
+/// never cooked yet starts as wide as its widest input.
 pub fn build_audio_plan(
     graph: &Graph,
     sinks: &[NodeId],
@@ -76,34 +136,32 @@ pub fn build_audio_plan(
         .collect();
     let starts: Vec<NodeId> = fed.iter().map(|(_, src)| *src).collect();
     let order = topo_order(graph, &starts, audio_nodes, bridge_nodes)?;
-    if !order
-        .iter()
-        .all(|id| bridge_nodes.contains(id) || can_compile_rt_node(graph, *id))
-    {
-        return None;
-    }
-    let share = FrameShare::new(Arc::new(graph.clone()));
+    let share = FrameShare::new(graph);
     let mut kernels: Vec<Box<dyn AudioKernel>> = Vec::new();
     let mut steps = Vec::new();
     let mut slot_channels = Vec::new();
     let mut slot_for: HashMap<NodeId, usize> = HashMap::new();
     let mut links: HashMap<NodeId, BridgeLink> = HashMap::new();
     let mut bridges = Vec::new();
-    let mut produced = HashMap::new();
+    let mut names_for: HashMap<NodeId, Arc<ChannelNames>> = HashMap::new();
+    let mut plan_taps = Vec::new();
+    let mut taps = Vec::new();
 
     for id in order {
-        let channels = channel_count(id)
-            .filter(|c| *c > 0)
-            .unwrap_or_else(|| channel_hint(graph, id))
-            .max(1);
         let wired: Vec<(usize, NodeId, usize)> = rt_inputs(graph, id)
             .into_iter()
             .filter_map(|(pos, up)| slot_for.get(&up).map(|slot| (pos, up, *slot)))
             .take(MAX_STEP_INPUTS)
             .collect();
+        let channels = channel_count(id)
+            .filter(|c| *c > 0)
+            .or_else(|| wired.iter().map(|(_, _, slot)| slot_channels[*slot]).max())
+            .unwrap_or(1);
+        let slot = slot_channels.len();
         let kernel: Box<dyn AudioKernel> = if bridge_nodes.contains(&id) {
             let (feed, kernel) = bridge(channels, BRIDGE_CAPACITY_FRAMES);
             links.insert(id, feed.link());
+            names_for.insert(id, feed.names());
             bridges.push((id, feed));
             Box::new(kernel)
         } else {
@@ -112,19 +170,27 @@ pub fn build_audio_plan(
                 .map(|(position, up, _)| KernelInput {
                     position: *position,
                     bridge: links.get(up).cloned(),
+                    names: names_for[up].clone(),
                 })
                 .collect();
-            let count = Arc::new(AtomicUsize::new(0));
-            produced.insert(id, count.clone());
+            let names = Arc::new(ChannelNames::default());
+            let (writer, reader) = tap_channel(TAP_CAPACITY_FRAMES * channels);
+            plan_taps.push(PlanTap { slot, writer });
+            taps.push(NodeTap {
+                id,
+                channels,
+                names: names.clone(),
+                reader,
+            });
+            names_for.insert(id, names.clone());
             Box::new(CookWrapKernel::build(
                 graph,
                 id,
                 share.clone(),
                 wiring,
-                count,
+                names,
             )?)
         };
-        let slot = slot_channels.len();
         slot_channels.push(channels);
         steps.push(PlanStep {
             kernel: kernels.len(),
@@ -135,29 +201,38 @@ pub fn build_audio_plan(
         slot_for.insert(id, slot);
     }
 
+    let mut device = None;
     let mut device_slot = None;
     let mut built = Vec::new();
     for (sink, src) in &fed {
         let src_slot = *slot_for.get(src)?;
-        let channels = slot_channels[src_slot];
+        let mut inputs = vec![src_slot];
+        let mut channels = slot_channels[src_slot];
         let node = graph.node(*sink);
         let (kernel, kind): (Box<dyn AudioKernel>, SinkKind) = if node.op_type == AUDIO_OUT {
+            let name = output_device_name(graph, *sink).unwrap_or_default();
+            if *device.get_or_insert_with(|| name.clone()) != name {
+                built.push(SinkBuild {
+                    id: *sink,
+                    kind: SinkKind::OtherDevice,
+                });
+                continue;
+            }
+            if let Some(mixed) = device_slot {
+                inputs.push(mixed);
+                channels = channels.max(slot_channels[mixed]);
+            }
+            device_slot = Some(slot_channels.len());
             let volume = Arc::new(ControlPort::new(
                 node.params
                     .get("volume")
                     .map(|p| p.value.as_f32())
                     .unwrap_or(1.0),
             ));
-            let device = node
-                .params
-                .get("device")
-                .map(|p| p.value.as_str().to_string())
-                .unwrap_or_default();
             let gain = SinkGainKernel {
                 volume: volume.clone(),
-                channels,
             };
-            (Box::new(gain), SinkKind::Device { volume, device })
+            (Box::new(gain), SinkKind::Device { volume })
         } else {
             let (feed, slot) = ReaperFeed::new();
             (
@@ -165,41 +240,29 @@ pub fn build_audio_plan(
                 SinkKind::Reaper(feed),
             )
         };
-        let out = slot_channels.len();
-        slot_channels.push(channels);
         steps.push(PlanStep {
             kernel: kernels.len(),
-            inputs: vec![src_slot],
-            output: out,
+            inputs,
+            output: slot_channels.len(),
         });
+        slot_channels.push(channels);
         kernels.push(kernel);
-        if matches!(kind, SinkKind::Device { .. }) {
-            device_slot.get_or_insert(out);
-        }
-        built.push(SinkBuild {
-            id: *sink,
-            channels,
-            kind,
-        });
+        built.push(SinkBuild { id: *sink, kind });
     }
 
-    let (_, tap_node) = *fed.first()?;
-    let tap_slot = *slot_for.get(&tap_node)?;
-    let tap_channels = slot_channels[tap_slot];
+    let channels = slot_channels[device_slot.or(slot_for.get(&fed.first()?.1).copied())?];
     let mut plan = AudioPlan::new(BLOCK_FRAMES, slot_channels, kernels, steps);
     plan.sink_slot = device_slot;
-    plan.tap_slot = Some(tap_slot);
-    let channels = built.first().map(|s| s.channels).unwrap_or(tap_channels);
+    plan.taps = plan_taps;
     Some((
         plan,
         PlanBuild {
             sinks: built,
             channels,
-            tap_node,
-            tap_channels,
+            device,
+            taps,
             bridges,
             share,
-            produced,
         },
     ))
 }
@@ -231,7 +294,7 @@ pub fn plan_signature(
         if node.op_type == AUDIO_OUT
             && let Some(p) = node.params.get("device")
         {
-            p.value.as_str().hash(&mut h);
+            otd_audio::resolve_output_device_name(&p.value.as_str()).hash(&mut h);
         }
     }
     h.finish()
@@ -278,24 +341,4 @@ fn topo_order(
         }
     }
     Some(order)
-}
-
-fn channel_hint(graph: &Graph, id: NodeId) -> usize {
-    let node = graph.node(id);
-    if let Some(p) = node.params.get("channels") {
-        return (p.value.as_i64().max(1)) as usize;
-    }
-    let ups = rt_inputs(graph, id);
-    match node.op_type.as_str() {
-        "mergeCHOP" => ups
-            .iter()
-            .map(|(_, up)| channel_hint(graph, *up))
-            .sum::<usize>()
-            .max(1),
-        "audiooscillatorCHOP" => 1,
-        _ => ups
-            .first()
-            .map(|(_, up)| channel_hint(graph, *up))
-            .unwrap_or(1),
-    }
 }

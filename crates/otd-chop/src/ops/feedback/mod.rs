@@ -34,12 +34,12 @@ pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
 pub const TYPE_NAME: &str = "feedbackCHOP";
 
 pub fn spec() -> ChopSpec {
-    super::spec_animated(
+    super::on_frame_clock(    super::spec_animated(
         TYPE_NAME,
         "Feedback",
         &[],
         "Last frame's channels of the Target CHOP.",
         params,
         cook,
-    )
+    ))
 }

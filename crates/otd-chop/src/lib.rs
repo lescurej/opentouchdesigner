@@ -12,7 +12,6 @@ pub mod dmx;
 pub mod engine;
 pub mod io;
 pub mod ops;
-mod oscvoice;
 mod perform;
 mod reastream;
 pub mod rt;
@@ -25,9 +24,8 @@ pub use anim::{Curve, Curves, Interp, Key};
 pub use data::{CONTROL_RATE, Channel, ChopData};
 pub use engine::{ChannelStore, ChopEngine, ChopHost, Network};
 pub use io::{
-    AUDIO_LATENCY_DEFAULT_MS, AUDIO_LATENCY_MAX_MS, AUDIO_LATENCY_MIN_MS, InputState, Io,
-    PanelInteractionSample, PanelInteractionStore, PerformPanelInput, RecordBuffer,
-    clamp_audio_latency_ms,
+    AUDIO_RING_DEFAULT, AUDIO_RING_MAX, AUDIO_RING_MIN, InputState, Io, PerformPanelInput,
+    RecordBuffer, clamp_audio_ring_buffers,
 };
 pub use perform::PerformFrameStats;
 pub use timecode::chop_timecode_frame_index;

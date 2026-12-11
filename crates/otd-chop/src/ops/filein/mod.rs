@@ -63,12 +63,12 @@ pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
 pub const TYPE_NAME: &str = "fileinCHOP";
 
 pub fn spec() -> ChopSpec {
-    super::spec(
+    super::on_frame_clock(    super::spec(
         TYPE_NAME,
         "File In",
         &[],
         "Load a .och or .bclip channel file.",
         params,
         cook,
-    )
+    ))
 }

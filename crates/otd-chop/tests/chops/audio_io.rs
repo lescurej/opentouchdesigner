@@ -1,24 +1,6 @@
 use super::*;
 
 #[test]
-fn audiovst_passes_its_main_input_through() {
-    let mut p = Patch::new();
-    let src = p.add("constantCHOP", "const1");
-    let vst = p.add("audiovstCHOP", "vst1");
-    p.graph.connect(src, vst, 0).unwrap();
-    p.set(src, "value0", Value::Float(0.75));
-    p.run(vst, 2);
-    assert!(
-        (p.value(vst, "chan1") - 0.75).abs() < 1e-5,
-        "stub VST should pass the wired input through"
-    );
-    assert!(
-        p.host.engine.status("/vst1").is_some(),
-        "stub VST should surface a status note"
-    );
-}
-
-#[test]
 fn the_audio_spectrum_finds_the_frequency_it_is_given() {
     let mut p = Patch::new();
     let tone = p.add("lfoCHOP", "tone");
@@ -163,18 +145,26 @@ fn a_missing_audio_file_is_reported_not_fatal() {
 }
 
 #[test]
-fn a_missing_audio_output_passes_its_input_through() {
-    // Same rule as every output op: losing the device mid-show must not
-    // stop the render, and the channels keep flowing to whatever is next.
+fn an_audio_output_nothing_plays_passes_its_input_through_and_says_so() {
     let mut p = Patch::new();
     let c = p.add("constantCHOP", "const1");
     let out = p.add("audiodeviceoutCHOP", "audioout1");
     p.graph.connect(c, out, 0).unwrap();
     p.set(c, "value0", Value::Float(0.75));
-    p.set(out, "device", Value::Str("no such output device".into()));
     p.run(out, 2);
-    assert!(p.host.engine.status("/audioout1").is_some());
+    assert_eq!(
+        p.host.engine.status("/audioout1"),
+        Some("the audio worker is not running: nothing is sent")
+    );
     assert_eq!(p.value(out, "chan1"), 0.75);
+}
+
+#[test]
+fn an_unwired_audio_output_has_nothing_to_report() {
+    let mut p = Patch::new();
+    let out = p.add("audiodeviceoutCHOP", "audioout1");
+    p.run(out, 2);
+    assert_eq!(p.host.engine.status("/audioout1"), None);
 }
 
 #[test]
@@ -189,16 +179,6 @@ fn audio_device_menu_survives_picking_a_device_and_reloading() {
             .audio_device_list(),
         otd_core::AudioDeviceList::Output
     );
-    let choices = p
-        .graph
-        .node(out)
-        .param("device")
-        .unwrap()
-        .menu
-        .clone()
-        .unwrap();
-    assert_eq!(choices[0].option, "(default)");
-    assert_eq!(choices[0].value, "");
     assert!(matches!(
         p.graph.node(out).param("device").unwrap().value,
         Value::Select(_)
@@ -237,8 +217,14 @@ fn audio_device_menu_survives_picking_a_device_and_reloading() {
         otd_core::AudioDeviceList::Output
     );
     assert_eq!(device.value, Value::Select("Speakers".into()));
-    assert_eq!(device.menu.as_ref().unwrap()[0].option, "(default)");
-    assert_eq!(device.menu.as_ref().unwrap()[0].value, "");
+    assert!(
+        device
+            .menu
+            .as_ref()
+            .unwrap()
+            .iter()
+            .all(|item| !item.value.is_empty())
+    );
 
     let in_id = loaded.find("/audioin1").unwrap();
     let device = loaded.node(in_id).param("device").unwrap();

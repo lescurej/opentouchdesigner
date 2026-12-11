@@ -116,7 +116,7 @@ pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
 pub const TYPE_NAME: &str = "limitCHOP";
 
 pub fn spec() -> ChopSpec {
-    super::spec(
+    super::spec_audio_worker(
         TYPE_NAME,
         "Limit",
         &["in"],

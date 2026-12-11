@@ -51,7 +51,7 @@ pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
 pub const TYPE_NAME: &str = "lagCHOP";
 
 pub fn spec() -> ChopSpec {
-    super::spec_animated(
+    super::spec_animated_audio_worker(
                 TYPE_NAME,
                 "Lag",
                 &["in"],

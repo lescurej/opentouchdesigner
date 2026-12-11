@@ -416,7 +416,7 @@ pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
 pub const TYPE_NAME: &str = "mathCHOP";
 
 pub fn spec() -> ChopSpec {
-    super::spec(
+    super::spec_audio_worker(
                 TYPE_NAME,
                 "Math",
                 &["a", "b"],

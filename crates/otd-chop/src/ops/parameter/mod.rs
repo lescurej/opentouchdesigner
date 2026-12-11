@@ -71,12 +71,12 @@ pub const TYPE_NAME: &str = "parameterCHOP";
 pub const PARAMETER: &str = TYPE_NAME;
 
 pub fn spec() -> ChopSpec {
-    super::spec(
+    super::on_frame_clock(    super::spec(
         TYPE_NAME,
         "Parameter",
         &[],
         "Another operator's parameter values as channels (does not cook that operator).",
         params,
         cook,
-    )
+    ))
 }

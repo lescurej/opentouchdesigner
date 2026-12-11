@@ -63,7 +63,7 @@ pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
 pub const TYPE_NAME: &str = "particleCHOP";
 
 pub fn spec() -> ChopSpec {
-    super::spec_animated(
+    super::on_frame_clock(    super::spec_animated(
                 TYPE_NAME, "Particle", &[],
                 "Stateful 2D particle emitter with velocity, gravity, lifetime and respawn. \
                  tx/ty/tz are instance positions (6 scene units across); size/life fade to zero. \
@@ -71,5 +71,5 @@ pub fn spec() -> ChopSpec {
                  set sx/sy/sz to size. Active stops births; existing particles finish. \
                  Reset clears the simulation. CPU, at most 4096 particles; dt capped at 0.1s; no collisions or flocking.",
                 params, cook,
-            )
+            ))
 }

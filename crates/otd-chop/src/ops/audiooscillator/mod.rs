@@ -5,7 +5,7 @@ use crate::data::{Channel, ChopData, slice_len};
 use crate::ops::ChopCtx;
 use crate::ops::helpers::with_rate;
 
-use super::{spec_animated_rt, ChopSpec};
+use super::{spec_animated_audio_worker, ChopSpec};
 
 pub(crate) fn params() -> IndexMap<String, Param> {
     let mut m = with_rate(params! {
@@ -119,7 +119,7 @@ fn output_channel_name(c: &ChopCtx<'_>, pitch_in: &ChopData, ci: usize, num_out:
 pub const TYPE_NAME: &str = "audiooscillatorCHOP";
 
 pub fn spec() -> ChopSpec {
-    spec_animated_rt(
+    spec_animated_audio_worker(
         TYPE_NAME,
         "Audio Oscillator",
         &["pitch", "reset", "playback"],

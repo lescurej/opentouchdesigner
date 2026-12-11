@@ -31,7 +31,9 @@ pub fn plan_channel(capacity: usize) -> (PlanSender, PlanReceiver) {
 impl PlanSender {
     pub fn publish(&mut self, plan: Box<AudioPlan>) -> Result<(), Box<AudioPlan>> {
         self.collect_retired();
-        self.to_audio.push(plan).map_err(|rtrb::PushError::Full(p)| p)
+        self.to_audio
+            .push(plan)
+            .map_err(|rtrb::PushError::Full(p)| p)
     }
 
     pub fn collect_retired(&mut self) -> usize {
@@ -49,6 +51,8 @@ impl PlanReceiver {
     }
 
     pub(crate) fn retire(&mut self, plan: Box<AudioPlan>) -> Result<(), Box<AudioPlan>> {
-        self.retired.push(plan).map_err(|rtrb::PushError::Full(p)| p)
+        self.retired
+            .push(plan)
+            .map_err(|rtrb::PushError::Full(p)| p)
     }
 }

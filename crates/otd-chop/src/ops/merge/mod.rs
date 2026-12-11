@@ -45,7 +45,7 @@ pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
 pub const TYPE_NAME: &str = "mergeCHOP";
 
 pub fn spec() -> ChopSpec {
-    super::spec(
+    super::spec_audio_worker(
                 TYPE_NAME,
                 "Merge",
                 &["a", "b"],

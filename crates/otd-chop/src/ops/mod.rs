@@ -3,7 +3,7 @@
 //! Same shape as the TOP table in `otd-gpu`: one cook function and one entry
 //! per operator, so breadth stays cheap (PLAN.md §6).
 //!
-//! Layout: `helpers`, `ops/<slug>/mod.rs` (build.rs registry), `table` (rt marks).
+//! Layout: `helpers`, `ops/<slug>/mod.rs` (build.rs registry).
 //! Device I/O operators live in `crate::io`; `ops/<slug>/mod.rs` wires `spec()` to `crate::io`.
 
 use std::sync::{Arc, OnceLock};
@@ -15,10 +15,8 @@ use otd_core::{
 
 #[macro_use]
 mod helpers;
-#[allow(dead_code)]
 mod resample_elemental;
 mod shared;
-mod table;
 
 include!(concat!(env!("OUT_DIR"), "/registry_generated.rs"));
 
@@ -35,12 +33,23 @@ use crate::data::ChopData;
 use crate::engine::ChannelStore;
 use helpers::no_params;
 
-/// Per-node scratch that survives between cooks.
-#[derive(Clone, Debug, Default)]
+#[derive(Default)]
 pub struct OpState {
     pub f: Vec<f32>,
     pub i: Vec<i64>,
     pub prev: Vec<f32>,
+    extra: Option<Box<dyn std::any::Any + Send>>,
+}
+
+impl std::fmt::Debug for OpState {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("OpState")
+            .field("f", &self.f)
+            .field("i", &self.i)
+            .field("prev", &self.prev)
+            .field("extra", &self.extra.is_some())
+            .finish()
+    }
 }
 
 impl OpState {
@@ -48,6 +57,19 @@ impl OpState {
         self.f.resize(n, 0.0);
         self.i.resize(n, 0);
         self.prev.resize(n, 0.0);
+    }
+
+    pub(crate) fn slot_mut<T: Send + 'static>(&mut self) -> Option<&mut T> {
+        self.extra.as_mut()?.downcast_mut()
+    }
+
+    pub(crate) fn insert_slot<T: Send + 'static>(&mut self, value: T) -> &mut T {
+        self.extra = Some(Box::new(value));
+        self.extra.as_mut().unwrap().downcast_mut().unwrap()
+    }
+
+    pub(crate) fn clear_slot(&mut self) {
+        self.extra = None;
     }
 }
 
@@ -132,7 +154,7 @@ impl ChopCtx<'_> {
 pub struct ChopSpec {
     pub def: OpDef,
     pub cook: fn(&mut ChopCtx) -> crate::data::ChopData,
-    pub rt_safe: bool,
+    pub cooks_on_audio_worker: bool,
     /// A terminal the audio worker drives: Audio Device Out or Reaper Out.
     pub rt_audio_sink: bool,
     pub rt_audio_sink_priority: u8,
@@ -153,15 +175,9 @@ pub const NULL: &str = "nullCHOP";
 pub use connector_in::TYPE_NAME as IN;
 pub use out::TYPE_NAME as OUT;
 
-fn all_specs_vec() -> Vec<ChopSpec> {
-    let mut v = folder_specs();
-    table::mark_rt_safe_chops(&mut v);
-    v
-}
-
 fn specs() -> &'static Vec<ChopSpec> {
     static SPECS: OnceLock<Vec<ChopSpec>> = OnceLock::new();
-    SPECS.get_or_init(all_specs_vec)
+    SPECS.get_or_init(folder_specs)
 }
 
 /// Small helper so the table above reads as a table.
@@ -186,13 +202,31 @@ pub(crate) fn spec(
             connector: Connector::None,
         },
         cook,
-        rt_safe: false,
+        cooks_on_audio_worker: true,
         rt_audio_sink: false,
         rt_audio_sink_priority: u8::MAX,
     }
 }
 
-pub(crate) fn spec_animated_rt(
+pub(crate) fn on_frame_clock(mut s: ChopSpec) -> ChopSpec {
+    s.cooks_on_audio_worker = false;
+    s
+}
+
+pub(crate) fn spec_audio_worker(
+    type_name: &'static str,
+    label: &'static str,
+    inputs: &'static [&'static str],
+    summary: &'static str,
+    params: fn() -> IndexMap<String, Param>,
+    cook: fn(&mut ChopCtx) -> ChopData,
+) -> ChopSpec {
+    let mut s = spec(type_name, label, inputs, summary, params, cook);
+    s.cooks_on_audio_worker = true;
+    s
+}
+
+pub(crate) fn spec_animated_audio_worker(
     type_name: &'static str,
     label: &'static str,
     inputs: &'static [&'static str],
@@ -201,12 +235,19 @@ pub(crate) fn spec_animated_rt(
     cook: fn(&mut ChopCtx) -> ChopData,
 ) -> ChopSpec {
     let mut s = spec_animated(type_name, label, inputs, summary, params, cook);
-    s.rt_safe = true;
+    s.cooks_on_audio_worker = true;
     s
 }
 
-pub fn is_rt_safe_chop(type_name: &str) -> bool {
-    spec_for(type_name).is_some_and(|s| s.rt_safe)
+pub fn cooks_on_audio_worker(type_name: &str) -> bool {
+    spec_for(type_name).is_some_and(|s| s.cooks_on_audio_worker)
+}
+
+pub fn audio_worker_for_node(op_type: &str, time_slice: bool) -> bool {
+    if op_type == noise::TYPE_NAME {
+        return time_slice;
+    }
+    cooks_on_audio_worker(op_type)
 }
 
 pub fn is_rt_audio_sink(type_name: &str) -> bool {

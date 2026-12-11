@@ -33,12 +33,12 @@ pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
 pub const TYPE_NAME: &str = "fileoutCHOP";
 
 pub fn spec() -> ChopSpec {
-    super::spec(
+    super::on_frame_clock(    super::spec(
         TYPE_NAME,
         "File Out",
         &["in"],
         "Write the input channels to a .och file.",
         params,
         cook,
-    )
+    ))
 }

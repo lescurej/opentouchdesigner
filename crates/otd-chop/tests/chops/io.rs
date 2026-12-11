@@ -251,4 +251,5 @@ fn reaper_out_passes_input_through() {
     p.graph.connect(src, out, 0).unwrap();
     p.run(out, 1);
     assert_eq!(p.value(out, "chan1"), 0.5);
+    assert!(p.host.engine.status("/reaperout1").is_some());
 }

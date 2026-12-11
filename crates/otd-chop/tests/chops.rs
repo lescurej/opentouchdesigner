@@ -27,5 +27,7 @@ mod io;
 mod ltc;
 #[path = "chops/resample.rs"]
 mod resample;
+#[path = "chops/slice_invariance.rs"]
+mod slice_invariance;
 #[path = "chops/time.rs"]
 mod time;

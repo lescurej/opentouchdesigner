@@ -27,12 +27,12 @@ pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
 }
 
 pub fn spec() -> ChopSpec {
-    spec_animated(
+    super::on_frame_clock(    spec_animated(
         TYPE_NAME,
         "Perform",
         &[],
         "Cook rate, frame time, and time-slice size (TouchDesigner Perform CHOP).",
         params,
         cook,
-    )
+    ))
 }

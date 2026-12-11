@@ -47,12 +47,12 @@ pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
 pub const TYPE_NAME: &str = "panelCHOP";
 
 pub fn spec() -> ChopSpec {
-    super::spec_animated(
+    super::on_frame_clock(    super::spec_animated(
                 TYPE_NAME,
                 "Panel",
                 &[],
                 "Panel widget values as channels.",
                 params,
                 cook,
-            )
+            ))
 }

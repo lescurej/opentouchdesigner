@@ -23,7 +23,7 @@ pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
     let rename_empty = rename.is_empty();
 
     if pattern_empty && rename_empty {
-        if c.inputs.get(0).filter(|d| !d.channels.is_empty()).is_some() {
+        if c.inputs.first().filter(|d| !d.channels.is_empty()).is_some() {
             c.passthrough_input = Some(0);
             return ChopData::empty();
         }
@@ -48,7 +48,7 @@ pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
 pub const TYPE_NAME: &str = "selectCHOP";
 
 pub fn spec() -> ChopSpec {
-    super::spec(
+    super::spec_audio_worker(
         TYPE_NAME,
         "Select",
         &["in"],

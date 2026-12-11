@@ -7,7 +7,7 @@ use crate::data::Channel;
 use crate::data::ChopData;
 use crate::ops::ChopCtx;
 
-use super::{spec_animated, ChopSpec};
+use super::{spec_animated_audio_worker, ChopSpec};
 
 pub const TYPE_NAME: &str = "audiofilterCHOP";
 pub const AUDIO_FILTER: &str = TYPE_NAME;
@@ -353,7 +353,7 @@ pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
 }
 
 pub fn spec() -> ChopSpec {
-    spec_animated(
+    spec_animated_audio_worker(
         TYPE_NAME,
         "Audio Filter",
         &["in", "cutoff"],

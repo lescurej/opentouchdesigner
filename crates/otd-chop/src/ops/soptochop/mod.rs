@@ -62,11 +62,11 @@ pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
 pub const TYPE_NAME: &str = "soptochopCHOP";
 
 pub fn spec() -> ChopSpec {
-    super::converter_spec(
+    super::on_frame_clock(    super::converter_spec(
                 TYPE_NAME,
                 "SOP to CHOP",
                 "Point attributes as channels, one sample per point.",
                 params,
                 cook,
-            )
+            ))
 }

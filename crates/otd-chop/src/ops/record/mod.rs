@@ -181,12 +181,12 @@ pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
 pub const TYPE_NAME: &str = "recordCHOP";
 
 pub fn spec() -> ChopSpec {
-    spec_animated(
+    super::on_frame_clock(    spec_animated(
         TYPE_NAME,
         "Record",
         &["in"],
         "Appends each time slice while Record is on, until Clear or the length limit.",
         params,
         cook,
-    )
+    ))
 }

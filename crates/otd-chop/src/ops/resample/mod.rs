@@ -52,12 +52,12 @@ pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
 pub const TYPE_NAME: &str = "resampleCHOP";
 
 pub fn spec() -> ChopSpec {
-    super::spec(
+    super::on_frame_clock(    super::spec(
                 TYPE_NAME,
                 "Resample",
                 &["in"],
                 "Change how many samples a buffer has, keeping its shape.",
                 params,
                 cook,
-            )
+            ))
 }

@@ -1,5 +1,4 @@
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
 
 use otd_audio::{AudioKernel, BlockCtx, ControlPort};
 use otd_core::{CookContext, Crossings, EvalContext, NodeId};
@@ -7,16 +6,19 @@ use otd_core::{CookContext, Crossings, EvalContext, NodeId};
 use crate::data::{Channel, ChopData};
 use crate::engine::Network;
 use crate::io::Io;
-use crate::ops::{ChopCtx, NULL, OpState, is_rt_safe_chop, spec_for};
+use crate::ops::{ChopCtx, OpState, audio_worker_for_node, spec_for};
 
 use super::bridge::BridgeLink;
+use super::channel_names::ChannelNames;
 use super::frame_share::FrameShare;
 
-/// Where one plan input lands on the operator: its wired position, and the
-/// bridge behind it when the source is frame-cooked.
+/// Where one plan input lands on the operator: its wired position, the
+/// bridge behind it when the source is frame-cooked, and the channel names
+/// its source produced.
 pub struct KernelInput {
     pub position: usize,
     pub bridge: Option<BridgeLink>,
+    pub names: Arc<ChannelNames>,
 }
 
 /// Runs a frame CHOP's cook function once per audio block on the worker.
@@ -34,27 +36,29 @@ pub struct CookWrapKernel {
     io_generation: u64,
     inputs: Vec<Arc<ChopData>>,
     clock: Option<CookContext>,
-    produced: Arc<AtomicUsize>,
+    produced: Arc<ChannelNames>,
 }
 
 const CLOCK_RESYNC_SECONDS: f64 = 0.5;
 
 impl CookWrapKernel {
-    /// `produced` receives the channel count each block really cooks, so the
-    /// frame thread can resize the plan when its first guess was wrong.
+    /// `produced` receives the channels each block really cooks, so the
+    /// frame thread can name them and resize the plan when its first guess
+    /// was wrong.
     pub fn build(
         graph: &otd_core::Graph,
         id: NodeId,
         share: Arc<FrameShare>,
         wiring: Vec<KernelInput>,
-        produced: Arc<AtomicUsize>,
+        produced: Arc<ChannelNames>,
     ) -> Option<Self> {
         let node = graph.get(id)?;
         let op = node.op_type.as_str();
-        if op == crate::io::AUDIO_OUT || op == crate::io::REAPER_OUT {
-            return None;
-        }
-        if !(op == NULL || is_rt_safe_chop(op)) {
+        let time_slice = node
+            .params
+            .get("timeslice")
+            .is_some_and(|param| param.value.as_bool());
+        if !audio_worker_for_node(op, time_slice) {
             return None;
         }
         Some(Self {
@@ -136,6 +140,7 @@ impl AudioKernel for CookWrapKernel {
                 inputs.get(k).copied().unwrap_or(&[]),
                 n,
                 ctx.sample_rate,
+                &wire.names,
             );
         }
         let channels = self.share.channels();
@@ -171,33 +176,49 @@ impl AudioKernel for CookWrapKernel {
         };
         let cooked = (self.cook)(&mut chop_ctx);
         self.inputs = std::mem::take(&mut chop_ctx.inputs);
-        self.produced
-            .store(cooked.num_channels(), Ordering::Relaxed);
+        self.produced.record(&cooked);
+        let note = self.io.status.get(&self.path).cloned();
+        self.share.set_note(&self.path, note);
         write_interleaved(&cooked, output, n);
     }
 }
 
 /// Final gain stage of an Audio Device Out; the frame thread drives
-/// `volume` through the shared [`ControlPort`].
+/// `volume` through the shared [`ControlPort`]. A second input carries the
+/// Audio Device Outs already mixed for the same device, and is added as is.
 pub struct SinkGainKernel {
     pub volume: Arc<ControlPort>,
-    pub channels: usize,
 }
 
 impl AudioKernel for SinkGainKernel {
     fn prepare(&mut self, _: f64, _: usize) {}
 
     fn process(&mut self, ctx: &BlockCtx, inputs: &[&[f32]], output: &mut [f32]) {
-        let ch = self.channels.max(1);
+        let frames = ctx.block_len.max(1);
+        let width = (output.len() / frames).max(1);
         let ramp = self.volume.ramp(ctx.block_len);
-        let input = inputs.first().copied().unwrap_or(&[]);
+        let pick = |input: usize, frame: usize, channel: usize| {
+            let input = inputs.get(input).copied().unwrap_or(&[]);
+            let channels = (input.len() / frames).max(1);
+            input
+                .get(frame * channels + channel.min(channels - 1))
+                .copied()
+                .unwrap_or(0.0)
+        };
         for (i, s) in output.iter_mut().enumerate() {
-            *s = input.get(i).copied().unwrap_or(0.0) * ramp.at(i / ch);
+            let (frame, channel) = (i / width, i % width);
+            *s = pick(0, frame, channel) * ramp.at(frame) + pick(1, frame, channel);
         }
     }
 }
 
-fn fill_chop(slot: &mut Arc<ChopData>, buf: &[f32], frames: usize, rate: f64) {
+fn fill_chop(
+    slot: &mut Arc<ChopData>,
+    buf: &[f32],
+    frames: usize,
+    rate: f64,
+    names: &ChannelNames,
+) {
     let ch = buf.len().checked_div(frames).unwrap_or(0).max(1);
     if Arc::get_mut(slot).is_none() {
         *slot = Arc::new(ChopData::new(Vec::new(), rate, true));
@@ -216,6 +237,7 @@ fn fill_chop(slot: &mut Arc<ChopData>, buf: &[f32], frames: usize, rate: f64) {
         let name = format!("chan{}", data.channels.len() + 1);
         data.channels.push(Channel::new(name, vec![0.0; frames]));
     }
+    names.apply(&mut data.channels);
     for (c, channel) in data.channels.iter_mut().enumerate() {
         channel.samples_mut().resize(frames, 0.0);
         for (fi, s) in channel.samples_mut().iter_mut().enumerate() {
@@ -244,12 +266,4 @@ pub(crate) fn write_interleaved(data: &ChopData, out: &mut [f32], frames: usize)
             }
         }
     }
-}
-
-pub fn can_compile_rt_node(graph: &otd_core::Graph, id: NodeId) -> bool {
-    let op = graph.node(id).op_type.as_str();
-    if op == crate::io::AUDIO_OUT || op == crate::io::REAPER_OUT {
-        return true;
-    }
-    (op == NULL || is_rt_safe_chop(op)) && spec_for(op).is_some()
 }

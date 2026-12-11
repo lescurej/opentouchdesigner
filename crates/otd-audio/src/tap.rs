@@ -15,12 +15,10 @@ pub fn tap_channel(capacity_samples: usize) -> (TapWriter, TapReader) {
 
 impl TapWriter {
     /// Writes a whole block or nothing, so the reader never sees a torn frame.
-    pub(crate) fn write(&mut self, interleaved: &[f32]) -> bool {
-        if self.producer.slots() < interleaved.len() {
-            return false;
+    pub(crate) fn write(&mut self, interleaved: &[f32]) {
+        if self.producer.slots() >= interleaved.len() {
+            let _ = self.producer.push_partial_slice(interleaved);
         }
-        let _ = self.producer.push_partial_slice(interleaved);
-        true
     }
 }
 

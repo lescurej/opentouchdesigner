@@ -176,25 +176,3 @@ fn resolve_movie(c: &ChopCtx<'_>) -> Option<otd_core::NodeId> {
         c.graph.find_from(c.id, path)
     }
 }
-
-/// Input of an Audio Device Out, following nulls, when it is an Audio Movie.
-pub(crate) fn transport_for_input(
-    graph: &otd_core::Graph,
-    input: Option<otd_core::NodeId>,
-    io: &crate::io::Io,
-) -> Option<Arc<Mutex<MovieTransport>>> {
-    let mut id = input?;
-    for _ in 0..8 {
-        let node = graph.get(id)?;
-        if node.op_type == crate::io::AUDIO_MOVIE {
-            let path = graph.path(id);
-            return io.audiomovie.get(&path).map(|s| s.transport.clone());
-        }
-        if node.op_type == "nullCHOP" {
-            id = node.inputs.first().copied().flatten()?;
-            continue;
-        }
-        return None;
-    }
-    None
-}

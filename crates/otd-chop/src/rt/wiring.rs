@@ -1,13 +1,13 @@
 use otd_core::{Connector, Family, Graph, NodeId};
 
-use crate::ops::{is_rt_audio_sink, is_rt_device_sink, is_rt_safe_chop};
+use crate::ops::{audio_worker_for_node, is_rt_audio_sink, is_rt_device_sink};
 
 const MAX_HOPS: usize = 64;
 
-/// Every terminal the audio worker drives, clock owner first: the first
-/// Audio Device Out in walk order, then every Reaper Out.
+/// Every terminal the audio worker drives, clock owner first: the Audio
+/// Device Outs in walk order, then every Reaper Out.
 pub fn rt_sinks(graph: &Graph) -> Vec<NodeId> {
-    let mut device = None;
+    let mut devices = Vec::new();
     let mut streams = Vec::new();
     for id in graph.walk() {
         let node = graph.node(id);
@@ -16,12 +16,12 @@ pub fn rt_sinks(graph: &Graph) -> Vec<NodeId> {
         }
         let op = node.op_type.as_str();
         if is_rt_device_sink(op) {
-            device.get_or_insert(id);
+            devices.push(id);
         } else if is_rt_audio_sink(op) {
             streams.push(id);
         }
     }
-    device.into_iter().chain(streams).collect()
+    devices.into_iter().chain(streams).collect()
 }
 
 /// The operator that actually produces what `id` sees on input `index`:
@@ -54,7 +54,11 @@ pub fn rt_inputs(graph: &Graph, id: NodeId) -> Vec<(usize, NodeId)> {
 /// Whether the worker runs `op` itself instead of receiving it from the frame cook.
 pub fn runs_on_worker(graph: &Graph, id: NodeId) -> bool {
     let node = graph.node(id);
+    let time_slice = node
+        .params
+        .get("timeslice")
+        .is_some_and(|param| param.value.as_bool());
     node.family == Family::Chop
-        && is_rt_safe_chop(&node.op_type)
+        && audio_worker_for_node(&node.op_type, time_slice)
         && !is_rt_audio_sink(&node.op_type)
 }

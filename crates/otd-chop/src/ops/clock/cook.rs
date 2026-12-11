@@ -135,15 +135,14 @@ pub fn cook_clock(c: &mut ChopCtx) -> ChopData {
     let mut channels: Vec<Channel> = Vec::new();
 
     for t in slice_times(c.time, n) {
-        let _ = t;
+        let offset = t - c.time.time;
         let now = if output == 2 {
-            let target = parse_target_unix(target_input).unwrap_or(now_unix(hour_adjust));
-            let reference = parse_target_unix(reference_input)
-                .or_else(|| Some(now_unix(hour_adjust)))
-                .unwrap_or(now_unix(hour_adjust));
-            target - reference
+            let wall = now_unix(hour_adjust);
+            let target = parse_target_unix(target_input).unwrap_or(wall);
+            let reference = parse_target_unix(reference_input).unwrap_or(wall);
+            target - reference + offset
         } else {
-            now_unix(hour_adjust)
+            now_unix(hour_adjust) + offset
         };
 
         let cal = calendar_at(now, startref, target_input);

@@ -15,7 +15,7 @@ use otd_core::{
 use slotmap::SecondaryMap;
 
 use crate::data::ChopData;
-use crate::io::{Io, PanelInteractionStore, is_panel_widget_op};
+use crate::io::Io;
 use crate::ops::{self, ChopCtx, OpState};
 
 /// Every CHOP's most recent output.
@@ -61,28 +61,11 @@ impl ChannelStore {
 pub struct Network<'a> {
     pub graph: &'a Graph,
     pub chops: &'a ChannelStore,
-    pub panel: Option<&'a PanelInteractionStore>,
 }
 
 impl<'a> Network<'a> {
     pub fn new(graph: &'a Graph, chops: &'a ChannelStore) -> Self {
-        Self {
-            graph,
-            chops,
-            panel: None,
-        }
-    }
-
-    pub fn with_panel(
-        graph: &'a Graph,
-        chops: &'a ChannelStore,
-        panel: &'a PanelInteractionStore,
-    ) -> Self {
-        Self {
-            graph,
-            chops,
-            panel: Some(panel),
-        }
+        Self { graph, chops }
     }
 }
 
@@ -115,15 +98,7 @@ impl ChannelSource for Network<'_> {
 
     fn param_value(&self, op_path: &str, param: &str) -> Option<Value> {
         let id = self.graph.find(op_path)?;
-        let node = self.graph.get(id)?;
-        if let Some(panel) = self.panel {
-            if is_panel_widget_op(&node.op_type) {
-                if let Some(v) = panel.panel_param(op_path, param) {
-                    return Some(Value::Float(v as f64));
-                }
-            }
-        }
-        let p = node.param_flexible(param)?;
+        let p = self.graph.get(id)?.param_flexible(param)?;
         // Evaluated without a network of its own: `par()` reads a value without
         // chaining further parameter lookups.
         Some(p.eval(&EvalContext::default()))
@@ -313,6 +288,15 @@ impl ChopEngine {
     /// A device or network message for this node, shown on the node body.
     pub fn status(&self, path: &str) -> Option<&str> {
         self.io.status_of(path)
+    }
+
+    pub fn release_state(&mut self, id: NodeId) {
+        if let Some(state) = self.state.get_mut(id) {
+            state.f.clear();
+            state.i.clear();
+            state.prev.clear();
+            state.clear_slot();
+        }
     }
 
     pub fn forget(&mut self, id: NodeId) {

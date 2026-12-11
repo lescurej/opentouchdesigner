@@ -76,11 +76,11 @@ pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
 pub const TYPE_NAME: &str = "dattochopCHOP";
 
 pub fn spec() -> ChopSpec {
-    super::converter_spec(
+    super::on_frame_clock(    super::converter_spec(
                 TYPE_NAME,
                 "DAT to CHOP",
                 "Columns or rows of a table, as channels.",
                 params,
                 cook,
-            )
+            ))
 }

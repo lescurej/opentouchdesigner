@@ -126,5 +126,6 @@ pub fn spec() -> ChopSpec {
         cook,
     );
     s.def.time_dependent = true;
+    s.cooks_on_audio_worker = false;
     s
 }

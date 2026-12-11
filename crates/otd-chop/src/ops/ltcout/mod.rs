@@ -259,12 +259,12 @@ pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
 pub const TYPE_NAME: &str = "ltcoutCHOP";
 
 pub fn spec() -> ChopSpec {
-    spec_animated(
+    super::on_frame_clock(    spec_animated(
         TYPE_NAME,
         "LTC Out",
         &[],
         "Encode the timeline as linear timecode audio.",
         params,
         cook,
-    )
+    ))
 }

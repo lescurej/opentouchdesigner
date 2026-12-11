@@ -73,12 +73,12 @@ pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
 pub const TYPE_NAME: &str = "shuffleCHOP";
 
 pub fn spec() -> ChopSpec {
-    super::spec(
+    super::on_frame_clock(    super::spec(
                 TYPE_NAME,
                 "Shuffle",
                 &["in"],
                 "Rearrange the channel/sample grid — transpose, reverse, sequence.",
                 params,
                 cook,
-            )
+            ))
 }

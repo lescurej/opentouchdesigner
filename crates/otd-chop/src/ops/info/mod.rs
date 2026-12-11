@@ -36,12 +36,12 @@ pub const TYPE_NAME: &str = "infoCHOP";
 pub const INFO: &str = TYPE_NAME;
 
 pub fn spec() -> ChopSpec {
-    super::spec_animated(
+    super::on_frame_clock(    super::spec_animated(
         TYPE_NAME,
         "Info",
         &[],
         "Another operator's info channels (TouchDesigner Info CHOP).",
         params,
         cook,
-    )
+    ))
 }

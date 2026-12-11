@@ -251,12 +251,12 @@ pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
 pub const TYPE_NAME: &str = "noiseCHOP";
 
 pub fn spec() -> ChopSpec {
-    super::spec_animated(
+    super::on_frame_clock(    super::spec_animated(
                 TYPE_NAME,
                 "Noise",
                 &[],
                 "Sparse convolution noise over time; channel count comes from Channel Names.",
                 params,
                 cook,
-            )
+            ))
 }

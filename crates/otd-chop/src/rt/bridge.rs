@@ -6,6 +6,8 @@ use rtrb::{Consumer, Producer, RingBuffer};
 
 use crate::data::ChopData;
 
+use super::channel_names::ChannelNames;
+
 const BACKLOG_BLOCKS: usize = 40;
 /// Below this a time-sliced source is a control signal: the worker holds its
 /// latest value instead of playing its few samples as audio.
@@ -19,6 +21,7 @@ struct Shared {
     mode: AtomicU8,
     hold: Vec<AtomicU32>,
     whole: Mutex<Option<Arc<ChopData>>>,
+    names: Arc<ChannelNames>,
 }
 
 /// How a frame-cooked source crosses into the worker, decided per publish:
@@ -61,6 +64,7 @@ pub fn bridge(channels: usize, capacity_frames: usize) -> (BridgeFeed, BridgeKer
         mode: AtomicU8::new(HOLD),
         hold: (0..channels).map(|_| AtomicU32::new(0)).collect(),
         whole: Mutex::new(None),
+        names: Arc::default(),
     });
     (
         BridgeFeed {
@@ -84,11 +88,16 @@ impl BridgeFeed {
         BridgeLink(self.shared.clone())
     }
 
+    pub fn names(&self) -> Arc<ChannelNames> {
+        self.shared.names.clone()
+    }
+
     pub fn publish(&mut self, data: &Arc<ChopData>) {
         let src_ch = data.num_channels();
         if src_ch == 0 {
             return;
         }
+        self.shared.names.record(data);
         let frames = data.num_samples();
         let pick = |c: usize| &data.channels[c.min(src_ch - 1)].samples;
         for (c, hold) in self.shared.hold.iter().enumerate() {

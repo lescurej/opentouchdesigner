@@ -3,8 +3,8 @@ use std::cell::Cell;
 use std::sync::Arc;
 
 use otd_audio::{
-    plan_channel, tap_channel, AudioExecutor, AudioKernel, AudioPlan, BlockCtx, ControlPort,
-    PlanStep,
+    AudioExecutor, AudioKernel, AudioPlan, BlockCtx, ControlPort, PlanStep, PlanTap, TapReader,
+    plan_channel, tap_channel,
 };
 
 struct CountingAlloc;
@@ -93,37 +93,60 @@ impl AudioKernel for Gain {
     }
 }
 
-fn stereo_plan(volume: Arc<ControlPort>) -> Box<AudioPlan> {
+fn stereo_plan(volume: Arc<ControlPort>) -> (Box<AudioPlan>, TapReader) {
     let mut plan = AudioPlan::new(
         256,
         vec![1, 1, 2, 2],
         vec![
-            Box::new(Sine { phase: 0.0, step: 0.0 }),
-            Box::new(Sine { phase: 0.5, step: 0.0 }),
+            Box::new(Sine {
+                phase: 0.0,
+                step: 0.0,
+            }),
+            Box::new(Sine {
+                phase: 0.5,
+                step: 0.0,
+            }),
             Box::new(MixToStereo),
             Box::new(Gain(volume)),
         ],
         vec![
-            PlanStep { kernel: 0, inputs: vec![], output: 0 },
-            PlanStep { kernel: 1, inputs: vec![], output: 1 },
-            PlanStep { kernel: 2, inputs: vec![0, 1], output: 2 },
-            PlanStep { kernel: 3, inputs: vec![2], output: 3 },
+            PlanStep {
+                kernel: 0,
+                inputs: vec![],
+                output: 0,
+            },
+            PlanStep {
+                kernel: 1,
+                inputs: vec![],
+                output: 1,
+            },
+            PlanStep {
+                kernel: 2,
+                inputs: vec![0, 1],
+                output: 2,
+            },
+            PlanStep {
+                kernel: 3,
+                inputs: vec![2],
+                output: 3,
+            },
         ],
     );
+    let (writer, reader) = tap_channel(512 * 2 * 64);
     plan.sink_slot = Some(3);
-    plan.tap_slot = Some(2);
+    plan.taps.push(PlanTap { slot: 2, writer });
     plan.prepare(48_000.0);
-    Box::new(plan)
+    (Box::new(plan), reader)
 }
 
 #[test]
 fn render_swap_and_tap_never_touch_the_allocator() {
     let volume = Arc::new(ControlPort::new(1.0));
     let (mut tx, rx) = plan_channel(4);
-    let (tap_tx, mut tap_rx) = tap_channel(512 * 2 * 64);
-    let mut ex = AudioExecutor::new(stereo_plan(volume.clone()), Some(rx), Some(tap_tx));
+    let (first, mut first_tap) = stereo_plan(volume.clone());
+    let (next, mut next_tap) = stereo_plan(volume.clone());
+    let mut ex = AudioExecutor::new(first, Some(rx));
     let mut out = vec![0.0f32; 512 * 2];
-    let next = stereo_plan(volume.clone());
 
     let steady = allocations_during(|| {
         for i in 0..32 {
@@ -135,11 +158,14 @@ fn render_swap_and_tap_never_touch_the_allocator() {
 
     tx.publish(next).unwrap();
     let swapped = allocations_during(|| ex.render(&mut out, 2));
-    assert_eq!(swapped, 0, "plan swap allocated or freed on the audio thread");
+    assert_eq!(
+        swapped, 0,
+        "plan swap allocated or freed on the audio thread"
+    );
     assert_eq!(tx.collect_retired(), 1);
 
     let mut tapped = Vec::new();
-    tap_rx.drain_into(&mut tapped);
-    assert_eq!(tapped.len(), 33 * 512 * 2);
+    assert_eq!(first_tap.drain_into(&mut tapped), 32 * 512 * 2);
+    assert_eq!(next_tap.drain_into(&mut tapped), 512 * 2);
     assert!(out.iter().any(|s| s.abs() > 0.01));
 }

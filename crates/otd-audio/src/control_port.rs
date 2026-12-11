@@ -42,7 +42,10 @@ impl ControlPort {
         let cur = f32::from_bits(self.current.load(Ordering::Relaxed));
         let tgt = self.target();
         if block_len == 0 {
-            return Ramp { start: cur, step: 0.0 };
+            return Ramp {
+                start: cur,
+                step: 0.0,
+            };
         }
         self.current.store(tgt.to_bits(), Ordering::Relaxed);
         Ramp {

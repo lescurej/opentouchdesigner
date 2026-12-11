@@ -1,37 +1,29 @@
 use crate::plan::AudioPlan;
 use crate::swap::PlanReceiver;
-use crate::tap::TapWriter;
 
-/// Runs plans block by block. Owned by exactly one thread; `render` never
-/// allocates, locks or frees.
+/// Runs plans block by block. Owned by exactly one thread. The executor
+/// never allocates, locks or frees; a kernel may, which is why plans run on
+/// the worker thread and never in the device callback.
 pub struct AudioExecutor {
     plan: Box<AudioPlan>,
     plans: Option<PlanReceiver>,
-    tap: Option<TapWriter>,
     pending_retire: Option<Box<AudioPlan>>,
-    tap_drops: u64,
 }
 
 impl AudioExecutor {
-    pub fn new(mut plan: Box<AudioPlan>, plans: Option<PlanReceiver>, tap: Option<TapWriter>) -> Self {
+    pub fn new(mut plan: Box<AudioPlan>, plans: Option<PlanReceiver>) -> Self {
         if !plan.is_prepared() {
             plan.prepare(48_000.0);
         }
         Self {
             plan,
             plans,
-            tap,
             pending_retire: None,
-            tap_drops: 0,
         }
     }
 
     pub fn plan(&self) -> &AudioPlan {
         &self.plan
-    }
-
-    pub fn tap_drops(&self) -> u64 {
-        self.tap_drops
     }
 
     fn swap_plan(&mut self) {
@@ -87,16 +79,13 @@ impl AudioExecutor {
                 let src = self.plan.slot(slot, frames);
                 for fi in 0..frames {
                     for c in 0..out_ch {
-                        dst[fi * out_ch + c] = src.get(fi * ch + c.min(ch - 1)).copied().unwrap_or(0.0);
+                        dst[fi * out_ch + c] =
+                            src.get(fi * ch + c.min(ch - 1)).copied().unwrap_or(0.0);
                     }
                 }
             }
             None => dst.fill(0.0),
         }
-        if let (Some(slot), Some(tap)) = (self.plan.tap_slot, self.tap.as_mut())
-            && !tap.write(self.plan.slot(slot, frames))
-        {
-            self.tap_drops += 1;
-        }
+        self.plan.write_taps(frames);
     }
 }

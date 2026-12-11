@@ -50,7 +50,7 @@ pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
 pub const TYPE_NAME: &str = "trailCHOP";
 
 pub fn spec() -> ChopSpec {
-    super::spec_animated(
+    super::on_frame_clock(    super::spec_animated(
         TYPE_NAME,
         "Trail",
         &["in"],
@@ -58,5 +58,5 @@ pub fn spec() -> ChopSpec {
          draw a waveform, or lay out one instance per sample.",
         params,
         cook,
-    )
+    ))
 }

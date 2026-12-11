@@ -1,6 +1,6 @@
 use crate::data::ChopData;
 
-use super::{spec as chop_spec, ChopCtx, ChopSpec, NULL};
+use super::{spec_audio_worker as chop_spec, ChopCtx, ChopSpec, NULL};
 use super::helpers::no_params;
 
 pub const TYPE_NAME: &str = NULL;

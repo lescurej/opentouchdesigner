@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -11,24 +12,33 @@ use crate::io::Io;
 /// the graph is republished only when its content changes.
 pub struct FrameShare {
     graph: Mutex<Arc<Graph>>,
+    graph_signature: AtomicU64,
     channels: Mutex<Arc<ChannelStore>>,
     time: Mutex<CookContext>,
     io: Mutex<Io>,
     io_generation: AtomicU64,
+    notes: Mutex<HashMap<String, String>>,
 }
 
 impl FrameShare {
-    pub fn new(graph: Arc<Graph>) -> Arc<Self> {
+    pub fn new(graph: &Graph) -> Arc<Self> {
         Arc::new(Self {
-            graph: Mutex::new(graph),
+            graph: Mutex::new(Arc::new(graph.clone())),
+            graph_signature: AtomicU64::new(graph.content_signature()),
             channels: Mutex::new(Arc::new(ChannelStore::default())),
             time: Mutex::new(CookContext::default()),
             io: Mutex::new(Io::default()),
             io_generation: AtomicU64::new(0),
+            notes: Mutex::new(HashMap::new()),
         })
     }
 
-    pub fn publish_graph(&self, graph: Arc<Graph>) {
+    pub fn sync_graph(&self, graph: &Graph) {
+        let signature = graph.content_signature();
+        if self.graph_signature.swap(signature, Ordering::Relaxed) == signature {
+            return;
+        }
+        let graph = Arc::new(graph.clone());
         if let Ok(mut slot) = self.graph.lock() {
             *slot = graph;
         }
@@ -70,6 +80,24 @@ impl FrameShare {
 
     pub(crate) fn io_generation(&self) -> u64 {
         self.io_generation.load(Ordering::Acquire)
+    }
+
+    pub fn set_note(&self, path: &str, note: Option<String>) {
+        let Ok(mut notes) = self.notes.lock() else {
+            return;
+        };
+        match note {
+            Some(text) => {
+                notes.insert(path.to_string(), text);
+            }
+            None => {
+                notes.remove(path);
+            }
+        }
+    }
+
+    pub fn notes(&self) -> HashMap<String, String> {
+        self.notes.lock().map(|n| n.clone()).unwrap_or_default()
     }
 
     pub(crate) fn refresh_io(&self, local: &mut Io) {

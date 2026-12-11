@@ -1,4 +1,5 @@
 use crate::kernel::{AudioKernel, BlockCtx};
+use crate::tap::TapWriter;
 
 pub const MAX_STEP_INPUTS: usize = 16;
 
@@ -9,6 +10,11 @@ pub struct PlanStep {
     pub output: usize,
 }
 
+pub struct PlanTap {
+    pub slot: usize,
+    pub writer: TapWriter,
+}
+
 /// A compiled audio graph. Every buffer is allocated by [`AudioPlan::prepare`]
 /// on the control thread, so swapping a plan into the worker is a pointer move.
 pub struct AudioPlan {
@@ -16,7 +22,7 @@ pub struct AudioPlan {
     pub max_block: usize,
     pub slot_channels: Vec<usize>,
     pub sink_slot: Option<usize>,
-    pub tap_slot: Option<usize>,
+    pub taps: Vec<PlanTap>,
     pub kernels: Vec<Box<dyn AudioKernel>>,
     pub steps: Vec<PlanStep>,
     bufs: Vec<Vec<f32>>,
@@ -29,7 +35,7 @@ impl std::fmt::Debug for AudioPlan {
             .field("max_block", &self.max_block)
             .field("slot_channels", &self.slot_channels)
             .field("sink_slot", &self.sink_slot)
-            .field("tap_slot", &self.tap_slot)
+            .field("taps", &self.taps.len())
             .field("kernels", &self.kernels.len())
             .field("steps", &self.steps)
             .finish()
@@ -48,7 +54,7 @@ impl AudioPlan {
             max_block: max_block.max(1),
             slot_channels,
             sink_slot: None,
-            tap_slot: None,
+            taps: Vec::new(),
             kernels,
             steps,
             bufs: Vec::new(),
@@ -73,19 +79,6 @@ impl AudioPlan {
         for k in &mut self.kernels {
             k.prepare(self.sample_rate, block);
         }
-    }
-
-    pub fn channels(&self, slot: Option<usize>) -> usize {
-        slot.and_then(|s| self.slot_channels.get(s).copied())
-            .unwrap_or(0)
-    }
-
-    pub fn sink_channels(&self) -> usize {
-        self.channels(self.sink_slot)
-    }
-
-    pub fn tap_channels(&self) -> usize {
-        self.channels(self.tap_slot)
     }
 
     pub(crate) fn is_prepared(&self) -> bool {
@@ -123,6 +116,21 @@ impl AudioPlan {
             let out_len = (frames * slot_channels[step.output].max(1)).min(out.len());
             kernel.process(&ctx, &ins[..n], &mut out[..out_len]);
             bufs[step.output] = out;
+        }
+    }
+
+    pub(crate) fn write_taps(&mut self, frames: usize) {
+        let Self {
+            taps,
+            bufs,
+            slot_channels,
+            ..
+        } = self;
+        for tap in taps.iter_mut() {
+            if let Some(buf) = bufs.get(tap.slot) {
+                let len = (frames * slot_channels[tap.slot].max(1)).min(buf.len());
+                tap.writer.write(&buf[..len]);
+            }
         }
     }
 

@@ -63,7 +63,7 @@ pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
 pub const TYPE_NAME: &str = "expressionCHOP";
 
 pub fn spec() -> ChopSpec {
-    super::spec_animated(
+    super::spec_animated_audio_worker(
                 TYPE_NAME,
                 "Expression",
                 &["in"],

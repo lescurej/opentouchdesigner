@@ -20,12 +20,12 @@ pub(crate) fn params() -> IndexMap<String, Param> {
 }
 
 pub fn spec() -> ChopSpec {
-    spec_animated(
+    super::on_frame_clock(    spec_animated(
         TYPE_NAME,
         "Serial",
         &["in"],
         "Read or write bytes on a serial port.",
         params,
         device::cook_serial,
-    )
+    ))
 }
