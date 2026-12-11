@@ -50,7 +50,7 @@ pub fn panel_common_tab(app: &mut OtdApp, ui: &mut Ui, id: NodeId) {
         ui.horizontal(|ui| {
             td_param_label(ui, label);
             if td_toggle(ui, &mut v) && v != on {
-                    crate::canvas::input::toggle_flag_at(app, flag, id);
+                crate::canvas::input::toggle_flag_at(app, flag, id);
             }
         });
     }
