@@ -42,7 +42,11 @@ pub(crate) fn eval_subscript(base: &Expr, key: &Expr, ctx: &EvalContext) -> Resu
         .ok_or_else(|| ExprError(format!("no channel `{chan}` on `{op}`")))
 }
 
-pub(crate) fn eval_call_expr(name: &str, args: &[Expr], ctx: &EvalContext) -> Result<f64, ExprError> {
+pub(crate) fn eval_call_expr(
+    name: &str,
+    args: &[Expr],
+    ctx: &EvalContext,
+) -> Result<f64, ExprError> {
     if name == "ch" {
         if args.len() != 2 {
             return Err(ExprError("ch() takes 2 arguments".into()));

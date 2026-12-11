@@ -5,6 +5,27 @@ use crate::tools::bundled_tool_directories;
 
 pub const MOVIE_IN_DEFAULT_FILE: &str = "apple.png";
 
+pub fn bundled_default_image() -> &'static [u8] {
+    include_bytes!("../../../examples/media/apple.png")
+}
+
+pub fn is_builtin_default(file: &str) -> bool {
+    let trimmed = file.trim();
+    trimmed.is_empty() || trimmed == MOVIE_IN_DEFAULT_FILE
+}
+
+pub fn missing_media_message(graph: &Graph, file: &str) -> Option<String> {
+    let trimmed = file.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let resolved = resolve_media_path(graph, trimmed);
+    if resolved.is_file() || is_builtin_default(trimmed) {
+        return None;
+    }
+    Some(format!("no file at {}", resolved.display()))
+}
+
 pub fn resolve_media_path(graph: &Graph, file: &str) -> PathBuf {
     let trimmed = file.trim();
     let name = if trimmed.is_empty() {

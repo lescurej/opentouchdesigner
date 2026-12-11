@@ -78,7 +78,11 @@ impl Graph {
         names.join("/")
     }
 
-    pub fn local_clock_at(&self, node: NodeId, global: &crate::cook::CookContext) -> (f64, f64, i64) {
+    pub fn local_clock_at(
+        &self,
+        node: NodeId,
+        global: &crate::cook::CookContext,
+    ) -> (f64, f64, i64) {
         let mut time = global.time;
         let mut abs_time = global.abs_time;
         let mut frame = global.frame;
@@ -125,10 +129,7 @@ impl Graph {
             }
             for p in self.node(dst).params.values() {
                 let sources: Vec<NodeId> = match p.mode {
-                    ParamMode::Export => self
-                        .resolve_param_op_path(dst, p)
-                        .into_iter()
-                        .collect(),
+                    ParamMode::Export => self.resolve_param_op_path(dst, p).into_iter().collect(),
                     ParamMode::Expression => self.expression_chop_sources(dst, p),
                     _ => Vec::new(),
                 };
@@ -186,9 +187,7 @@ impl Graph {
             }
             return matches;
         }
-        self.resolve_ref_path(from, reference)
-            .into_iter()
-            .collect()
+        self.resolve_ref_path(from, reference).into_iter().collect()
     }
 
     fn resolve_ref_path(&self, from: NodeId, path: &str) -> Option<NodeId> {

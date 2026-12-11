@@ -139,10 +139,7 @@ impl CookEngine {
                 return Ok(st.output_version);
             }
             // Diamond inputs pull the same ancestor twice in one cook_frame.
-            if st.has_cooked
-                && st.resolved_pass == pass
-                && st.last_cook_frame == ctx.frame
-            {
+            if st.has_cooked && st.resolved_pass == pass && st.last_cook_frame == ctx.frame {
                 let edited = st.revision != node.revision();
                 let parent_revision = if node.references_parent() {
                     node.parent

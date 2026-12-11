@@ -258,6 +258,15 @@ impl Param {
     /// Never fails: a broken expression holds the last good constant and
     /// records the error, because dropping frames in a live show over a typo
     /// is not acceptable behaviour.
+    /// Text parameters keep a string-literal expression as text. A numeric
+    /// expression is formatted through [`Param::eval`].
+    pub fn eval_text(&self, ctx: &EvalContext) -> String {
+        if let Some(crate::expr::Expr::Str(text)) = &self.compiled {
+            return text.clone();
+        }
+        self.eval(ctx).as_str()
+    }
+
     pub fn eval(&self, ctx: &EvalContext) -> Value {
         match self.mode {
             ParamMode::Constant => self.value.clone(),

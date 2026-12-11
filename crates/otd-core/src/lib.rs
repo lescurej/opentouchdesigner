@@ -16,12 +16,11 @@ pub mod crossing;
 pub mod edit;
 pub mod expr;
 pub mod graph;
-pub mod shared_graph;
 pub mod history;
 pub mod io_async;
 pub mod media;
-pub mod movie_timecode;
 pub mod missing;
+pub mod movie_timecode;
 pub mod osc;
 pub mod param;
 pub mod project;
@@ -52,16 +51,15 @@ pub use crossing::{ChannelView, ChopTableMirror, Crossing, Crossings, MovieAudio
 pub use edit::ParamEdit;
 pub use expr::{ChannelSource, EvalContext, Expr};
 pub use graph::{Connector, Family, Graph, GraphError, Node, NodeFlags, NodeId, OpDef, OpRegistry};
-pub use shared_graph::SharedGraph;
 pub use history::History;
 pub use io_async::{cook_drain, drain_inbox, stop_io, trim_front};
-pub use movie_timecode::movie_timecode_frame_index;
 pub use missing::{
     MISSING_CHOP, MISSING_COMP, MISSING_DAT, MISSING_SOP, MISSING_TOP, ORIGINAL_TYPE_PARAM,
     ResolvedOpDef, display_op_type, finish_missing_substitution, is_missing_placeholder,
     missing_node_message, missing_params, missing_placeholder_type, node_entry_op_type,
     resolve_op_def,
 };
+pub use movie_timecode::movie_timecode_frame_index;
 pub use osc::{OscArg, encode_message};
 pub use param::{AudioDeviceList, Param, ParamMode, SelectOption};
 pub use project::{

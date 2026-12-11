@@ -34,10 +34,11 @@ impl Graph {
         let labels: Vec<String> = ins.iter().map(|i| self.nodes[*i].name.clone()).collect();
         let families: Vec<Family> = ins.iter().map(|i| self.nodes[*i].family).collect();
 
-        let node = &mut self.nodes[comp];
+        let node = &self.nodes[comp];
         if node.input_labels == labels && node.input_families == families {
             return;
         }
+        let node = self.node_mut_quiet(comp);
         node.inputs.resize(ins.len(), None);
         node.input_source_out.resize(ins.len(), 0);
         node.input_labels = labels;

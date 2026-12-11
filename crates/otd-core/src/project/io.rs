@@ -6,8 +6,8 @@ use crate::graph::{Graph, NodeId, OpRegistry};
 use crate::value::Value;
 
 use super::types::{
-    FORMAT_ID, FORMAT_VERSION, NodeEntry, Project, ProjectEditor, ProjectError, ProjectSettings,
-    PROJECT_SAMPLE_RATE_DEFAULT, param_matches_default,
+    FORMAT_ID, FORMAT_VERSION, NodeEntry, PROJECT_SAMPLE_RATE_DEFAULT, Project, ProjectEditor,
+    ProjectError, ProjectSettings, param_matches_default,
 };
 
 impl Project {

@@ -68,12 +68,18 @@ mod tests {
             ("sec".into(), vec![2.0]),
             ("frame".into(), vec![0.0]),
         ];
-        assert_eq!(movie_timecode_frame_index(&chans, 30.0, "absolute"), Some(60));
+        assert_eq!(
+            movie_timecode_frame_index(&chans, 30.0, "absolute"),
+            Some(60)
+        );
     }
 
     #[test]
     fn total_frames_channel() {
         let chans = vec![("total_frames".into(), vec![100.0])];
-        assert_eq!(movie_timecode_frame_index(&chans, 24.0, "absolute"), Some(100));
+        assert_eq!(
+            movie_timecode_frame_index(&chans, 24.0, "absolute"),
+            Some(100)
+        );
     }
 }

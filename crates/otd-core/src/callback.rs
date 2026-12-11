@@ -16,7 +16,9 @@ impl CallbackGuard {
         NODE_PATH.with(|p| *p.borrow_mut() = path.to_string());
         NETWORK.with(|n| {
             n.set(net.map(|net| unsafe {
-                std::mem::transmute::<*const dyn ChannelSource, NetPtr>(net as *const dyn ChannelSource)
+                std::mem::transmute::<*const dyn ChannelSource, NetPtr>(
+                    net as *const dyn ChannelSource,
+                )
             }))
         });
         NetworkGuard

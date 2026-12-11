@@ -17,14 +17,13 @@
 //! which network was open, and the pan and zoom of each network — and it is
 //! left out while every view is still the default.
 
-
 mod io;
 mod types;
 
+pub(crate) use io::{node_entry, restore_node};
 pub use types::{
     DEFAULT_MAX_TIME_SLICE_MS, DEFAULT_PROJECT_FPS, FORMAT_ID, FORMAT_VERSION, NetworkView,
-    NodeEntry, Project, ProjectEditor, ProjectError, ProjectSettings, PROJECT_SAMPLE_RATE_DEFAULT,
-    PROJECT_SAMPLE_RATES, canonical_project_sample_rate, param_matches_default,
+    NodeEntry, PROJECT_SAMPLE_RATE_DEFAULT, PROJECT_SAMPLE_RATES, Project, ProjectEditor,
+    ProjectError, ProjectSettings, canonical_project_sample_rate, param_matches_default,
     project_sample_rate_label,
 };
-pub(crate) use io::{node_entry, restore_node};

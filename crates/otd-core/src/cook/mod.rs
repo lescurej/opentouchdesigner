@@ -19,7 +19,6 @@
 //! a channel buffer — is the [`Cooker`]'s job, which is how `otd-core` stays
 //! free of any GPU dependency.
 
-
 mod context;
 mod engine;
 mod types;

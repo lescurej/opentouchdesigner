@@ -6,6 +6,9 @@
 use indexmap::IndexMap;
 use slotmap::SlotMap;
 use std::collections::HashSet;
+use std::collections::hash_map::DefaultHasher;
+use std::hash::{Hash, Hasher};
+use std::sync::Arc;
 
 use crate::param::Param;
 
@@ -220,7 +223,7 @@ impl Node {
 
 #[derive(Debug, Clone)]
 pub struct Graph {
-    pub(crate) nodes: SlotMap<NodeId, Node>,
+    pub(crate) nodes: SlotMap<NodeId, Arc<Node>>,
     pub(crate) root: NodeId,
     /// The directory the project file lives in, when it came from one.
     ///
@@ -230,7 +233,6 @@ pub struct Graph {
     /// process's working directory is the wrong answer, and is what makes a
     /// project open by hand and fail from a service.
     pub(crate) base_dir: Option<std::path::PathBuf>,
-    pub(crate) audio_topology_gen: u64,
     pub load_warnings: Vec<String>,
 }
 
@@ -243,7 +245,7 @@ impl Default for Graph {
 impl Graph {
     pub fn new() -> Self {
         let mut nodes = SlotMap::with_key();
-        let root = nodes.insert(Node {
+        let root = nodes.insert(Arc::new(Node {
             name: "root".into(),
             op_type: "baseCOMP".into(),
             family: Family::Comp,
@@ -266,18 +268,23 @@ impl Graph {
             callback_owner: None,
             docked_to: None,
             dock_shown: true,
-        });
+        }));
         Graph {
             nodes,
             root,
             base_dir: None,
-            audio_topology_gen: 0,
             load_warnings: Vec::new(),
         }
     }
 
-    pub fn audio_topology_generation(&self) -> u64 {
-        self.audio_topology_gen
+    pub fn content_signature(&self) -> u64 {
+        let mut hasher = DefaultHasher::new();
+        for (id, node) in &self.nodes {
+            id.hash(&mut hasher);
+            node.revision.hash(&mut hasher);
+            node.name.hash(&mut hasher);
+        }
+        hasher.finish()
     }
 
     /// The directory external component references resolve against.
@@ -291,15 +298,17 @@ impl Graph {
 
     pub fn refresh_clone_paths_after_rename(&mut self, old_path: &str, new_path: &str) {
         for id in self.walk() {
-            let node = &mut self.nodes[id];
-            let Some(clone) = node.clone_of.as_deref() else {
+            let Some(clone) = self.nodes[id].clone_of.as_deref() else {
                 continue;
             };
-            if clone == old_path {
-                node.clone_of = Some(new_path.to_string());
+            let renamed = if clone == old_path {
+                new_path.to_string()
             } else if let Some(suffix) = clone.strip_prefix(&format!("{old_path}/")) {
-                node.clone_of = Some(format!("{new_path}/{suffix}"));
-            }
+                format!("{new_path}/{suffix}")
+            } else {
+                continue;
+            };
+            self.node_mut_quiet(id).clone_of = Some(renamed);
         }
     }
 
@@ -324,7 +333,7 @@ impl Graph {
     }
 
     pub fn get(&self, id: NodeId) -> Option<&Node> {
-        self.nodes.get(id)
+        self.nodes.get(id).map(Arc::as_ref)
     }
 
     pub fn node(&self, id: NodeId) -> &Node {
@@ -339,19 +348,19 @@ impl Graph {
     /// dirty — conservative by design: an extra cook is cheap, a missed one
     /// shows up as a frozen viewer.
     pub fn node_mut(&mut self, id: NodeId) -> &mut Node {
-        let n = &mut self.nodes[id];
+        let n = self.node_mut_quiet(id);
         n.revision += 1;
         n
     }
 
     pub(crate) fn get_mut_raw(&mut self, id: NodeId) -> Option<&mut Node> {
-        self.nodes.get_mut(id)
+        self.nodes.get_mut(id).map(Arc::make_mut)
     }
 
     /// Read-write access that does *not* dirty the node. For things the cook
     /// does not depend on, like dragging a node around the canvas.
     pub fn node_mut_quiet(&mut self, id: NodeId) -> &mut Node {
-        &mut self.nodes[id]
+        Arc::make_mut(&mut self.nodes[id])
     }
 
     pub fn ids(&self) -> impl Iterator<Item = NodeId> + '_ {
@@ -359,7 +368,7 @@ impl Graph {
     }
 
     pub fn iter(&self) -> impl Iterator<Item = (NodeId, &Node)> {
-        self.nodes.iter()
+        self.nodes.iter().map(|(id, node)| (id, node.as_ref()))
     }
 
     pub fn children(&self, id: NodeId) -> &[NodeId] {
@@ -367,9 +376,9 @@ impl Graph {
     }
 
     pub fn owned_callback_dat(&self, owner: NodeId) -> Option<NodeId> {
-        self.nodes.iter().find_map(|(id, n)| {
-            (n.callback_owner == Some(owner)).then_some(id)
-        })
+        self.nodes
+            .iter()
+            .find_map(|(id, n)| (n.callback_owner == Some(owner)).then_some(id))
     }
 
     pub fn owned_callback_dats(&self, owners: &[NodeId]) -> Vec<NodeId> {
@@ -385,8 +394,8 @@ impl Graph {
     }
 
     pub fn callback_dat_links(&self) -> impl Iterator<Item = (NodeId, NodeId)> + '_ {
-        self.nodes.iter().filter_map(|(id, n)| {
-            n.callback_owner.map(|owner| (owner, id))
-        })
+        self.nodes
+            .iter()
+            .filter_map(|(id, n)| n.callback_owner.map(|owner| (owner, id)))
     }
 }

@@ -1,6 +1,7 @@
 //! Graph mutations: create, wire, parameters.
 
 use std::collections::HashSet;
+use std::sync::Arc;
 
 use crate::param::Param;
 use crate::value::Value;
@@ -8,7 +9,6 @@ use crate::value::Value;
 use super::{Graph, GraphError, Node, NodeFlags, NodeId, OpDef};
 
 impl Graph {
-
     // ------------------------------------------------------------- creation
 
     pub fn create(
@@ -61,8 +61,8 @@ impl Graph {
             docked_to: None,
             dock_shown: true,
         };
-        let id = self.nodes.insert(node);
-        self.nodes[parent].children.push(id);
+        let id = self.nodes.insert(Arc::new(node));
+        self.node_mut_quiet(parent).children.push(id);
         // A new In or Out operator changes its component's shape.
         self.sync_connectors(parent);
         Ok(id)
@@ -79,12 +79,7 @@ impl Graph {
         let op = node.op_type.as_str();
         if !matches!(
             op,
-            "mergeCHOP"
-                | "mathCHOP"
-                | "switchCHOP"
-                | "selectCHOP"
-                | "mergeDAT"
-                | "selectDAT"
+            "mergeCHOP" | "mathCHOP" | "switchCHOP" | "selectCHOP" | "mergeDAT" | "selectDAT"
         ) {
             return;
         }
@@ -97,10 +92,10 @@ impl Graph {
             .max()
             .unwrap_or(0);
         let want = (max_used + 2).max(2).max(min_slots);
-        let node = &mut self.nodes[id];
         if node.inputs.len() >= want {
             return;
         }
+        let node = self.node_mut_quiet(id);
         let numeric = node.input_labels.first().is_some_and(|s| s == "0");
         while node.input_labels.len() < want {
             let i = node.input_labels.len();
@@ -140,23 +135,25 @@ impl Graph {
 
         for d in &doomed {
             if let Some(parent) = self.nodes.get(*d).and_then(|n| n.parent) {
-                self.nodes[parent].children.retain(|c| *c != *d);
+                self.node_mut_quiet(parent).children.retain(|c| *c != *d);
             }
         }
         for d in &doomed {
             self.nodes.remove(*d);
         }
         // Unwire anything that pointed at a deleted node.
-        for (_, node) in self.nodes.iter_mut() {
-            let mut touched = false;
-            for slot in node.inputs.iter_mut() {
-                if slot.map(|s| doomed_set.contains(&s)).unwrap_or(false) {
+        let dangling = |slot: &Option<NodeId>| slot.is_some_and(|s| doomed_set.contains(&s));
+        let unwired: Vec<NodeId> = self
+            .nodes
+            .iter()
+            .filter(|(_, node)| node.inputs.iter().any(dangling))
+            .map(|(id, _)| id)
+            .collect();
+        for id in unwired {
+            for slot in &mut self.node_mut(id).inputs {
+                if dangling(slot) {
                     *slot = None;
-                    touched = true;
                 }
-            }
-            if touched {
-                node.revision += 1;
             }
         }
         // Deleting an In operator removes a connector from its component.
@@ -165,7 +162,6 @@ impl Graph {
         }
         Ok(())
     }
-
 
     // ------------------------------------------------------------- wiring
 
@@ -204,26 +200,24 @@ impl Graph {
         if src == dst || self.reaches_upstream(src, dst) {
             return Err(GraphError::WouldCycle);
         }
-        let n = &mut self.nodes[dst];
+        let n = self.node_mut_quiet(dst);
         n.inputs[input_index] = Some(src);
         if n.input_source_out.len() <= input_index {
             n.input_source_out.resize(input_index + 1, 0);
         }
         n.input_source_out[input_index] = src_out;
         n.revision += 1;
-        self.audio_topology_gen = self.audio_topology_gen.wrapping_add(1);
         self.sync_multi_inputs(dst);
         Ok(())
     }
 
     pub fn disconnect(&mut self, dst: NodeId, input_index: usize) -> Result<(), GraphError> {
-        let n = self.nodes.get_mut(dst).ok_or(GraphError::NoSuchNode)?;
+        let n = self.get_mut_raw(dst).ok_or(GraphError::NoSuchNode)?;
         if input_index >= n.inputs.len() {
             return Err(GraphError::BadInputIndex(input_index));
         }
         n.inputs[input_index] = None;
         n.revision += 1;
-        self.audio_topology_gen = self.audio_topology_gen.wrapping_add(1);
         Ok(())
     }
 
@@ -248,7 +242,7 @@ impl Graph {
     // ---------------------------------------------------------- parameters
 
     pub fn set_param(&mut self, id: NodeId, key: &str, value: Value) -> Result<(), GraphError> {
-        let n = self.nodes.get_mut(id).ok_or(GraphError::NoSuchNode)?;
+        let n = self.get_mut_raw(id).ok_or(GraphError::NoSuchNode)?;
         let custom = n.params.get(key).map(|p| p.custom).unwrap_or(false);
         if let Some(p) = n.params.get_mut(key) {
             p.set_constant(value);
@@ -263,7 +257,7 @@ impl Graph {
     /// Add an author-defined parameter. On a component this is how it gets an
     /// API: operators inside read it as `parent.<key>`.
     pub fn add_custom_param(&mut self, id: NodeId, key: &str, param: Param) {
-        if let Some(n) = self.nodes.get_mut(id) {
+        if let Some(n) = self.get_mut_raw(id) {
             n.params.insert(key.to_string(), param.as_custom());
             n.revision += 1;
         }
@@ -282,7 +276,7 @@ impl Graph {
         if !is_custom {
             return;
         }
-        if let Some(n) = self.nodes.get_mut(id) {
+        if let Some(n) = self.get_mut_raw(id) {
             n.params.shift_remove(key);
             n.revision += 1;
         }
@@ -303,14 +297,14 @@ impl Graph {
                 None => continue,
             };
             for c in children {
-                self.nodes[c].revision += 1;
+                self.node_mut_quiet(c).revision += 1;
                 stack.push(c);
             }
         }
     }
 
     pub fn set_expression(&mut self, id: NodeId, key: &str, src: &str) -> Result<(), GraphError> {
-        let n = self.nodes.get_mut(id).ok_or(GraphError::NoSuchNode)?;
+        let n = self.get_mut_raw(id).ok_or(GraphError::NoSuchNode)?;
         let custom = n.params.get(key).map(|p| p.custom).unwrap_or(false);
         if let Some(p) = n.params.get_mut(key) {
             p.set_expression(src);
@@ -337,7 +331,7 @@ impl Graph {
         op_path: &str,
         channel: &str,
     ) -> Result<(), GraphError> {
-        let n = self.nodes.get_mut(id).ok_or(GraphError::NoSuchNode)?;
+        let n = self.get_mut_raw(id).ok_or(GraphError::NoSuchNode)?;
         let custom = n.params.get(key).map(|p| p.custom).unwrap_or(false);
         let Some(p) = n.params.get_mut(key) else {
             return Err(GraphError::NoSuchParam(key.to_string()));
