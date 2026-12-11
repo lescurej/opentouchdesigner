@@ -3,7 +3,8 @@ OpenTouchDesigner — codebase map for developers
 
 This file describes where code lives and how the pieces connect. For patch
 authoring and TD-like behavior, see GUIDE.md and MECHANISMS.md. For the product
-roadmap, see PLAN.md at the repo root.
+roadmap, see PLAN.md at the repo root. For how a frame is owned, see
+docs/decisions/graph-ownership.md.
 
 
 What the project is
@@ -11,14 +12,17 @@ What the project is
 
 OpenTouchDesigner (OTD) is a node-based realtime visual system inspired by
 TouchDesigner. Patches are saved as `.otd` files (RON serialization in
-otd-core). Each frame, a pull-based cook evaluates operators wired in a graph;
+otd-core). Each frame, a pull-based cook evaluates operators wired in a graph.
 TOPs produce GPU textures via wgpu, CHOPs produce channels, DATs hold text and
 tables, SOPs hold mesh geometry, COMPs nest subgraphs.
 
-Two entry points run the same cook logic:
+Two entry points run the same cook (`ProjectRuntime` in otd-engine):
 
   cargo run -p otd-app          GUI editor (egui + wgpu)
   cargo run -p otd-cli -- …       Headless `otd` binary (run, render, demo, …)
+
+The editor keeps its own `Graph` for edits and undo. The runtime keeps a second
+copy and cooks that. See docs/decisions/graph-ownership.md.
 
 
 Workspace layout (repo root)
@@ -27,7 +31,7 @@ Workspace layout (repo root)
   Cargo.toml          Rust workspace: all crates, shared version, dev profiles
   Cargo.lock          Pinned dependency versions
   PLAN.md             Phases and design decisions (reference when unsure why)
-  README.md           User-facing overview; short crate list at the end
+  README.md           User-facing overview
 
   crates/             All Rust libraries and binaries (see below)
   docs/               Human docs + generated OPERATORS.md
@@ -38,242 +42,343 @@ Workspace layout (repo root)
   .claude/skills/     Agent skills for patch authoring (otd-patch, otd-glsl, …)
 
 
-Crate dependency graph (simplified)
------------------------------------
+Crate dependency graph
+----------------------
 
-                    otd-core  (graph, cook, project, params, expressions)
-                         |
-        +----------------+----------------+----------------+
-        |                |                |                |
-    otd-chop         otd-dat          otd-sop          otd-py
-        |                |                |           (also otd-dat)
-        |                |                |                |
-        +----------------+--------+-------+----------------+
-                                 |
-                             otd-gpu  (TOP / wgpu / 3D / video)
-                                 |
-                             otd-engine  (cross-family cook + registry)
-                          /                    \
-                    otd-app                  otd-cli
-                  (+ otd-ai)              (headless only)
+Families do not depend on each other. otd-engine is the only crate that sees
+every family. otd-gpu depends on otd-sop for mesh data and on otd-core for
+shared movie timecode; it does not depend on otd-chop or otd-dat.
 
-  otd-ai depends only on otd-core at runtime; it does not cook the GPU itself.
-  The editor wires AI suggestions into the graph through otd-app.
+  otd-core          graph, cook scheduling, project file, parameters, expressions
+  otd-audio         audio-thread plans and kernels (no graph)
+       |
+  otd-chop          CHOP family; uses otd-audio for the device thread
+  otd-dat           DAT family
+  otd-sop           SOP family
+  otd-gpu           TOP family, wgpu, video, 3D; uses otd-sop
+  otd-py            embedded CPython; uses otd-core and otd-dat
+  otd-panel         panel COMP widgets and layout; uses otd-core
+       |
+  otd-engine        one cook across families, registry, docs, ProjectRuntime
+       |
+  otd-app           editor. Also links otd-ai, otd-td, and the family crates
+                    it draws from directly.
+  otd-cli           headless `otd`. Also links otd-td for `td report`.
+  otd-ai            assistant plans. Runtime deps are otd-core and otd-dat.
+                    otd-engine is a dev-dependency for eval examples.
+  otd-td            `.toe` / `.tox` decode and graph import. Runtime dependency
+                    is otd-core. The caller passes the OpRegistry.
+
+
+Operator tables
+---------------
+
+CHOP, DAT, SOP, and TOP operators are one folder each:
+
+  crates/<family>/src/ops/<slug>/mod.rs
+
+That module exports `spec()`. `build.rs` scans those folders (it skips
+`shared`), writes `registry_generated.rs`, and `folder_specs()` is the table.
+Adding an operator is that file plus a test. See docs/RUST_OPS.md.
+
+A TOP shader operator is a parameter list, a `pack` into uniforms, and a
+`.wgsl` file. Named blends (Add, Over, Screen, …) are aliases of one composite.
+A CHOP or DAT or SOP operator is a parameter list and a `cook` function.
+
+CHOP device I/O (audio, MIDI, OSC, DMX) is implemented in `otd-chop/src/io`.
+The operator file only wires `spec()` to those functions. See docs/CHOP_IO.md.
+
+A CHOP that feeds an audio sink runs on the audio worker, on the same `cook`
+function (`CookWrapKernel` in `otd-chop/src/rt`). `on_frame_clock` is the
+exception: another family, the previous frame, a per-frame device, or an
+output that is a buffer rather than a slice (Wave, Pattern, Resample,
+Spectrum). Noise is decided per node: Time Slice runs on the worker, a table
+stays on the frame. The worker receives frame operators through a bridge,
+whole when the buffer is not a slice. There is no second implementation of
+an operator. Audio File In is decoded on the frame thread (`prepare_audio_file`)
+and the worker only reads the buffer. Audio Device In writes interleaved
+channels into a lock-free ring and drops samples older than two blocks, one
+CHOP channel per device channel. That cook still allocates, so it is not
+realtime-safe in the strict sense. The device callback only copies and records
+how many frames it was given. The ring is sized for the largest callback
+the device allows times `audio_ring_buffers`, but the worker stops filling
+once that many callback blocks are queued. It renders at the size the
+callback actually sends. Underruns show on the Audio Device Out for about
+one second. Device names are cached for a second and refresh when the
+device menu is opened. An empty device and the same name written out are
+one output. A decoded Audio File In is dropped when its node leaves the
+audio graph, and a failed load is retried about once a second.
+
+While the worker runs, the frame cook does not cook those operators. Each has
+one state, on the worker. The plan taps every one of them, and the frame side
+shows and reads what was tapped (`NodeTap` in `otd-chop/src/rt`,
+`skip_frame_chop_cook` in `otd-engine/src/audio_partition.rs`). Plan slots
+carry samples only, so channel names travel beside them in `ChannelNames`.
+Sinks stay frame-cooked, and that cook only passes the input through
+(`cook_audio_sink` in `otd-chop/src/io/audio/sinks.rs`). Sound leaves through
+the worker and nowhere else. A sink with input and no worker running says so
+on the node.
+
+`build_audio_plan` (`otd-chop/src/rt/plan_build.rs`) gives every sink a
+`SinkKind`. The first Audio Device Out names the device. Every other Audio
+Device Out on that device is mixed into it. One on another device is
+`OtherDevice`: its chain still runs, nothing plays, and the node says why.
+`AudioRuntime::recompile` (`otd-engine/src/audio_runtime.rs`) opens the
+device. The plan always runs at the project sample rate; a device that opens
+at another rate is fed through `LinearResampler` (`otd-audio/src/resample.rs`).
+A device that does not open leaves the worker on a timer and the error on the
+node.
+
+Name patterns (`*`, `?`, ranges, `^` exclusions) live in
+`otd-core/src/channel_pattern.rs`. CHOPs and DATs both call that. A DAT select
+still parses numeric row and column indexes itself.
+
+
+How a frame is cooked
+---------------------
+
+  otd-core/src/cook/     pull cook, dirty cache, CookContext, Cooker trait
+  otd-engine/src/cooker.rs
+  otd-engine/src/engines.rs
+                         dispatch one node to the family engine
+  otd-engine/src/project_runtime.rs
+                         one frame: advance time, cook, callbacks
+  otd-engine/src/cook_roots.rs
+                         which nodes must cook (viewers, outputs, devices)
+  otd-engine/src/background_cook.rs
+                         CookHint, GraphSync and the background cook loop
+
+A `Graph` holds its nodes behind `Arc`. Cloning a graph shares every node, and
+a write copies the one node it touches. Every graph copy below costs what
+changed, not the size of the patch.
+
+While its window is visible, the editor's UI thread cooks every frame through
+`UiEngine::cook_frame` (`otd-app/src/engine_ui.rs`), playing or paused. That
+copies the editor graph into `ProjectRuntime`, ticks, and copies it back.
+
+While the window is minimized and playback is running, `BackgroundEngine`
+(`otd-app/src/app/minimized_cook.rs`) hands the cook to the `otd-cook` thread,
+which runs `background_cook_loop`. That thread cooks the runtime graph and
+keeps it between ticks. On each of its own frames the UI thread publishes a
+`CookHint` (time, roots, playback, input) and runs `GraphSync::sync`: an
+editor edit goes to the runtime graph, otherwise what the cook wrote comes
+back to the editor. Both paths call `ProjectRuntime::tick_frame`.
+
+`Graph::content_signature()` hashes every node id with its revision and name.
+`GraphSync` compares it to tell which side changed. The audio worker's copy of
+the graph is republished on the same signal (`FrameShare::sync_graph` in
+`otd-chop/src/rt`).
+
+Thumbnails are blitted on the UI thread in `otd-app/src/app/cook/thumbs.rs`.
+They are not part of the cook hint.
 
 
 Crates in detail
 ----------------
 
 crates/otd-core
-  Role: Pure data and scheduling. No GPU, window, or Python in this crate.
-  Why it exists: Unit-testable cook engine; headless and future WASM targets.
+  Role: Pure data and scheduling. No GPU, window, or Python.
 
-  Key modules (src/):
-    graph.rs, component.rs   Nodes, wires, families, OpDef / OpRegistry types
-    project.rs               Load/save `.otd`, settings
-    cook.rs                  Pull cook, cache, CookContext, CookEngine trait
-    param.rs, expr.rs        Parameters, expression evaluation (Rust subset)
-    crossing.rs              Which family can wire to which (converter ops)
-    edit.rs, history.rs      Undoable graph edits
-    callback.rs, script.rs   Queued edits from scripts (never mutate during cook)
-    bundle.rs                Portable project folders (used by CLI bundle)
-    media.rs                 External file references in projects
-    python_runtime.rs        Hooks for when PyO3 is needed (implemented in otd-py)
-    osc.rs, channel_pattern  OSC encoding, CHOP channel naming patterns
-    test_ops.rs              Minimal ops for core-only tests (cfg(test))
+  graph/           nodes, wires, paths, OpDef, OpRegistry
+  cook/            pull cook, CookContext, CookEngine
+  param/           parameter types and modes
+  expr/            expression parse and eval (Rust subset)
+  project/         load and save `.otd`
+  component.rs     COMP hierarchy
+  crossing.rs      cross-family values (CHOP channels seen by a TOP, …)
+  channel_pattern.rs   channel and operator name patterns
+  missing.rs       placeholder for an operator this build does not have
+  edit.rs, history.rs, clipboard.rs, script.rs, callback.rs
+  bundle.rs, media.rs, osc.rs, value.rs
 
-  Tests: Inline in modules; integration tests are mostly in otd-engine.
+  Tests live under src/tests/. Behavior across families is tested in otd-engine.
+
+
+crates/otd-audio
+  Role: The audio device thread. Plans, kernels, a lock-free swap, output
+  resampling. No graph and no operators. otd-chop compiles a plan and hands it
+  here.
 
 
 crates/otd-chop
-  Role: CHOP family — samples, channels, time slicing, audio/MIDI/OSC I/O.
+  Role: CHOP family — samples, time slicing, audio/MIDI/OSC/DMX.
 
-  Key modules:
-    engine.rs                ChopEngine
-    ops/                     CHOP operator table
-      mod.rs                 ChopCtx, OpState, ChopSpec, registry
-      helpers.rs             params!, no_params, with_rate, map_samples
-      operators.rs           params_* and cook_* per operator
-      table.rs               Registry entries (+ `io::specs()` appended)
-    io.rs                    Audio/MIDI/OSC/DMX device operators
-    clock.rs, anim.rs        Time and animation helpers
-    dmx.rs, wav.rs, data.rs  Domain-specific CHOP support
-    tracking.rs              Motion/tracking-related paths
+  ops/             one folder per operator, plus helpers
+  io/              device and network operators
+  rt/              audio-worker plan; wraps the same cook functions
+  engine.rs        ChopEngine and ChannelStore
+  data.rs          ChopData, slice length, slice times
+  anim.rs, wav/, timecode/, dmx.rs, tracking.rs, reastream.rs
 
-  Tests: crates/otd-chop/tests/
+  Tests: src/tests/ and tests/chops.rs.
 
 
 crates/otd-dat
   Role: DAT family — text, tables, network, callbacks.
 
-  Key modules:
-    ops/                     DAT operator table
-      mod.rs                 DatCtx, Watched, DatSpec, registry
-      helpers.rs             params!, no_params, glob, selection
-      constants.rs           Type names and default callback script bodies
-      operators.rs           params_* and cook_* per operator
-      table.rs               Registry entries
-    callbacks.rs             Execute / CHOP execute / parameter execute
-    webserver.rs, udp.rs, net HTTP/WebSocket helpers for DAT ops
+  ops/             one folder per operator, helpers, constants (callback templates)
+  dat/             DatData, DatEngine, DatStore
+  callbacks.rs     which operators own a callbacks DAT
+  net.rs, webserver/, udp.rs, tcp.rs, ws.rs, osc.rs, serial_io.rs
+  folder.rs, monitor.rs, chop_mirror.rs
 
-  Tests: crates/otd-dat/tests/, many DAT scenarios in otd-engine/tests/
+  Name matching uses otd-core::pattern_matches_channel. Row and column indexes
+  stay in the DAT helper `selection`.
 
 
 crates/otd-sop
-  Role: SOP family — mesh geometry (points, polygons, attributes).
+  Role: SOP family — CPU geometry (points, primitives) consumed by the renderer.
 
-  Key modules:
-    lib.rs                   Geometry type shared with otd-gpu render path
-    ops/                     SOP operator table
-      mod.rs                 SopCtx, SopSpec, registry
-      helpers.rs             params!, no_params
-      operators.rs           params_* and cook_* per operator
-      table.rs               Registry entries
+  ops/             one folder per operator
+  ops/table.rs     In and Out connector specs only (not a second operator table)
+  ops/btog/        geometry file parse
+  obj.rs, geotext.rs
+  lib.rs           Geometry, SopEngine
 
-  Tests: Inline in lib.rs; geometry used from otd-gpu and otd-engine tests.
-
-
-crates/otd-py
-  Role: Embedded CPython (PyO3) for multiline Script DATs and expression fallback.
-
-  Key files:
-    lib.rs                   PyEngine, TD-like `op` / `ch` / `me` bindings
-    lint.rs                  Python lint for the code editor
-    build.rs                 Links against bundled or system Python
-
-  Depends on otd-core and otd-dat. Pulled in only through otd-engine so the
-  app does not duplicate Python linkage logic.
+  otd-gpu depends on this crate so a Render TOP can read a mesh without a
+  dependency the other way.
 
 
 crates/otd-gpu
-  Role: TOP family on wgpu — 2D image ops, GLSL TOP, feedback, 3D render, video.
+  Role: TOP family on wgpu — image operators, GLSL, feedback, 3D, video.
 
-  Key modules:
-    engine.rs, context.rs    TopEngine, GpuContext, texture pool
-    ops/                     TOP operator table (split by role, not one file per op)
-      mod.rs                 TopSpec, Sizing, registry(), public type constants
-      helpers.rs             Parameter eval helpers (`f`, `val`, `params!`, …)
-      definitions.rs         `params_*` / `pack_*` per operator
-      blend.rs               Named blend TOPs (shared composite.wgsl)
-      macros.rs              `filter_top!`, `blend_top!`
-      extra.rs               TD-style filter TOPs (macro table)
-      table.rs               Core TOP entries (generators, I/O, GLSL, …)
-    shader.rs, shaders/      WGSL (and GLSL path) shader sources
-    scene.rs, render3d.rs    Geometry COMP / camera / light rendering
-    isf.rs                   ISF import support
-    video.rs                 Platform video decode (e.g. macOS AVFoundation)
-    record.rs                Movie/file output paths
-    text.rs, texture.rs, math.rs
+  ops/             one folder per operator, helpers, blend aliases
+  engine/          TopEngine: dispatch, pipelines, video in, movie out
+  shader/          WGSL wrapper and validation
+  shaders/         one .wgsl per shader operator
+  render3d/        Geometry / Camera / Light / Render
+  scene/           SOP and COMP definitions that live next to the renderer
+  video/           movie and camera decode (AVFoundation on macOS, ffmpeg)
+  context.rs, texture.rs, isf/, record.rs, text.rs
 
-  Depends on otd-sop for 3D geometry feeding the render pipeline.
+  Does not import otd-chop. A TOP that needs channels receives them through
+  otd-engine as a crossing.
 
-  Tests: crates/otd-gpu/tests/
-  Examples: crates/otd-gpu/examples/ (ISF corpus, samples)
+
+crates/otd-py
+  Role: Embedded CPython (PyO3). Parameter expressions and Script / Execute DATs.
+
+  engine/          eval, callbacks, edits queued until after the cook
+  op_api/          op(), me, parameters
+  lint.rs          diagnostics for the code editor
+  expr_api.rs, runtime.rs, queue.rs
+
+  Linked from otd-engine so the app and the CLI share one Python.
+
+
+crates/otd-panel
+  Role: Panel COMPs that are real controls: button, slider, field, text,
+  container, OP viewer. Layout is fractions of the parent.
+
+  panel/           operator definitions and widget readout
+  layout.rs, params.rs, templates.rs
+
+  Re-exported by otd-engine as `panel`. Drawn by otd-app.
 
 
 crates/otd-engine
-  Role: The only crate that joins all operator families in one cook.
+  Role: The only crate that joins every family in one cook.
 
-  Responsibilities:
-    - Implements otd_core::Cooker: for each node, dispatch to TOP/CHOP/DAT/SOP/COMP
-    - Owns ChannelStore so TOP params can read CHOP channels same frame
-    - Builds the full OpRegistry (all families + COMP + converters)
-    - Demo patch builders (demo.rs), operator docs text (docs.rs), lint (lint.rs)
-    - Panel COMP layout, replicators, info CHOP helpers
+  project_runtime.rs    FrameConfig, tick_frame, ProjectRuntime
+  background_cook.rs    CookHint, GraphSync, background_cook_loop
+  engines.rs            Top / CHOP / DAT / SOP engines for one frame
+  cooker.rs             Cooker impl: pull one node
+  cook_roots.rs         demand-driven roots
+  registry.rs           register_all across families
+  audio_partition.rs, audio_runtime.rs
+                        which CHOPs leave the frame cook for the audio plan
+  execute.rs, script_host.rs, network.rs
+  container.rs, comp.rs, replicator.rs, text_comp.rs, geotext_comp.rs
+  docs/                 generated operator reference
+  demo.rs, palette.rs, lint.rs, info/
 
-  Key modules:
-    execute.rs               Execute DAT roots (always-cook nodes)
-    cook_roots.rs            Editor/perform cook roots (viewers, display, …)
-    comp.rs                  COMP internal cooking
-    panel*.rs                Panel UI COMP internals
+  Tests: tests/ — converters, feedback, panels, Python, frame phases.
+  Examples: examples/render_png.rs, examples/dump_demo.rs.
 
-  Tests: crates/otd-engine/tests/ — primary integration suite for behavior
-         (converters, feedback, panels, python, frame phases, …)
 
-  Examples: render_png.rs, dump_demo.rs — headless cook without otd-app
+crates/otd-td
+  Role: Decode a TouchDesigner `.toe` or `.tox` and import the network that
+  this build can represent. See docs/TD-IMPORT.md.
+
+  container.rs, tea.rs, toeexpand.rs, expansion.rs
+  analyze.rs            parity report against OpRegistry
+  graph_import/         nodes, wires, hierarchy
+  parm_import/          mapped parameters and expression mode
+  cparm_import.rs, gnode_import.rs, dat_text.rs
 
 
 crates/otd-app
-  Role: Desktop editor — network canvas, viewers, parameters, perform/output windows.
+  Role: Desktop editor. It does not define operators.
 
-  Stack: eframe + egui + wgpu (same renderer family as otd-gpu).
-
-  Key modules:
-    app/                     OtdApp shell
-      mod.rs                 State, project I/O, selection, tests
-      cook.rs                cook_roots, cook_frame, thumbnails
-      ui.rs                  eframe loop, top bar, panels, perform, panel draw helpers
-    canvas/                  Node graph UI (wires, nodes, viewers on canvas)
-    inspector.rs, params.rs  Parameter panel, operator help text
-    code_editor.rs, code_lint.rs   Script DAT editing
-    textport.rs              Log + Python one-liner REPL
-    assistant.rs             AI assistant bar (uses otd-ai)
-    window_*.rs, container_view.rs   Perform / output / COMP navigation
-    create_dialog.rs, settings.rs, media.rs, watch.rs
-
-  Does not define operators; it edits the graph and displays cook results from
-  otd-engine + otd-gpu textures.
+  app/                  OtdApp: document, transport, selection
+    cook/               cook_frame, thumbnail blits
+    minimized_cook.rs   BackgroundEngine around the otd-cook thread
+    ui/                 frame, toolbars, perform
+    impl/               project open/save, edits, shortcuts
+  engine_ui.rs          UiEngine: clone the graph into ProjectRuntime and tick
+  canvas/               network, wires, viewers
+  params/, inspector/   parameter panel
+  assistant/            AI bar (otd-ai)
+  code_editor/, textport.rs, code_lint.rs
+  media/                file drop onto the canvas
+  td_import.rs          `.toe` / `.tox` dialog
+  window_comp.rs, window_placement.rs, container_view.rs, container_draw.rs
+  settings/, create_dialog.rs
 
 
 crates/otd-cli
-  Role: Binary name `otd` — headless run, PNG render, stats, bundle, docs, demo.
+  Role: Binary name `otd` — headless run, PNG render, stats, bundle, docs,
+  demo, td report.
 
-  src/main.rs              CLI parsing and subcommands
-  src/runtime.rs           Shared headless frame loop (no egui)
-
-  Use this for CI renders, regenerating examples, and operator reference:
+  src/main.rs           subcommands
+  src/runtime.rs        ProjectRuntime without egui
 
     cargo run -p otd-cli -- docs --out docs/OPERATORS.md
     cargo run -p otd-cli -- demo tunnel --out examples/tunnel.otd
 
 
 crates/otd-ai
-  Role: LLM providers, API keys, patch recipes, vision for reference images.
+  Role: Turn a sentence into operators. Providers, keys, recipes, vision.
 
-  Key modules:
-    provider.rs, keys.rs   HTTP providers, key storage
-    knowledge.rs, patch.rs Operator/context packaging for prompts
-    recipes.rs, recipes/   JSON starter patches for the assistant
-    vision.rs              Image shrink/encode for multimodal requests
-    cli.rs                 Subcommands when invoked from tooling
-
-  Kept free of otd-engine in Cargo.toml so the library stays lightweight; the
-  editor combines AI output with the real registry at integration time.
-
-  Examples: crates/otd-ai/examples/
+  The model is told the operator list from the same OpRegistry the editor uses.
+  A plan that names an unknown operator is refused. The editor applies a plan
+  in otd-app/src/assistant/.
 
 
-docs/ (documentation folder)
-------------------------------
+docs/
+-----
 
-  CODEBASE.txt (this file)     Repository structure for developers
-  GUIDE.md                     Visual design recipes for patch authors
-  MECHANISMS.md                TD-like behavior (cook, params, viewers, …)
-  FRAME_PHASES.md              Order of work within a single frame
-  RUST_OPS.md                  How to add a Rust operator
-  MULTIPASS.md                 GPU multi-pass notes (feedback, ISF)
-  AI.md                        Assistant architecture
-  OPERATORS.md                 Generated operator reference (do not hand-edit)
-  INSTALL-macOS.txt            macOS install/quarantine notes
-  img/                         README screenshots and GIFs
+  CODEBASE.txt                 this file
+  GUIDE.md                     how a patch is built
+  MECHANISMS.md                cook, parameters, viewers
+  FRAME_PHASES.md              order of work inside one frame
+  RUST_OPS.md                  how to add an operator
+  CHOP_IO.md                   device CHOP layout
+  TD-IMPORT.md                 `.toe` / `.tox` import
+  decisions/graph-ownership.md who owns the Graph during a frame
+  MULTIPASS.md                 feedback and ISF
+  AI.md                        assistant
+  OPERATORS.md                 generated reference (do not hand-edit)
+  INSTALL-macOS.txt
+  img/
 
 
 examples/
 ---------
 
-  *.otd                        Patches opened from File → Examples in the app
-  media/                       Textures and assets referenced by examples
+  *.otd                        File → Examples
+  media/                       assets those patches reference
 
-  Committed examples are generated from `otd demo …` where possible; tests
-  fail if a demo drifts from the checked-in file (see README).
+  Committed examples are generated from `otd demo …` where a demo exists.
+  A test fails if a committed example drifts from that demo.
 
 
 scripts/
 --------
 
-  fetch-bundled-python.sh      Python standalone for PyO3 (macOS packaging)
-  package-macos.sh             Build .app / release artifacts
-  make-icon.sh, make-example-media.sh   Asset helpers
+  fetch-bundled-python.sh      Python for the macOS package
+  package-macos.sh             .app / release artifacts
+  make-icon.sh, make-example-media.sh
 
 
 Typical development flows
@@ -283,61 +388,68 @@ Run the editor:
   cargo run -p otd-app
   cargo run -p otd-app -- path/to/project.otd
 
-Run all tests (slow cook tests exist):
+Run all tests:
   cargo test --workspace
 
 Work on one crate:
   cargo test -p otd-gpu
   cargo test -p otd-engine chop_time_slice
 
-Add a GPU TOP operator:
-  See docs/RUST_OPS.md — shader in otd-gpu/src/shaders/, register in ops.rs
+Add an operator:
+  docs/RUST_OPS.md — folder ops/<slug>/mod.rs, then
+  cargo run -p otd-cli -- docs --out docs/OPERATORS.md
+  The docs test fails if OPERATORS.md drifts from the registry.
 
-Add a CHOP/DAT/SOP operator:
-  Add OpDef + cook fn in that crate's ops.rs; register in otd-engine registry
-  (search for existing op name in otd-engine/src/lib.rs or palette)
+Change cook scheduling:
+  otd-core/src/cook/ and otd-engine/src/cook_roots.rs
 
-Change cook scheduling or cache:
-  otd-core/src/cook.rs + otd-engine cook_roots / execute
+Change who cooks while the window is minimized:
+  otd-engine/src/background_cook.rs and otd-app/src/app/minimized_cook.rs
+
+Change what runs on the audio worker:
+  `on_frame_clock` on the operators that stay on the frame clock,
+  otd-chop/src/rt/, otd-engine/src/audio_partition.rs and audio_runtime.rs
 
 Change parameter expressions:
-  otd-core/src/expr.rs (fast path) and otd-py (fallback)
+  otd-core/src/expr/ (fast path) and otd-py (Python)
 
-Change project file format:
-  otd-core/src/project.rs (mind backward compatibility for saved patches)
+Change the project file:
+  otd-core/src/project/
 
-Debug frame ordering:
+Debug frame order:
   docs/FRAME_PHASES.md and otd-engine/tests/frame_phases.rs
 
 
-Design rules worth remembering
-------------------------------
+Design rules
+------------
 
-1. otd-gpu and otd-chop never import each other. Cross-family reads go through
-   otd-engine (e.g. TOP parameter reading a CHOP channel).
+1. otd-gpu and otd-chop do not import each other. A cross-family read is a
+   crossing owned by otd-engine.
 
-2. Graph mutations during cook are forbidden. Scripts and callbacks queue edits;
-   otd-core/script.rs flushes them between phases.
+2. Scripts do not mutate the graph during cook. Edits are queued and flushed
+   between phases (otd-core/src/script.rs, otd-py).
 
-3. Operator menus, parameter pages, OPERATORS.md, and in-editor help share one
-   registry — change the OpDef docs when you change behavior.
+3. Menus, parameter pages, OPERATORS.md, and the assistant share one registry.
+   An operator that does not cook is not registered.
 
-4. Dev profile optimizes dependencies (Cargo.toml [profile.dev.package."*"])
-   because an unoptimized wgpu build is too slow for interactive work.
+4. Dev builds optimize dependencies (Cargo.toml [profile.dev.package."*"])
+   because an unoptimized wgpu cook is too slow to edit against.
 
-5. Python: required for Script DATs and some expressions; build may need
-   bundled Python on macOS releases (scripts/fetch-bundled-python.sh).
+5. Python is required for Script DATs and for expressions that are not in the
+   Rust subset. macOS releases link a bundled Python
+   (scripts/fetch-bundled-python.sh).
 
 
-Where to look first (by task)
------------------------------
+Where to look first
+-------------------
 
-  Bug in wire types / family mismatch     otd-core/crossing.rs, converter tests
-  Wrong cook / stale texture              otd-core/cook.rs, otd-engine/cook_roots.rs
-  Shader or TOP image wrong               otd-gpu/ops.rs + tests in otd-gpu/tests
-  Audio / MIDI / OSC CHOP                 otd-chop/
-  Execute DAT not firing                  otd-engine/execute.rs, otd-dat/callbacks.rs
-  Panel or COMP layout                    otd-engine/panel*.rs, otd-app/window_comp.rs
-  Editor UI / canvas interaction          otd-app/canvas/, otd-app/app/
-  Headless render mismatch vs editor      otd-cli/runtime.rs vs otd-app cook setup
-  AI assistant wrong patch                otd-ai/, otd-app/assistant.rs
+  Wire type / family mismatch          otd-core/src/crossing.rs
+  Stale cook or viewer                 otd-core/src/cook/, otd-engine/src/cook_roots.rs
+  TOP image or shader                  otd-gpu/src/ops/<slug>/ and shaders/
+  Audio, MIDI, OSC, DMX                otd-chop/src/io/ and otd-chop/src/rt/
+  Execute DAT                          otd-engine/src/execute.rs, otd-dat/src/callbacks.rs
+  Panel layout                         otd-panel/, otd-app/src/window_comp.rs
+  Canvas and parameters                otd-app/src/canvas/, otd-app/src/params/
+  Headless vs editor                   otd-cli/src/runtime.rs vs otd-app cook
+  Assistant                            otd-ai/, otd-app/src/assistant/
+  TouchDesigner file                   otd-td/, docs/TD-IMPORT.md

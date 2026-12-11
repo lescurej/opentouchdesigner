@@ -2,9 +2,9 @@
 
 Generated from the operator registry — the same table the editor builds its menus and parameter pages from, so this cannot drift from what the operators actually do.
 
-241 operators.
+229 operators.
 
-**CHOP** (78)
+**CHOP** (77)
 
 - [analyzeCHOP](#analyze--analyzechop) — Reduce each channel to one number.
 - [animationCHOP](#animation--animationchop) — Keyframed curves over time.
@@ -16,7 +16,6 @@ Generated from the operator registry — the same table the editor builds its me
 - [audiomovieCHOP](#audio-movie--audiomoviechop) — Plays a movie file's soundtrack, locked to a Movie File In TOP's playhead.
 - [audiooscillatorCHOP](#audio-oscillator--audiooscillatorchop) — Sine, triangle, ramp, square or pulse. Pitch, reset and playback inputs override the parameters.
 - [audiospectrumCHOP](#audio-spectrum--audiospectrumchop) — FFT magnitude (amplitude) and phase (degrees); linear frequency in hertz via sample index.
-- [audiovstCHOP](#audio-vst--audiovstchop) — Loads a VST3 plugin to generate or process audio; up to four multi-channel inputs.
 - [beatCHOP](#beat--beatchop) — A tempo clock: ramp, pulse, count and bar.
 - [blobtrackCHOP](#blob-track--blobtrackchop) — Largest connected bright region. Channels: present, count, x, y, area, width, height, vx, vy. Coordinates and sizes are 0..1, origin top-left; velocity is frame-fractions/second. CPU readback of last frame; downsample to 160x90 first. Not person recognition or persistent identity: switching largest regions can jump. A missing/empty input returns zero channels values.
 - [clockCHOP](#clock--clockchop) — Wall-clock time, which keeps running when the timeline is paused.
@@ -85,7 +84,7 @@ Generated from the operator registry — the same table the editor builds its me
 - [trimCHOP](#trim--trimchop) — Keep or drop a time range. Relative trims from each end and holds past them.
 - [waveCHOP](#wave--wavechop) — One cycle of a sine, triangle, ramp, square, pulse or gaussian.
 
-**COMP** (20)
+**COMP** (14)
 
 - [baseCOMP](#base--basecomp) — Sub-network; In and Out operators inside define inputs and outputs.
 - [buttonCOMP](#button--buttoncomp) — Toggle or momentary control; interior textCOMP + textTOP draws the label.
@@ -94,21 +93,15 @@ Generated from the operator registry — the same table the editor builds its me
 - [fieldCOMP](#field--fieldcomp) — Editable string parameter with textCOMP/textTOP interior.
 - [geometryCOMP](#geometry--geometrycomp) — Places a SOP in the scene, optionally instanced.
 - [geotextCOMP](#geo-text--geotextcomp) — 3D text component with transform and alignment parameters (TouchDesigner geotext COMP).
-- [glslCOMP](#glsl--glslcomp) — Panel region filled from an interior glslTOP network (layout only until cook hook lands).
 - [lightCOMP](#light--lightcomp) — A directional light, aimed from its position at the origin.
-- [listCOMP](#list--listcomp) — Scrollable list panel — parameters match TD; rendering uses interior TOPs.
 - [missingCOMP](#missing--missingcomp) — Placeholder for an unknown or removed component type.
 - [opviewerCOMP](#op-viewer--opviewercomp) — Shows another operator's cooked TOP inside this panel rect.
-- [parameterCOMP](#parameter--parametercomp) — Auto-layout of another operator's custom parameters (stub — build from par + TOP).
 - [replicatorCOMP](#replicator--replicatorcomp) — Keeps one clone of a master component per row of a table.
-- [selectCOMP](#select--selectcomp) — Displays another panel COMP by path (stub — use opviewer + container for now).
 - [sliderCOMP](#slider--slidercomp) — Fader control; Value parameter is the state the network reads.
-- [tableCOMP](#table--tablecomp) — Tabular panel tied to a tableDAT (stub — interior TOP/DAT wiring).
 - [textCOMP](#text--textcomp) — Displays formatted text in a panel rect; interior textTOP reads parent Text parameters.
-- [widgetCOMP](#widget--widgetcomp) — Reusable panel asset hook (stub — same graph-in-COMP model as other panels).
 - [windowCOMP](#window--windowcomp) — Floating or external display for a cooked TOP (TouchDesigner Window COMP).
 
-**DAT** (40)
+**DAT** (38)
 
 - [chopexecuteDAT](#chop-execute--chopexecutedat) — CHOP change callbacks.
 - [choptodatDAT](#chop-to-dat--choptodatdat) — Channels as table.
@@ -124,8 +117,6 @@ Generated from the operator registry — the same table the editor builds its me
 - [keyboardinDAT](#keyboard-in--keyboardindat) — Key table.
 - [mergeDAT](#merge--mergedat) — Merge DATs by rows or columns.
 - [monitorDAT](#monitor--monitordat) — Network monitor.
-- [mqttclientDAT](#mqtt-client--mqttclientdat) — MQTT (stub).
-- [ndiDAT](#ndi--ndidat) — NDI metadata (stub).
 - [nullDAT](#null--nulldat) — Pass-through.
 - [oscinDAT](#osc-in--oscindat) — OSC receive table.
 - [oscoutDAT](#osc-out--oscoutdat) — OSC send.
@@ -184,7 +175,7 @@ Generated from the operator registry — the same table the editor builds its me
 - [tubeSOP](#tube--tubesop) — A cylinder, cone or tapered tube, with optional caps.
 - [twistSOP](#twist--twistsop) — Twist, bend or taper along one axis, growing with distance from the origin.
 
-**TOP** (76)
+**TOP** (73)
 
 - [addTOP](#add--addtop) — The two inputs summed.
 - [analyzeTOP](#analyze--analyzetop) — Reduces the input to one pixel: average, minimum or maximum.
@@ -250,8 +241,6 @@ Generated from the operator registry — the same table the editor builds its me
 - [slopeTOP](#slope--slopetop) — The image's own gradient, as a vector, a magnitude or an angle.
 - [subtractTOP](#subtract--subtracttop) — Input 2 taken away from input 1.
 - [switchTOP](#switch--switchtop) — Select one of its inputs by index, optionally blending.
-- [syphoninTOP](#syphon-in--syphonintop) — Receives a Syphon texture from another application.
-- [syphonoutTOP](#syphon-out--syphonouttop) — Publishes its input as a Syphon server.
 - [textTOP](#text--texttop) — Draws text, using a font file or the system's.
 - [thresholdTOP](#threshold--thresholdtop) — Split the image in two at a level, with a soft edge.
 - [tileTOP](#tile--tiletop) — Repeat the image across the frame, optionally mirrored.
@@ -260,7 +249,6 @@ Generated from the operator registry — the same table the editor builds its me
 - [underTOP](#under--undertop) — Input 1 over input 2 — Over, the other way up.
 - [videodeviceinTOP](#video-device-in--videodeviceintop) — Frames from a camera or capture device.
 - [videostreaminTOP](#video-stream-in--videostreamintop) — Reads a network stream (RTSP, HTTP, HLS) through ffmpeg.
-- [videostreamoutTOP](#video-stream-out--videostreamouttop) — Sends its input to a network stream URL.
 - [voronoiTOP](#voronoi--voronoitop) — Cellular noise, as flat cells, edges or a distance field.
 
 ---
@@ -307,12 +295,18 @@ Samples from an audio input, downmixed to mono.
 
 | Parameter | Name | Default | Range |
 |---|---|---|---|
-| Device | `device` | `` | `(default)` |
+| Device | `device` | first device | input devices |
 | Volume | `volume` | `1` | 0 … 8 |
 
 ### Audio Device Out — `audiodeviceoutCHOP`
 
 Plays its input on an audio output; each CHOP channel maps to the matching device channel.
+
+One device plays at a time: the one named by the first Audio Device Out. Every other Audio Device Out on that device is mixed into it, each with its own `Volume`. One that names a different device plays nothing and says so on the node.
+
+The chain is rendered at the project sample rate. A device that cannot open at that rate is fed through a linear resampler. Channels map one to one: a 5.1 input on a stereo device plays its first two channels, it is not folded down, and a mono input plays on every device channel.
+
+If the device cannot be opened the chain keeps running on a timer, so everything that reads it still moves, and the node reports the error.
 
 **Inputs:** in
 
@@ -320,7 +314,7 @@ Plays its input on an audio output; each CHOP channel maps to the matching devic
 
 | Parameter | Name | Default | Range |
 |---|---|---|---|
-| Device | `device` | `` | `(default)` |
+| Device | `device` | first device | output devices |
 | Volume | `volume` | `1` | 0 … 2 |
 | Active | `active` | `true` |  |
 
@@ -422,41 +416,6 @@ FFT magnitude (amplitude) and phase (degrees); linear frequency in hertz via sam
 | Bands | `bands` | `4` | 1 … 32 |
 | Gain | `gain` | `1` | 0 … 64 |
 | Decibels | `decibels` | `false` |  |
-
-### Audio VST — `audiovstCHOP`
-
-Loads a VST3 plugin to generate or process audio; up to four multi-channel inputs.
-
-**Inputs:** in, in2, in3, in4
-
-*Time dependent: cooks every frame, and everything downstream of it does too.*
-
-| Parameter | Name | Default | Range |
-|---|---|---|---|
-| File | `file` | *(empty)* |  |
-| Reload | `reloadpulse` | `false` |  |
-| Load Plugin State on Start | `loadpluginstate` | `true` |  |
-| Plugin GUI Always on Top | `alwaysontop` | `false` |  |
-| Display Plugin GUI | `displaygui` | `false` |  |
-| Learn Parameters | `learnparms` | `false` |  |
-| Regular Parameters | `regularparms` | `false` |  |
-| Read-Only Parameters | `readonlyparms` | `false` |  |
-| Clear Learned Parameters | `clearlearnedparms` | `false` |  |
-| Callbacks DAT | `callbacks` | *(empty)* |  |
-| Custom Bus Layout | `custombuslayout` | `false` |  |
-| Output Bus Layout | `outputbuslayout` | `auto` | `auto` · `mono` · `stereo` |
-| Main Input Bus Layout | `maininputlayout` | `auto` | `auto` · `mono` · `stereo` |
-| Enable | `aux0enable` | `false` |  |
-| Bus Layout | `aux0layout` | `mono` | `mono` · `stereo` |
-| Custom Playhead | `customplayhead` | `false` |  |
-| Timecode Object/ CHOP/ DAT | `timecodeop` | *(empty)* |  |
-| Tempo (bpm) | `tempo` | `120` | 20 … 300 |
-| Signature | `signature1` | `4` | 1 … 32 |
-| Signature | `signature2` | `4` | 1 … 32 |
-| Sample Rate | `rate` | `48000` | 8000 … 192000 |
-| Time Slice | `timeslice` | `false` |  |
-| Scope | `scope` | `*` |  |
-| Sample Rate Match | `srselect` | `max` | `first` · `max` · `min` · `err` |
 
 ### Beat — `beatCHOP`
 
@@ -1840,51 +1799,6 @@ Places a SOP in the scene, optionally instanced.
 | Composite | `composite` | `over` | `over` · `under` · `inside` · `outside` · `add` · `subtract` · `multiply` |
 | Border Over Children | `borderover` | `false` |  |
 
-### GLSL — `glslCOMP`
-
-Panel region filled from an interior glslTOP network (layout only until cook hook lands).
-
-*No inputs — this is a generator.*
-
-| Parameter | Name | Default | Range |
-|---|---|---|---|
-| X | `x` | `0.02` | 0 … 1 |
-| Y | `y` | `0.02` | 0 … 1 |
-| Width | `w` | `0.44` | 0 … 1 |
-| Height | `h` | `0.12` | 0 … 1 |
-| Fixed Aspect | `fixedaspect` | `off` | `off` · `horizontal` · `vertical` |
-| Aspect Ratio | `aspect` | `1` | 0.01 … 16 |
-| Depth Layer | `layer` | `0` |  |
-| Horizontal Mode | `hmode` | `fixed` | `fixed` · `fill` · `anchors` |
-| Left Anchor | `leftanchor` | `0` | 0 … 1 |
-| Left Offset | `leftoffset` | `0` |  |
-| Right Anchor | `rightanchor` | `1` | 0 … 1 |
-| Right Offset | `rightoffset` | `0` |  |
-| Horizontal Origin | `horigin` | `0` | 0 … 1 |
-| Horizontal Fill Weight | `hfillweight` | `1` | 0 … 8 |
-| Vertical Mode | `vmode` | `fixed` | `fixed` · `fill` · `anchors` |
-| Bottom Anchor | `bottomanchor` | `0` | 0 … 1 |
-| Bottom Offset | `bottomoffset` | `0` |  |
-| Top Anchor | `topanchor` | `1` | 0 … 1 |
-| Top Offset | `topoffset` | `0` |  |
-| Vertical Origin | `vorigin` | `0` | 0 … 1 |
-| Vertical Fill Weight | `vfillweight` | `1` | 0 … 8 |
-| Parent Alignment | `alignallow` | `allow` | `allow` · `ignore` · `ignoremargin` |
-| Align Order | `alignorder` | `0` |  |
-| Post Offset X | `postoffsetx` | `0` |  |
-| Post Offset Y | `postoffsety` | `0` |  |
-| Display | `display` | `true` |  |
-| Enable | `enable` | `true` |  |
-| Click Through | `clickthrough` | `false` |  |
-| Opacity | `opacity` | `1` | 0 … 1 |
-| Background R | `bgcolorr` | `0.22` | 0 … 1 |
-| Background G | `bgcolorg` | `0.24` | 0 … 1 |
-| Background B | `bgcolorb` | `0.3` | 0 … 1 |
-| Background Alpha | `bgalpha` | `1` | 0 … 1 |
-| TOP Fill | `topfill` | `best` | `off` · `horizontal` · `vertical` · `best` · `native` · `outside` |
-| Composite | `composite` | `over` | `over` · `under` · `inside` · `outside` · `add` · `subtract` · `multiply` |
-| Border Over Children | `borderover` | `false` |  |
-
 ### Light — `lightCOMP`
 
 A directional light, aimed from its position at the origin.
@@ -1896,51 +1810,6 @@ A directional light, aimed from its position at the origin.
 | Translate | `translate` | `[3.0, 5.0, 4.0]` |  |
 | Color | `color` | `[1.0, 1.0, 1.0, 1.0]` |  |
 | Intensity | `intensity` | `1` | 0 … 8 |
-
-### List — `listCOMP`
-
-Scrollable list panel — parameters match TD; rendering uses interior TOPs.
-
-*No inputs — this is a generator.*
-
-| Parameter | Name | Default | Range |
-|---|---|---|---|
-| X | `x` | `0.02` | 0 … 1 |
-| Y | `y` | `0.02` | 0 … 1 |
-| Width | `w` | `0.44` | 0 … 1 |
-| Height | `h` | `0.12` | 0 … 1 |
-| Fixed Aspect | `fixedaspect` | `off` | `off` · `horizontal` · `vertical` |
-| Aspect Ratio | `aspect` | `1` | 0.01 … 16 |
-| Depth Layer | `layer` | `0` |  |
-| Horizontal Mode | `hmode` | `fixed` | `fixed` · `fill` · `anchors` |
-| Left Anchor | `leftanchor` | `0` | 0 … 1 |
-| Left Offset | `leftoffset` | `0` |  |
-| Right Anchor | `rightanchor` | `1` | 0 … 1 |
-| Right Offset | `rightoffset` | `0` |  |
-| Horizontal Origin | `horigin` | `0` | 0 … 1 |
-| Horizontal Fill Weight | `hfillweight` | `1` | 0 … 8 |
-| Vertical Mode | `vmode` | `fixed` | `fixed` · `fill` · `anchors` |
-| Bottom Anchor | `bottomanchor` | `0` | 0 … 1 |
-| Bottom Offset | `bottomoffset` | `0` |  |
-| Top Anchor | `topanchor` | `1` | 0 … 1 |
-| Top Offset | `topoffset` | `0` |  |
-| Vertical Origin | `vorigin` | `0` | 0 … 1 |
-| Vertical Fill Weight | `vfillweight` | `1` | 0 … 8 |
-| Parent Alignment | `alignallow` | `allow` | `allow` · `ignore` · `ignoremargin` |
-| Align Order | `alignorder` | `0` |  |
-| Post Offset X | `postoffsetx` | `0` |  |
-| Post Offset Y | `postoffsety` | `0` |  |
-| Display | `display` | `true` |  |
-| Enable | `enable` | `true` |  |
-| Click Through | `clickthrough` | `false` |  |
-| Opacity | `opacity` | `1` | 0 … 1 |
-| Background R | `bgcolorr` | `0.22` | 0 … 1 |
-| Background G | `bgcolorg` | `0.24` | 0 … 1 |
-| Background B | `bgcolorb` | `0.3` | 0 … 1 |
-| Background Alpha | `bgalpha` | `1` | 0 … 1 |
-| TOP Fill | `topfill` | `best` | `off` · `horizontal` · `vertical` · `best` · `native` · `outside` |
-| Composite | `composite` | `over` | `over` · `under` · `inside` · `outside` · `add` · `subtract` · `multiply` |
-| Border Over Children | `borderover` | `false` |  |
 
 ### Missing — `missingCOMP`
 
@@ -1998,51 +1867,6 @@ Shows another operator's cooked TOP inside this panel rect.
 | Composite | `composite` | `over` | `over` · `under` · `inside` · `outside` · `add` · `subtract` · `multiply` |
 | Border Over Children | `borderover` | `false` |  |
 
-### Parameter — `parameterCOMP`
-
-Auto-layout of another operator's custom parameters (stub — build from par + TOP).
-
-*No inputs — this is a generator.*
-
-| Parameter | Name | Default | Range |
-|---|---|---|---|
-| X | `x` | `0.02` | 0 … 1 |
-| Y | `y` | `0.02` | 0 … 1 |
-| Width | `w` | `0.44` | 0 … 1 |
-| Height | `h` | `0.12` | 0 … 1 |
-| Fixed Aspect | `fixedaspect` | `off` | `off` · `horizontal` · `vertical` |
-| Aspect Ratio | `aspect` | `1` | 0.01 … 16 |
-| Depth Layer | `layer` | `0` |  |
-| Horizontal Mode | `hmode` | `fixed` | `fixed` · `fill` · `anchors` |
-| Left Anchor | `leftanchor` | `0` | 0 … 1 |
-| Left Offset | `leftoffset` | `0` |  |
-| Right Anchor | `rightanchor` | `1` | 0 … 1 |
-| Right Offset | `rightoffset` | `0` |  |
-| Horizontal Origin | `horigin` | `0` | 0 … 1 |
-| Horizontal Fill Weight | `hfillweight` | `1` | 0 … 8 |
-| Vertical Mode | `vmode` | `fixed` | `fixed` · `fill` · `anchors` |
-| Bottom Anchor | `bottomanchor` | `0` | 0 … 1 |
-| Bottom Offset | `bottomoffset` | `0` |  |
-| Top Anchor | `topanchor` | `1` | 0 … 1 |
-| Top Offset | `topoffset` | `0` |  |
-| Vertical Origin | `vorigin` | `0` | 0 … 1 |
-| Vertical Fill Weight | `vfillweight` | `1` | 0 … 8 |
-| Parent Alignment | `alignallow` | `allow` | `allow` · `ignore` · `ignoremargin` |
-| Align Order | `alignorder` | `0` |  |
-| Post Offset X | `postoffsetx` | `0` |  |
-| Post Offset Y | `postoffsety` | `0` |  |
-| Display | `display` | `true` |  |
-| Enable | `enable` | `true` |  |
-| Click Through | `clickthrough` | `false` |  |
-| Opacity | `opacity` | `1` | 0 … 1 |
-| Background R | `bgcolorr` | `0.22` | 0 … 1 |
-| Background G | `bgcolorg` | `0.24` | 0 … 1 |
-| Background B | `bgcolorb` | `0.3` | 0 … 1 |
-| Background Alpha | `bgalpha` | `1` | 0 … 1 |
-| TOP Fill | `topfill` | `best` | `off` · `horizontal` · `vertical` · `best` · `native` · `outside` |
-| Composite | `composite` | `over` | `over` · `under` · `inside` · `outside` · `add` · `subtract` · `multiply` |
-| Border Over Children | `borderover` | `false` |  |
-
 ### Replicator — `replicatorCOMP`
 
 Keeps one clone of a master component per row of a table.
@@ -2059,51 +1883,6 @@ Replicants are ordinary clones: they follow the master's network as it is edited
 | Template DAT (one replicant per row) | `template` | *(empty)* |  |
 | First Row/Column Are Names | `byname` | `true` |  |
 
-### Select — `selectCOMP`
-
-Displays another panel COMP by path (stub — use opviewer + container for now).
-
-*No inputs — this is a generator.*
-
-| Parameter | Name | Default | Range |
-|---|---|---|---|
-| X | `x` | `0.02` | 0 … 1 |
-| Y | `y` | `0.02` | 0 … 1 |
-| Width | `w` | `0.44` | 0 … 1 |
-| Height | `h` | `0.12` | 0 … 1 |
-| Fixed Aspect | `fixedaspect` | `off` | `off` · `horizontal` · `vertical` |
-| Aspect Ratio | `aspect` | `1` | 0.01 … 16 |
-| Depth Layer | `layer` | `0` |  |
-| Horizontal Mode | `hmode` | `fixed` | `fixed` · `fill` · `anchors` |
-| Left Anchor | `leftanchor` | `0` | 0 … 1 |
-| Left Offset | `leftoffset` | `0` |  |
-| Right Anchor | `rightanchor` | `1` | 0 … 1 |
-| Right Offset | `rightoffset` | `0` |  |
-| Horizontal Origin | `horigin` | `0` | 0 … 1 |
-| Horizontal Fill Weight | `hfillweight` | `1` | 0 … 8 |
-| Vertical Mode | `vmode` | `fixed` | `fixed` · `fill` · `anchors` |
-| Bottom Anchor | `bottomanchor` | `0` | 0 … 1 |
-| Bottom Offset | `bottomoffset` | `0` |  |
-| Top Anchor | `topanchor` | `1` | 0 … 1 |
-| Top Offset | `topoffset` | `0` |  |
-| Vertical Origin | `vorigin` | `0` | 0 … 1 |
-| Vertical Fill Weight | `vfillweight` | `1` | 0 … 8 |
-| Parent Alignment | `alignallow` | `allow` | `allow` · `ignore` · `ignoremargin` |
-| Align Order | `alignorder` | `0` |  |
-| Post Offset X | `postoffsetx` | `0` |  |
-| Post Offset Y | `postoffsety` | `0` |  |
-| Display | `display` | `true` |  |
-| Enable | `enable` | `true` |  |
-| Click Through | `clickthrough` | `false` |  |
-| Opacity | `opacity` | `1` | 0 … 1 |
-| Background R | `bgcolorr` | `0.22` | 0 … 1 |
-| Background G | `bgcolorg` | `0.24` | 0 … 1 |
-| Background B | `bgcolorb` | `0.3` | 0 … 1 |
-| Background Alpha | `bgalpha` | `1` | 0 … 1 |
-| TOP Fill | `topfill` | `best` | `off` · `horizontal` · `vertical` · `best` · `native` · `outside` |
-| Composite | `composite` | `over` | `over` · `under` · `inside` · `outside` · `add` · `subtract` · `multiply` |
-| Border Over Children | `borderover` | `false` |  |
-
 ### Slider — `sliderCOMP`
 
 Fader control; Value parameter is the state the network reads.
@@ -2117,51 +1896,6 @@ Fader control; Value parameter is the state the network reads.
 | Minimum | `min` | `0` |  |
 | Maximum | `max` | `1` |  |
 | Orientation | `orientation` | `horizontal` | `horizontal` · `vertical` |
-| X | `x` | `0.02` | 0 … 1 |
-| Y | `y` | `0.02` | 0 … 1 |
-| Width | `w` | `0.44` | 0 … 1 |
-| Height | `h` | `0.12` | 0 … 1 |
-| Fixed Aspect | `fixedaspect` | `off` | `off` · `horizontal` · `vertical` |
-| Aspect Ratio | `aspect` | `1` | 0.01 … 16 |
-| Depth Layer | `layer` | `0` |  |
-| Horizontal Mode | `hmode` | `fixed` | `fixed` · `fill` · `anchors` |
-| Left Anchor | `leftanchor` | `0` | 0 … 1 |
-| Left Offset | `leftoffset` | `0` |  |
-| Right Anchor | `rightanchor` | `1` | 0 … 1 |
-| Right Offset | `rightoffset` | `0` |  |
-| Horizontal Origin | `horigin` | `0` | 0 … 1 |
-| Horizontal Fill Weight | `hfillweight` | `1` | 0 … 8 |
-| Vertical Mode | `vmode` | `fixed` | `fixed` · `fill` · `anchors` |
-| Bottom Anchor | `bottomanchor` | `0` | 0 … 1 |
-| Bottom Offset | `bottomoffset` | `0` |  |
-| Top Anchor | `topanchor` | `1` | 0 … 1 |
-| Top Offset | `topoffset` | `0` |  |
-| Vertical Origin | `vorigin` | `0` | 0 … 1 |
-| Vertical Fill Weight | `vfillweight` | `1` | 0 … 8 |
-| Parent Alignment | `alignallow` | `allow` | `allow` · `ignore` · `ignoremargin` |
-| Align Order | `alignorder` | `0` |  |
-| Post Offset X | `postoffsetx` | `0` |  |
-| Post Offset Y | `postoffsety` | `0` |  |
-| Display | `display` | `true` |  |
-| Enable | `enable` | `true` |  |
-| Click Through | `clickthrough` | `false` |  |
-| Opacity | `opacity` | `1` | 0 … 1 |
-| Background R | `bgcolorr` | `0.22` | 0 … 1 |
-| Background G | `bgcolorg` | `0.24` | 0 … 1 |
-| Background B | `bgcolorb` | `0.3` | 0 … 1 |
-| Background Alpha | `bgalpha` | `1` | 0 … 1 |
-| TOP Fill | `topfill` | `best` | `off` · `horizontal` · `vertical` · `best` · `native` · `outside` |
-| Composite | `composite` | `over` | `over` · `under` · `inside` · `outside` · `add` · `subtract` · `multiply` |
-| Border Over Children | `borderover` | `false` |  |
-
-### Table — `tableCOMP`
-
-Tabular panel tied to a tableDAT (stub — interior TOP/DAT wiring).
-
-*No inputs — this is a generator.*
-
-| Parameter | Name | Default | Range |
-|---|---|---|---|
 | X | `x` | `0.02` | 0 … 1 |
 | Y | `y` | `0.02` | 0 … 1 |
 | Width | `w` | `0.44` | 0 … 1 |
@@ -2217,51 +1951,6 @@ Displays formatted text in a panel rect; interior textTOP reads parent Text para
 | Y | `y` | `0.05` | 0 … 1 |
 | Width | `w` | `0.2` | 0 … 1 |
 | Height | `h` | `0.08` | 0 … 1 |
-| Fixed Aspect | `fixedaspect` | `off` | `off` · `horizontal` · `vertical` |
-| Aspect Ratio | `aspect` | `1` | 0.01 … 16 |
-| Depth Layer | `layer` | `0` |  |
-| Horizontal Mode | `hmode` | `fixed` | `fixed` · `fill` · `anchors` |
-| Left Anchor | `leftanchor` | `0` | 0 … 1 |
-| Left Offset | `leftoffset` | `0` |  |
-| Right Anchor | `rightanchor` | `1` | 0 … 1 |
-| Right Offset | `rightoffset` | `0` |  |
-| Horizontal Origin | `horigin` | `0` | 0 … 1 |
-| Horizontal Fill Weight | `hfillweight` | `1` | 0 … 8 |
-| Vertical Mode | `vmode` | `fixed` | `fixed` · `fill` · `anchors` |
-| Bottom Anchor | `bottomanchor` | `0` | 0 … 1 |
-| Bottom Offset | `bottomoffset` | `0` |  |
-| Top Anchor | `topanchor` | `1` | 0 … 1 |
-| Top Offset | `topoffset` | `0` |  |
-| Vertical Origin | `vorigin` | `0` | 0 … 1 |
-| Vertical Fill Weight | `vfillweight` | `1` | 0 … 8 |
-| Parent Alignment | `alignallow` | `allow` | `allow` · `ignore` · `ignoremargin` |
-| Align Order | `alignorder` | `0` |  |
-| Post Offset X | `postoffsetx` | `0` |  |
-| Post Offset Y | `postoffsety` | `0` |  |
-| Display | `display` | `true` |  |
-| Enable | `enable` | `true` |  |
-| Click Through | `clickthrough` | `false` |  |
-| Opacity | `opacity` | `1` | 0 … 1 |
-| Background R | `bgcolorr` | `0.22` | 0 … 1 |
-| Background G | `bgcolorg` | `0.24` | 0 … 1 |
-| Background B | `bgcolorb` | `0.3` | 0 … 1 |
-| Background Alpha | `bgalpha` | `1` | 0 … 1 |
-| TOP Fill | `topfill` | `best` | `off` · `horizontal` · `vertical` · `best` · `native` · `outside` |
-| Composite | `composite` | `over` | `over` · `under` · `inside` · `outside` · `add` · `subtract` · `multiply` |
-| Border Over Children | `borderover` | `false` |  |
-
-### Widget — `widgetCOMP`
-
-Reusable panel asset hook (stub — same graph-in-COMP model as other panels).
-
-*No inputs — this is a generator.*
-
-| Parameter | Name | Default | Range |
-|---|---|---|---|
-| X | `x` | `0.02` | 0 … 1 |
-| Y | `y` | `0.02` | 0 … 1 |
-| Width | `w` | `0.44` | 0 … 1 |
-| Height | `h` | `0.12` | 0 … 1 |
 | Fixed Aspect | `fixedaspect` | `off` | `off` · `horizontal` · `vertical` |
 | Aspect Ratio | `aspect` | `1` | 0.01 … 16 |
 | Depth Layer | `layer` | `0` |  |
@@ -2508,28 +2197,6 @@ Network monitor.
 *No inputs — this is a generator.*
 
 *Time dependent: cooks every frame, and everything downstream of it does too.*
-
-### MQTT Client — `mqttclientDAT`
-
-MQTT (stub).
-
-*No inputs — this is a generator.*
-
-| Parameter | Name | Default | Range |
-|---|---|---|---|
-| Broker URL | `broker` | *(empty)* |  |
-| Callbacks DAT | `callbacks` | *(empty)* |  |
-| Source | `source` | *(multi-line)* |  |
-
-### NDI — `ndiDAT`
-
-NDI metadata (stub).
-
-*No inputs — this is a generator.*
-
-| Parameter | Name | Default | Range |
-|---|---|---|---|
-| NDI Source Name | `source` | *(empty)* |  |
 
 ### Null — `nullDAT`
 
@@ -4976,32 +4643,6 @@ Select one of its inputs by index, optionally blending.
 | Channel Mask | `chanmask` | `rgba` |  |
 | Pixel Format | `format` | `useinput` | `useinput` · `rgba8fixed` · `srgba8fixed` · `rgba16float` · `rgba32float` · `rgb10a2fixed` · `rgba16fixed` · `rgba11float` · `rgb16float` |
 
-### Syphon In — `syphoninTOP`
-
-Receives a Syphon texture from another application.
-
-*No inputs — this is a generator.*
-
-*Time dependent: cooks every frame, and everything downstream of it does too.*
-
-| Parameter | Name | Default | Range |
-|---|---|---|---|
-| Server Name | `name` | *(empty)* |  |
-| Active | `active` | `true` |  |
-
-### Syphon Out — `syphonoutTOP`
-
-Publishes its input as a Syphon server.
-
-**Inputs:** in
-
-*Time dependent: cooks every frame, and everything downstream of it does too.*
-
-| Parameter | Name | Default | Range |
-|---|---|---|---|
-| Server Name | `name` | `OpenTouchDesigner` |  |
-| Active | `active` | `true` |  |
-
 ### Text — `textTOP`
 
 Draws text, using a font file or the system's.
@@ -5192,17 +4833,6 @@ Reads a network stream (RTSP, HTTP, HLS) through ffmpeg.
 |---|---|---|---|
 | URL | `url` | *(empty)* |  |
 | Active | `active` | `true` |  |
-
-### Video Stream Out — `videostreamoutTOP`
-
-Sends its input to a network stream URL.
-
-**Inputs:** in
-
-| Parameter | Name | Default | Range |
-|---|---|---|---|
-| URL | `url` | *(empty)* |  |
-| Active | `active` | `false` |  |
 
 ### Voronoi — `voronoiTOP`
 

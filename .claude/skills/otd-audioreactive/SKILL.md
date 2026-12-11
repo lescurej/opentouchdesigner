@@ -88,11 +88,11 @@ For long-running shows (Reaper, QLab, etc.), prefer **one sample clock**:
 1. `audiodeviceoutCHOP` → **BlackHole** or **Loopback** (virtual device).
 2. Reaper (or the DAW) records from the same virtual device.
 
-`reaperoutCHOP` / ReaStream needs no virtual device: it is a sink of the audio worker, which renders its chain (through components) and sends every block as it is rendered, so the stream runs at the sample rate regardless of the frame rate. With an `audiodeviceoutCHOP` in the patch both share the device clock; alone, the worker runs its own clock. Operators that are not RT-safe still feed it, through a bridge from the frame cook. Over hours the worker clock and Reaper's device clock can still drift a little; ReaStream's receive buffer absorbs it.
+`reaperoutCHOP` / ReaStream needs no virtual device: it is a sink of the audio worker, which renders its chain (through components) and sends every block as it is rendered, so the stream runs at the sample rate regardless of the frame rate. With an `audiodeviceoutCHOP` in the patch both share the device clock; alone, the worker runs its own clock. Operators the worker does not cook still feed it, through a bridge from the frame cook. Over hours the worker clock and Reaper's device clock can still drift a little; ReaStream's receive buffer absorbs it.
 
 ## Output too
 
-`audiodeviceoutCHOP` plays the first channel. `midioutCHOP` sends `nNN` as
+`audiodeviceoutCHOP` plays its input channel for channel; several on the same device are mixed, and each selected device plays on its own output. `midioutCHOP` sends `nNN` as
 notes and `ccNN` as controls; `oscoutCHOP` sends one message per frame;
 `dmxoutCHOP` sends Art-Net or sACN; `dmxinCHOP` receives them. `otd run patch.otd` keeps all of those
 sending with no window — that is the show-machine mode.
