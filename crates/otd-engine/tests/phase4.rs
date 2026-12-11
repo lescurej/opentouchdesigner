@@ -12,19 +12,8 @@ use std::time::Instant;
 
 use otd_core::{CookContext, CookEngine, Graph, NodeId, Project, Value};
 use otd_engine::{Engines, demo, registry};
+use otd_gpu::gpu_or_skip;
 use otd_gpu::{GpuContext, read_pixels_rgba8};
-
-macro_rules! gpu_or_skip {
-    () => {
-        match GpuContext::headless() {
-            Ok(c) => c,
-            Err(e) => {
-                eprintln!("skipping: no GPU available ({e})");
-                return;
-            }
-        }
-    };
-}
 
 fn run(graph: &Graph, engines: &mut Engines, cook: &mut CookEngine, root: NodeId, frames: usize) {
     let mut time = CookContext::default();
@@ -134,6 +123,10 @@ fn an_audio_band_scales_every_instance() {
 #[test]
 fn the_scene_sustains_60fps() {
     let gpu = gpu_or_skip!();
+    if gpu.is_software() {
+        eprintln!("skipping: a frame budget means nothing on a software renderer");
+        return;
+    }
     let reg = registry();
     let (graph, out) = demo::instanced_audio(&reg);
     let mut engines = Engines::new(gpu.clone());

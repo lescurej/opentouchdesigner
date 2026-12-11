@@ -2,7 +2,7 @@
 
 use otd_core::{CookContext, CookEngine, Graph, Value};
 use otd_engine::{Engines, registry};
-use otd_gpu::{GpuContext, read_pixels_rgba8};
+use otd_gpu::read_pixels_rgba8;
 
 fn px(pixels: &[u8], w: u32, x: u32, y: u32) -> [u8; 4] {
     let i = ((y * w + x) * 4) as usize;
@@ -11,13 +11,7 @@ fn px(pixels: &[u8], w: u32, x: u32, y: u32) -> [u8; 4] {
 
 #[test]
 fn ramp_samples_a_three_stop_dat_at_the_middle() {
-    let gpu = match GpuContext::headless() {
-        Ok(c) => c,
-        Err(e) => {
-            eprintln!("skipping: no GPU ({e})");
-            return;
-        }
-    };
+    let gpu = otd_gpu::gpu_or_skip!();
     let reg = registry();
     let mut graph = Graph::new();
     let root = graph.root();

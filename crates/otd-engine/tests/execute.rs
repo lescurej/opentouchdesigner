@@ -9,18 +9,7 @@
 use otd_core::{CookContext, CookEngine, Graph, NodeId, OpRegistry, Value};
 use otd_engine::{Engines, registry};
 use otd_gpu::GpuContext;
-
-macro_rules! gpu_or_skip {
-    () => {
-        match GpuContext::headless() {
-            Ok(c) => c,
-            Err(e) => {
-                eprintln!("skipping: no GPU available ({e})");
-                return;
-            }
-        }
-    };
-}
+use otd_gpu::gpu_or_skip;
 
 struct Rig {
     graph: Graph,

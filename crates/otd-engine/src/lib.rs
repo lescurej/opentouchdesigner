@@ -15,16 +15,12 @@ mod audio_runtime;
 pub mod comp;
 pub mod container;
 mod cook_roots;
-pub use audio_partition::{
-    AudioPartition, graph_audio_generation, node_in_audio_domain, partition_audio_domain,
-    skip_frame_chop_cook,
-};
+pub use audio_partition::{AudioPartition, partition_audio_domain, skip_frame_chop_cook};
 pub use audio_runtime::AudioRuntime;
 mod background_cook;
 pub mod demo;
 pub mod docs;
-pub use background_cook::{CookHint, CookReport, background_cook_loop};
-pub mod engine_client;
+pub use background_cook::{CookHint, CookReport, GraphSync, background_cook_loop};
 pub mod execute;
 pub mod geotext_comp;
 mod info;
@@ -48,8 +44,6 @@ pub use cook_roots::{
     CookRootsRequest, EditorRootsRequest, OutputRootsRequest, app_cook_roots, editor_cook_roots,
     editor_roots, is_side_effect_op, operators_watched_by_info_parameter, output_roots,
 };
-pub use engine_client::{EngineClient, FrameEvent, TickHint};
-
 pub fn is_side_effect_root(op: &str) -> bool {
     is_side_effect_op(op)
 }
@@ -57,8 +51,8 @@ pub use info::node_infotip;
 pub use node_message::{NodeMessage, NodeMessageLevel, classify_node_message};
 pub use otd_py::{LintSeverity, PythonLint};
 pub use project_runtime::{
-    CallbackFrameStats, EguiDisplayBlit, FrameConfig, FrameResult, FrameTiming, GraphSyncStats,
-    PlaybackState, ProjectRuntime, clip_frame_dt, summarize, tick_frame_state,
+    CallbackFrameStats, FrameConfig, FrameResult, FrameTiming, GraphSyncStats, PlaybackState,
+    ProjectRuntime, clip_frame_dt, summarize, tick_frame_state,
 };
 
 mod cooker;

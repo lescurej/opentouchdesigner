@@ -61,7 +61,7 @@ fn cook_frames(
     watch: NodeId,
     frames: i64,
 ) -> Option<Vec<Vec<f32>>> {
-    let gpu = GpuContext::headless().ok()?;
+    let gpu = GpuContext::headless_or_skip()?;
     let mut engines = Engines::new(gpu);
     let mut cook = CookEngine::new();
     let mut out = Vec::new();

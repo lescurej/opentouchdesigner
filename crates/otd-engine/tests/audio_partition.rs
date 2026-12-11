@@ -19,13 +19,16 @@ fn reaper_out_runs_on_the_audio_clock() {
     let osc = add(&mut graph, &reg, root, "audiooscillatorCHOP", "osc1");
     let rep = add(&mut graph, &reg, root, REAPER_OUT, "reaper1");
     graph.connect(osc, rep, 0).unwrap();
-    let part = partition_audio_domain(&graph, 1);
+    let part = partition_audio_domain(&graph);
     assert_eq!(part.sinks, vec![rep]);
     assert!(part.audio_nodes.contains(&osc));
     assert!(skip_frame_chop_cook(&part, true, osc));
-    assert!(skip_frame_chop_cook(&part, true, rep));
     assert!(
-        !skip_frame_chop_cook(&part, false, rep),
+        !skip_frame_chop_cook(&part, true, rep),
+        "a sink keeps its frame cook, which only passes its input through"
+    );
+    assert!(
+        !skip_frame_chop_cook(&part, false, osc),
         "frame fallback when the worker is down"
     );
 }
@@ -40,7 +43,7 @@ fn reaper_out_shares_the_device_clock() {
     let audio = add(&mut graph, &reg, root, AUDIO_OUT, "audio1");
     graph.connect(merge, audio, 0).unwrap();
     graph.connect(merge, rep, 0).unwrap();
-    let part = partition_audio_domain(&graph, 1);
+    let part = partition_audio_domain(&graph);
     assert_eq!(part.sinks, vec![audio, rep], "device owns the clock");
     assert!(skip_frame_chop_cook(&part, true, merge));
 }
@@ -61,7 +64,7 @@ fn reaper_out_reaches_inside_a_component() {
     graph.connect(osc, comp, 0).unwrap();
     let rep = add(&mut graph, &reg, root, REAPER_OUT, "reaper1");
     graph.connect(comp, rep, 0).unwrap();
-    let part = partition_audio_domain(&graph, 1);
+    let part = partition_audio_domain(&graph);
     assert!(part.audio_nodes.contains(&math));
     assert!(part.audio_nodes.contains(&osc));
     assert!(
@@ -72,7 +75,7 @@ fn reaper_out_reaches_inside_a_component() {
 }
 
 #[test]
-fn a_frame_reader_keeps_its_source_frame_cooked() {
+fn a_frame_reader_does_not_bring_back_the_frame_cook() {
     let reg = otd_engine::registry();
     let mut graph = Graph::new();
     let root = graph.root();
@@ -81,13 +84,14 @@ fn a_frame_reader_keeps_its_source_frame_cooked() {
     let analyze = add(&mut graph, &reg, root, "analyzeCHOP", "analyze1");
     graph.connect(osc, rep, 0).unwrap();
     graph.connect(osc, analyze, 0).unwrap();
-    let part = partition_audio_domain(&graph, 1);
+    let part = partition_audio_domain(&graph);
     assert!(part.audio_nodes.contains(&osc));
-    assert!(!skip_frame_chop_cook(&part, true, osc));
+    assert!(!part.audio_nodes.contains(&analyze));
+    assert!(skip_frame_chop_cook(&part, true, osc));
 }
 
 #[test]
-fn a_viewed_operator_keeps_frame_cooking_for_its_viewer() {
+fn a_viewed_operator_is_cooked_by_the_worker_alone() {
     let reg = otd_engine::registry();
     let mut graph = Graph::new();
     let root = graph.root();
@@ -95,10 +99,8 @@ fn a_viewed_operator_keeps_frame_cooking_for_its_viewer() {
     let rep = add(&mut graph, &reg, root, REAPER_OUT, "reaper1");
     graph.connect(osc, rep, 0).unwrap();
     graph.node_mut(osc).flags.viewer = true;
-    graph.node_mut(rep).flags.viewer = true;
-    let part = partition_audio_domain(&graph, 1);
-    assert!(!skip_frame_chop_cook(&part, true, osc));
-    assert!(!skip_frame_chop_cook(&part, true, rep));
+    let part = partition_audio_domain(&graph);
+    assert!(skip_frame_chop_cook(&part, true, osc));
 }
 
 #[test]

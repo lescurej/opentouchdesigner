@@ -10,19 +10,8 @@
 use otd_core::param::channel_expression;
 use otd_core::{CookContext, CookEngine, Graph, NodeId, Value};
 use otd_engine::{Engines, demo, registry};
+use otd_gpu::gpu_or_skip;
 use otd_gpu::{GpuContext, read_pixels_rgba8};
-
-macro_rules! gpu_or_skip {
-    () => {
-        match GpuContext::headless() {
-            Ok(c) => c,
-            Err(e) => {
-                eprintln!("skipping: no GPU available ({e})");
-                return;
-            }
-        }
-    };
-}
 
 struct Rig {
     graph: Graph,
@@ -210,6 +199,10 @@ fn a_midi_note_reaches_a_texture_parameter() {
 #[test]
 fn cooking_stays_within_frame_budget_with_both_families() {
     let gpu = gpu_or_skip!();
+    if gpu.is_software() {
+        eprintln!("skipping: a frame budget means nothing on a software renderer");
+        return;
+    }
     let reg = registry();
     let (graph, out) = demo::audio_reactive(&reg);
     let mut rig = Rig::new(gpu, graph);

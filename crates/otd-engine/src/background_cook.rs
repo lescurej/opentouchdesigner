@@ -13,13 +13,12 @@ use crate::{FrameConfig, FrameResult, PlaybackState, ProjectRuntime};
 
 #[derive(Clone)]
 pub struct CookHint {
-    pub graph: Graph,
     pub time: CookContext,
     pub roots: Vec<NodeId>,
     pub playback: PlaybackState,
     pub input: InputState,
     pub fps: f64,
-    pub audio_latency_ms: u32,
+    pub audio_ring_buffers: u32,
     pub defer_gpu_submit: bool,
     pub max_time_slice_ms: f64,
     pub advance_timeline: bool,
@@ -28,17 +27,36 @@ pub struct CookHint {
 impl Default for CookHint {
     fn default() -> Self {
         CookHint {
-            graph: Graph::new(),
             time: CookContext::default(),
             roots: Vec::new(),
             playback: PlaybackState::default(),
             input: InputState::default(),
             fps: otd_core::project::DEFAULT_PROJECT_FPS,
-            audio_latency_ms: 0,
+            audio_ring_buffers: 0,
             defer_gpu_submit: false,
             max_time_slice_ms: otd_core::project::DEFAULT_MAX_TIME_SLICE_MS,
             advance_timeline: true,
         }
+    }
+}
+
+#[derive(Default)]
+pub struct GraphSync {
+    synced: Option<u64>,
+}
+
+impl GraphSync {
+    pub fn sync(&mut self, editor: &mut Graph, cooked: &mut Graph) -> bool {
+        let signature = editor.content_signature();
+        let edited = self.synced != Some(signature);
+        let cook_wrote = !edited && cooked.content_signature() != signature;
+        if edited {
+            cooked.clone_from(editor);
+        } else if cook_wrote {
+            editor.clone_from(cooked);
+        }
+        self.synced = Some(editor.content_signature());
+        cook_wrote
     }
 }
 
@@ -55,7 +73,9 @@ pub fn background_cook_loop(
     hint: Arc<Mutex<CookHint>>,
     reports: Arc<Mutex<Vec<CookReport>>>,
 ) {
-    otd_chop::thread_qos::promote_current_thread_interactive();
+    if let Err(error) = otd_chop::thread_qos::promote_current_thread_interactive() {
+        log::warn!("background cook priority: {error}");
+    }
     let mut last = Instant::now();
     while !stop.load(Ordering::Relaxed) {
         if ui_owns.load(Ordering::Acquire) {
@@ -73,7 +93,6 @@ pub fn background_cook_loop(
             if stop.load(Ordering::Relaxed) || ui_owns.load(Ordering::Acquire) {
                 None
             } else {
-                rt.graph = snapshot.graph.clone();
                 if should_resync_time(&rt.time, &snapshot.time) {
                     rt.time = snapshot.time;
                 }
@@ -82,9 +101,8 @@ pub fn background_cook_loop(
                     FrameConfig {
                         dt: wall_dt,
                         roots: snapshot.roots,
-                        audio_latency_ms: snapshot.audio_latency_ms,
+                        audio_ring_buffers: snapshot.audio_ring_buffers,
                         input: snapshot.input,
-                        display_blits: Vec::new(),
                         defer_gpu_submit: snapshot.defer_gpu_submit,
                         max_time_slice_ms: snapshot.max_time_slice_ms,
                         advance_timeline: snapshot.advance_timeline,

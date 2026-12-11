@@ -4,7 +4,7 @@ use std::path::Path;
 use std::time::Instant;
 
 use otd_chop::InputState;
-use otd_core::{CookContext, CookEngine, Graph, NodeId, OpRegistry, Project, SharedGraph, edit};
+use otd_core::{CookContext, CookEngine, Graph, NodeId, OpRegistry, Project, edit};
 use otd_gpu::GpuContext;
 
 use crate::{Engines, replicator};
@@ -29,18 +29,11 @@ pub struct PlaybackState {
 }
 
 #[derive(Clone)]
-pub struct EguiDisplayBlit {
-    pub top_id: NodeId,
-    pub dst: wgpu::TextureView,
-}
-
-#[derive(Clone)]
 pub struct FrameConfig {
     pub dt: f64,
     pub roots: Vec<NodeId>,
-    pub audio_latency_ms: u32,
+    pub audio_ring_buffers: u32,
     pub input: InputState,
-    pub display_blits: Vec<EguiDisplayBlit>,
     pub defer_gpu_submit: bool,
     pub max_time_slice_ms: f64,
     pub advance_timeline: bool,
@@ -51,9 +44,8 @@ impl Default for FrameConfig {
         FrameConfig {
             dt: 0.0,
             roots: Vec::new(),
-            audio_latency_ms: 0,
+            audio_ring_buffers: 0,
             input: InputState::default(),
-            display_blits: Vec::new(),
             defer_gpu_submit: false,
             max_time_slice_ms: otd_core::project::DEFAULT_MAX_TIME_SLICE_MS,
             advance_timeline: true,
@@ -71,9 +63,8 @@ impl std::fmt::Debug for FrameConfig {
         f.debug_struct("FrameConfig")
             .field("dt", &self.dt)
             .field("roots", &self.roots)
-            .field("audio_latency_ms", &self.audio_latency_ms)
+            .field("audio_ring_buffers", &self.audio_ring_buffers)
             .field("input", &self.input)
-            .field("display_blits", &self.display_blits.len())
             .finish()
     }
 }
@@ -103,7 +94,6 @@ pub struct FrameResult {
 
 pub struct ProjectRuntime {
     pub graph: Graph,
-    pub graph_shared: SharedGraph,
     pub registry: OpRegistry,
     pub engines: Engines,
     pub cook: CookEngine,
@@ -113,12 +103,10 @@ pub struct ProjectRuntime {
 
 impl ProjectRuntime {
     pub fn new(graph: Graph, registry: OpRegistry, time: CookContext, gpu: GpuContext) -> Self {
-        let graph_shared = SharedGraph::new(graph.clone());
         Self {
             engines: Engines::new(gpu.clone()),
             cook: CookEngine::new(),
             graph,
-            graph_shared,
             registry,
             time,
             gpu,
@@ -165,7 +153,6 @@ impl ProjectRuntime {
 
     /// Cook one frame: sync graph, run roots, apply callback side effects.
     pub fn tick_frame(&mut self, cfg: FrameConfig, playback: &mut PlaybackState) -> FrameResult {
-        self.graph_shared.refresh_generation();
         tick_frame_state(
             &mut self.graph,
             &self.registry,
@@ -199,8 +186,8 @@ pub fn tick_frame_state(
 
     let replicated = replicator::sync(graph, &engines.dats);
     let clones_synced = graph.sync_clones(registry);
-    let generation = graph.audio_topology_generation();
-    engines.audio_partition = crate::audio_partition::partition_audio_domain(graph, generation);
+    engines.audio_partition = crate::audio_partition::partition_audio_domain(graph);
+    engines.set_audio_ring_buffers(cfg.audio_ring_buffers);
     engines.audio_rt.tick(
         graph,
         &engines.audio_partition,
@@ -213,15 +200,10 @@ pub fn tick_frame_state(
         .chop
         .io
         .set_audio_rt_armed(engines.audio_rt.is_armed());
-
-    engines.set_audio_latency_ms(cfg.audio_latency_ms);
     engines.set_input_state(cfg.input);
     engines.set_defer_playback_submit(cfg.defer_gpu_submit);
     engines.begin_frame();
     let cook_result = engines.run_cook_frame(cook, graph, &cfg.roots, &time.clone());
-    if !cfg.display_blits.is_empty() {
-        engines.run_egui_display_blits(graph, time, &cfg.display_blits);
-    }
     engines.end_frame(graph);
 
     let cook_error = if cook_result.is_err() {

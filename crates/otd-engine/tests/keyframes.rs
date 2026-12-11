@@ -8,19 +8,8 @@
 use otd_chop::anim::Curves;
 use otd_core::{CookContext, CookEngine, Graph, NodeId, Project, Value};
 use otd_engine::{Engines, demo, registry};
+use otd_gpu::gpu_or_skip;
 use otd_gpu::{GpuContext, read_pixels_rgba8};
-
-macro_rules! gpu_or_skip {
-    () => {
-        match GpuContext::headless() {
-            Ok(c) => c,
-            Err(e) => {
-                eprintln!("skipping: no GPU available ({e})");
-                return;
-            }
-        }
-    };
-}
 
 struct Rig {
     graph: Graph,

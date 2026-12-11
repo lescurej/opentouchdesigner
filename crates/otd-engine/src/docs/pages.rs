@@ -36,7 +36,7 @@ pub fn operator_page(def: &otd_core::OpDef) -> String {
                 out,
                 "| {} | `{key}` | {} | {} |",
                 if p.label.is_empty() { key } else { &p.label },
-                describe_default(&p.value),
+                describe_default(p),
                 describe_range(p),
             );
         }
@@ -45,7 +45,11 @@ pub fn operator_page(def: &otd_core::OpDef) -> String {
     out
 }
 
-fn describe_default(v: &Value) -> String {
+fn describe_default(p: &Param) -> String {
+    if p.audio_device_list() != otd_core::AudioDeviceList::None && p.value.as_str().is_empty() {
+        return "first device".into();
+    }
+    let v = &p.value;
     match v {
         Value::Str(s) if s.is_empty() => "*(empty)*".into(),
         Value::Str(s) if s.contains('\n') => "*(multi-line)*".into(),
@@ -61,6 +65,11 @@ fn describe_default(v: &Value) -> String {
 }
 
 fn describe_range(p: &Param) -> String {
+    match p.audio_device_list() {
+        otd_core::AudioDeviceList::Output => return "output devices".into(),
+        otd_core::AudioDeviceList::Input => return "input devices".into(),
+        otd_core::AudioDeviceList::None => {}
+    }
     if let Some(menu) = &p.menu {
         return menu
             .iter()

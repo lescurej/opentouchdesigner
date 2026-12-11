@@ -211,6 +211,21 @@ pub(crate) const NOTES: &[(&str, &str)] = &[
          the timeline pauses this like everything else in the network.",
     ),
     (
+        "audiodeviceoutCHOP",
+        "One device plays at a time: the one named by the first Audio Device \
+         Out. Every other Audio Device Out on that device is mixed into it, \
+         each with its own `Volume`. One that names a different device plays \
+         nothing and says so on the node.\n\n\
+         The chain is rendered at the project sample rate. A device that \
+         cannot open at that rate is fed through a linear resampler. Channels \
+         map one to one: a 5.1 input on a stereo device plays its first two \
+         channels, it is not folded down, and a mono input plays on every \
+         device channel.\n\n\
+         If the device cannot be opened the chain keeps running on a timer, \
+         so everything that reads it still moves, and the node reports the \
+         error.",
+    ),
+    (
         "audiofileinCHOP",
         "Plays RIFF/WAVE — PCM in 8, 16, 24 or 32 bits, or 32-bit float — \
          which is what a DAW bounces, decoded in-process with no external \

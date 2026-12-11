@@ -1,17 +1,6 @@
 use otd_core::{CookContext, CookEngine, Graph, NodeId, Value};
 use otd_engine::{Engines, registry};
-
-macro_rules! gpu_or_skip {
-    () => {
-        match otd_gpu::GpuContext::headless() {
-            Ok(c) => c,
-            Err(e) => {
-                eprintln!("skipping: no GPU available ({e})");
-                return;
-            }
-        }
-    };
-}
+use otd_gpu::gpu_or_skip;
 
 fn add(graph: &mut Graph, reg: &otd_core::OpRegistry, op: &str, name: &str) -> NodeId {
     let root = graph.root();

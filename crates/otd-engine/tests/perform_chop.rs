@@ -2,7 +2,6 @@ use otd_chop::data::{CONTROL_RATE, slice_len};
 use otd_chop::ops::PERFORM;
 use otd_core::{CookContext, CookEngine, Graph, OpRegistry};
 use otd_engine::{Engines, FrameConfig, PlaybackState, clip_frame_dt, registry, tick_frame_state};
-use otd_gpu::GpuContext;
 
 fn add(graph: &mut Graph, reg: &OpRegistry, op: &str, name: &str) -> otd_core::NodeId {
     let root = graph.root();
@@ -12,10 +11,7 @@ fn add(graph: &mut Graph, reg: &OpRegistry, op: &str, name: &str) -> otd_core::N
 
 #[test]
 fn perform_chop_reports_time_slice_and_cookrate() {
-    let gpu = match GpuContext::headless() {
-        Ok(c) => c,
-        Err(_) => return,
-    };
+    let gpu = otd_gpu::gpu_or_skip!();
     let mut graph = Graph::new();
     let reg = registry();
     let perform = add(&mut graph, &reg, PERFORM, "p1");
@@ -38,9 +34,8 @@ fn perform_chop_reports_time_slice_and_cookrate() {
         FrameConfig {
             dt,
             roots: vec![perform],
-            audio_latency_ms: 0,
+            audio_ring_buffers: 0,
             input: Default::default(),
-            display_blits: Vec::new(),
             defer_gpu_submit: false,
             max_time_slice_ms: 200.0,
             advance_timeline: true,

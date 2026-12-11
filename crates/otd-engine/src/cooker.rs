@@ -186,7 +186,6 @@ impl Cooker for Engines {
             python,
             ..
         } = self;
-        let panel_snapshot = chop.io.panel_interaction.clone();
 
         match family {
             Family::Chop => {
@@ -195,6 +194,7 @@ impl Cooker for Engines {
                     self.audio_rt.is_armed(),
                     id,
                 ) {
+                    chop.release_state(id);
                     if let Some(data) = self.audio_rt.tap_chop(id) {
                         channels.insert(id, data);
                         return Ok(otd_core::CookOutput::Updated);
@@ -204,7 +204,7 @@ impl Cooker for Engines {
                 let mut foreign = crossings(graph, id, top, channels, dats, geometry);
                 let data = {
                     let net = FullNetwork {
-                        chops: Network::with_panel(graph, channels, &panel_snapshot),
+                        chops: Network::new(graph, channels),
                         dats,
                         python,
                     };
@@ -240,7 +240,7 @@ impl Cooker for Engines {
             Family::Sop => {
                 let data = {
                     let net = FullNetwork {
-                        chops: Network::with_panel(graph, channels, &panel_snapshot),
+                        chops: Network::new(graph, channels),
                         dats,
                         python,
                     };
@@ -254,7 +254,7 @@ impl Cooker for Engines {
             Family::Top => {
                 let foreign = crossings(graph, id, top, channels, dats, geometry);
                 let net = FullNetwork {
-                    chops: Network::with_panel(graph, channels, &panel_snapshot),
+                    chops: Network::new(graph, channels),
                     dats,
                     python,
                 };
@@ -272,7 +272,7 @@ impl Cooker for Engines {
                 let keyboard_keys = chop.io.input.keys.clone();
                 let data = {
                     let net = FullNetwork {
-                        chops: Network::with_panel(graph, channels, &panel_snapshot),
+                        chops: Network::new(graph, channels),
                         dats,
                         python,
                     };
@@ -301,7 +301,7 @@ impl Cooker for Engines {
                     .is_some_and(|n| geotext_comp::is_geotext_type(&n.op_type)) =>
             {
                 let net = FullNetwork {
-                    chops: Network::with_panel(graph, channels, &panel_snapshot),
+                    chops: Network::new(graph, channels),
                     dats,
                     python,
                 };

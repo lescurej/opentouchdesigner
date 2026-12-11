@@ -18,7 +18,7 @@ use crate::audio_runtime;
 
 use crate::lint;
 use crate::network::FullNetwork;
-use crate::project_runtime::{self, FrameTiming};
+use crate::project_runtime::FrameTiming;
 
 pub struct Engines {
     pub last_frame_timing: FrameTiming,
@@ -109,20 +109,6 @@ impl Engines {
         self.top.begin_frame();
     }
 
-    pub fn run_egui_display_blits(
-        &mut self,
-        graph: &Graph,
-        time: &CookContext,
-        blits: &[project_runtime::EguiDisplayBlit],
-    ) {
-        for blit in blits {
-            let Some(src) = self.top.output(graph, blit.top_id).cloned() else {
-                continue;
-            };
-            let _ = self.top.blit_to_rgba8_unorm(graph, &src, &blit.dst, time);
-        }
-    }
-
     pub fn end_frame(&mut self, graph: &Graph) {
         self.chop.end_frame(&self.channels);
         self.top.end_frame();
@@ -145,9 +131,8 @@ impl Engines {
         self.chop.io.input = state;
     }
 
-    /// Output-queue depth from the editor settings. Not part of the patch.
-    pub fn set_audio_latency_ms(&mut self, ms: u32) {
-        self.chop.io.set_audio_latency_ms(ms);
+    pub fn set_audio_ring_buffers(&mut self, buffers: u32) {
+        self.chop.io.set_audio_ring_buffers(buffers);
     }
 
     pub fn set_perform_panel_input(&mut self, state: otd_chop::PerformPanelInput) {
@@ -159,7 +144,7 @@ impl Engines {
     }
 
     fn chop_network<'a>(&'a self, graph: &'a Graph) -> Network<'a> {
-        Network::with_panel(graph, &self.channels, &self.chop.io.panel_interaction)
+        Network::new(graph, &self.channels)
     }
 
     /// The value a parameter would read if it exported from this channel.
@@ -326,6 +311,24 @@ impl Engines {
             show_axes,
             geo_stamp,
         )
+    }
+
+    pub fn render_stored_sop_preview(
+        &mut self,
+        id: NodeId,
+        orbit: &otd_gpu::OrbitCamera,
+    ) -> Result<bool, CookError> {
+        let Engines { geometry, top, .. } = self;
+        let Some(geo) = geometry.get(id) else {
+            top.clear_sop_preview(id);
+            return Ok(false);
+        };
+        let stamp = geo.preview_stamp();
+        top.render_sop_preview(id, geo, orbit, false, false, true, stamp)
+    }
+
+    pub fn drop_sop_previews_except(&mut self, keep: &[NodeId]) {
+        self.top.retain_sop_previews(keep);
     }
 
     pub fn forget(&mut self, id: NodeId) {
