@@ -1,12 +1,12 @@
 use std::collections::VecDeque;
 use std::process::Child;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Receiver;
-use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use super::super::decode::Info;
 use super::super::Frame;
+use super::super::decode::Info;
 #[cfg(target_os = "macos")]
 use super::super::macos;
 

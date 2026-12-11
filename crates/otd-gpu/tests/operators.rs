@@ -7,19 +7,8 @@
 //! test that keeps that cheap without letting it get sloppy.
 
 use otd_core::{CookContext, CookEngine, Graph, NodeId};
-use otd_gpu::{GpuContext, TopEngine, ops};
-
-macro_rules! gpu_or_skip {
-    () => {
-        match GpuContext::headless() {
-            Ok(c) => c,
-            Err(e) => {
-                eprintln!("skipping: no GPU available ({e})");
-                return;
-            }
-        }
-    };
-}
+use otd_gpu::gpu_or_skip;
+use otd_gpu::{TopEngine, ops};
 
 #[test]
 fn every_top_compiles_its_shader_and_produces_a_texture() {

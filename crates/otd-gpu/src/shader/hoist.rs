@@ -1,4 +1,3 @@
-
 struct HoistedArray {
     name: String,
     cols: usize,

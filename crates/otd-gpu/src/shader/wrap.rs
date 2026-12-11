@@ -291,8 +291,14 @@ fn uniform_decl(line: &str) -> Option<(String, &str)> {
     if trimmed.starts_with("//") {
         return None;
     }
-    let mut parts: Vec<&str> = trimmed.strip_prefix("uniform ")?.split_whitespace().collect();
-    if parts.first().is_some_and(|p| matches!(*p, "highp" | "mediump" | "lowp")) {
+    let mut parts: Vec<&str> = trimmed
+        .strip_prefix("uniform ")?
+        .split_whitespace()
+        .collect();
+    if parts
+        .first()
+        .is_some_and(|p| matches!(*p, "highp" | "mediump" | "lowp"))
+    {
         parts.remove(0);
     }
     if parts.len() < 2 {

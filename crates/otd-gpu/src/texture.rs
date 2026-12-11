@@ -57,7 +57,8 @@ pub fn top_format_supported(device: &Device, format: TextureFormat) -> bool {
         return false;
     }
     let caps = format.guaranteed_format_features(features);
-    caps.allowed_usages.contains(TextureUsages::RENDER_ATTACHMENT)
+    caps.allowed_usages
+        .contains(TextureUsages::RENDER_ATTACHMENT)
         && caps.flags.contains(TextureFormatFeatureFlags::FILTERABLE)
 }
 

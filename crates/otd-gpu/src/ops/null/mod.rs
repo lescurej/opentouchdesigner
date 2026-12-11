@@ -1,7 +1,7 @@
 use otd_core::{Connector, Family, OpDef};
 
 use super::helpers::{pack_none, params_none};
-use super::{Sizing, TopCook, TopSpec};
+use super::{NULL_SHADER, Sizing, TopCook, TopSpec};
 
 pub const TYPE_NAME: &str = "nullTOP";
 pub const NULL: &str = TYPE_NAME;
@@ -19,7 +19,7 @@ pub fn spec() -> TopSpec {
             params: params_none,
             connector: Connector::None,
         },
-        shader: include_str!("../../shaders/null.wgsl"),
+        shader: NULL_SHADER,
         sizing: Sizing::Input0,
         two_pass: false,
         dynamic_shader: false,

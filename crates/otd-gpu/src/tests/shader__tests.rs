@@ -57,7 +57,7 @@ use super::*;
 
     #[test]
     fn the_noise_shader_still_compiles() {
-        let src = include_str!("shaders/noise.wgsl");
+        let src = include_str!("../ops/noise/shader.wgsl");
         let full = format!("{}\n{src}", crate::ops::COMMON_WGSL);
         validate_wgsl(&full).expect("noise shader");
     }
@@ -65,10 +65,10 @@ use super::*;
     #[test]
     fn the_rewritten_top_shaders_compile() {
         for (name, src) in [
-            ("blur", include_str!("shaders/blur.wgsl")),
-            ("threshold", include_str!("shaders/threshold.wgsl")),
-            ("switch", include_str!("shaders/switch.wgsl")),
-            ("analyze", include_str!("shaders/analyze.wgsl")),
+            ("blur", include_str!("../ops/blur/shader.wgsl")),
+            ("threshold", include_str!("../ops/threshold/shader.wgsl")),
+            ("switch", include_str!("../ops/switch/shader.wgsl")),
+            ("analyze", include_str!("../ops/analyze/shader.wgsl")),
         ] {
             let full = format!("{}\n{src}", crate::ops::COMMON_WGSL);
             validate_wgsl(&full).unwrap_or_else(|e| panic!("{name} shader failed to compile: {e}"));

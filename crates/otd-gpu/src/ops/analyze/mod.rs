@@ -1,3 +1,7 @@
+mod cook;
+
+pub(crate) use cook::{plan, AnalyzePlan};
+
 use otd_core::indexmap::IndexMap;
 use otd_core::{Connector, EvalContext, Family, Node, OpDef, Param};
 
@@ -15,7 +19,12 @@ fn params() -> IndexMap<String, Param> {
 }
 
 fn pack(n: &Node, c: &EvalContext) -> PackedParams {
-    [[0.0, 0.0, menu(n, c, "function"), 0.0], [0.0; 4], [0.0; 4], [0.0; 4]]
+    [
+        [0.0, 0.0, menu(n, c, "function"), 0.0],
+        [0.0; 4],
+        [0.0; 4],
+        [0.0; 4],
+    ]
 }
 
 pub fn spec() -> TopSpec {
@@ -31,7 +40,7 @@ pub fn spec() -> TopSpec {
             params,
             connector: Connector::None,
         },
-        shader: include_str!("../../shaders/null.wgsl"),
+        shader: include_str!("shader.wgsl"),
         sizing: Sizing::Input0,
         two_pass: false,
         dynamic_shader: false,

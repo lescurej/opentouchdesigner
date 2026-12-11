@@ -8,19 +8,8 @@
 //! is the worst possible failure, because it looks like it worked.
 
 use otd_core::{CookContext, CookEngine, Graph, History, Value};
-use otd_gpu::{GpuContext, TopEngine, ops, read_pixels_rgba8};
-
-macro_rules! gpu_or_skip {
-    () => {
-        match GpuContext::headless() {
-            Ok(c) => c,
-            Err(e) => {
-                eprintln!("skipping: no GPU available ({e})");
-                return;
-            }
-        }
-    };
-}
+use otd_gpu::gpu_or_skip;
+use otd_gpu::{TopEngine, ops, read_pixels_rgba8};
 
 #[test]
 fn undo_changes_the_pixels_not_just_the_parameter() {

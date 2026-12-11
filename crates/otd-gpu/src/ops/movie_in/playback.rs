@@ -3,7 +3,12 @@ use otd_core::{EvalContext, Node};
 
 use crate::scene::Scene;
 
-pub(super) fn movie_cue_frame(node: &Node, eval: &EvalContext, fps: f64, length: i64) -> i64 {
+pub(in crate::ops::movie_in) fn movie_cue_frame(
+    node: &Node,
+    eval: &EvalContext,
+    fps: f64,
+    length: i64,
+) -> i64 {
     let get = |key: &str| node.param(key).map(|p| p.eval(eval));
     let val = get("cuepoint").map(|v| v.as_f64()).unwrap_or(0.0);
     let unit = get("cuepointunit")
@@ -12,11 +17,15 @@ pub(super) fn movie_cue_frame(node: &Node, eval: &EvalContext, fps: f64, length:
     crate::video::position_from_units(val, &unit, fps, length)
 }
 
-pub(super) fn movie_length_frames(info: &crate::video::Info, fps: f64) -> i64 {
+pub(in crate::ops::movie_in) fn movie_length_frames(info: &crate::video::Info, fps: f64) -> i64 {
     (info.duration * fps).round().max(1.0) as i64
 }
 
-pub(super) fn movie_effective_fps(node: &Node, eval: &EvalContext, info: &crate::video::Info) -> f64 {
+pub(in crate::ops::movie_in) fn movie_effective_fps(
+    node: &Node,
+    eval: &EvalContext,
+    info: &crate::video::Info,
+) -> f64 {
     let get = |key: &str| node.param(key).map(|p| p.eval(eval));
     if get("overridesample").map(|v| v.as_bool()).unwrap_or(false) {
         get("samplerate")
@@ -29,7 +38,12 @@ pub(super) fn movie_effective_fps(node: &Node, eval: &EvalContext, info: &crate:
     .max(1e-6)
 }
 
-pub(super) fn movie_trim_range(node: &Node, eval: &EvalContext, fps: f64, length: i64) -> (i64, i64) {
+pub(in crate::ops::movie_in) fn movie_trim_range(
+    node: &Node,
+    eval: &EvalContext,
+    fps: f64,
+    length: i64,
+) -> (i64, i64) {
     let get = |key: &str| node.param(key).map(|p| p.eval(eval));
     if !get("trim").map(|v| v.as_bool()).unwrap_or(false) {
         return (0, length.saturating_sub(1).max(0));
@@ -58,7 +72,7 @@ pub(super) fn movie_trim_range(node: &Node, eval: &EvalContext, fps: f64, length
     )
 }
 
-pub(super) fn movie_map_index(
+pub(in crate::ops::movie_in) fn movie_map_index(
     index: i64,
     trim_start: i64,
     trim_end: i64,
@@ -95,7 +109,10 @@ pub(super) fn movie_map_index(
     (index, false)
 }
 
-pub(super) fn movie_decode_tuning(node: &Node, eval: &EvalContext) -> (bool, usize, u32) {
+pub(in crate::ops::movie_in) fn movie_decode_tuning(
+    node: &Node,
+    eval: &EvalContext,
+) -> (bool, usize, u32) {
     let get = |key: &str| node.param(key).map(|p| p.eval(eval));
     let hw = get("hwdecode").map(|v| v.as_bool()).unwrap_or(true);
     let pre = get("prereadframes")
@@ -109,7 +126,11 @@ pub(super) fn movie_decode_tuning(node: &Node, eval: &EvalContext) -> (bool, usi
     (hw, pre.max(1), cpus)
 }
 
-pub(super) fn movie_open_start_index(node: &Node, eval: &EvalContext, info: &crate::video::Info) -> i64 {
+pub(in crate::ops::movie_in) fn movie_open_start_index(
+    node: &Node,
+    eval: &EvalContext,
+    info: &crate::video::Info,
+) -> i64 {
     let get = |key: &str| node.param(key).map(|p| p.eval(eval));
     let speed = get("speed").map(|v| v.as_f64()).unwrap_or(1.0);
     let fps = movie_effective_fps(node, eval, info);
@@ -130,7 +151,12 @@ pub(super) fn movie_open_start_index(node: &Node, eval: &EvalContext, info: &cra
     }
 }
 
-pub(super) fn movie_specify_index(node: &Node, eval: &EvalContext, fps: f64, length: i64) -> i64 {
+pub(in crate::ops::movie_in) fn movie_specify_index(
+    node: &Node,
+    eval: &EvalContext,
+    fps: f64,
+    length: i64,
+) -> i64 {
     let get = |key: &str| node.param(key).map(|p| p.eval(eval));
     let unit = get("indexunit")
         .map(|v| v.as_str())
@@ -139,11 +165,11 @@ pub(super) fn movie_specify_index(node: &Node, eval: &EvalContext, fps: f64, len
     crate::video::position_from_units(val, &unit, fps, length)
 }
 
-pub(super) fn movie_preread_frames(playmode: &str, user: usize) -> usize {
+pub(in crate::ops::movie_in) fn movie_preread_frames(playmode: &str, user: usize) -> usize {
     if playmode == "specify" { 1 } else { user }
 }
 
-pub(super) fn movie_timecode_index(
+pub(in crate::ops::movie_in) fn movie_timecode_index(
     node: &Node,
     eval: &EvalContext,
     scene: Option<&dyn Scene>,

@@ -105,7 +105,12 @@ pub(crate) fn material_of(graph: &Graph, path: &str, ctx: &EvalContext) -> Surfa
 
 /// The view and projection matrices for a camera, with a sensible default so
 /// a Render TOP with no camera still shows something.
-pub(crate) fn camera(graph: &Graph, path: &str, ctx: &EvalContext, aspect: f32) -> (Mat4, [f32; 3], Mat4) {
+pub(crate) fn camera(
+    graph: &Graph,
+    path: &str,
+    ctx: &EvalContext,
+    aspect: f32,
+) -> (Mat4, [f32; 3], Mat4) {
     let node = if path.is_empty() {
         None
     } else {

@@ -26,11 +26,14 @@ pub trait Scene {
     fn channels(&self, path: &str) -> Option<Vec<(String, Vec<f32>)>>;
 }
 
+mod defs;
 mod helpers;
 mod instance;
 mod params;
-mod defs;
 
+pub use defs::{
+    CAMERA, CONSTANT_MAT, GEOMETRY, LIGHT, PBR, PHONG, POINT_SPRITE, Shading, WIREFRAME, defs,
+    register_all,
+};
 pub use helpers::{b, f, menu, s, v3, v4};
-pub use instance::{instances, Instance};
-pub use defs::{register_all, defs, Shading, CAMERA, CONSTANT_MAT, GEOMETRY, LIGHT, PBR, PHONG, POINT_SPRITE, WIREFRAME};
+pub use instance::{Instance, instances};

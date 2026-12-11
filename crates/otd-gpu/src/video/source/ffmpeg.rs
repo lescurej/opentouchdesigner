@@ -1,8 +1,8 @@
 use std::io::Read;
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{sync_channel, TrySendError, SyncSender};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{SyncSender, TrySendError, sync_channel};
 
 use super::super::Frame;
 use super::reader::{MovieDecodeBackend, Reader, SharedChild};
@@ -57,8 +57,7 @@ pub(crate) fn spawn_ffmpeg(
     }
     let child = Arc::new(SharedChild::new(child));
     let stop = Arc::new(AtomicBool::new(false));
-    let (tx, frames): (SyncSender<(i64, Arc<Frame>)>, _) =
-        sync_channel(queue_depth.clamp(1, 120));
+    let (tx, frames): (SyncSender<(i64, Arc<Frame>)>, _) = sync_channel(queue_depth.clamp(1, 120));
 
     let worker_stop = stop.clone();
     let worker = std::thread::Builder::new()

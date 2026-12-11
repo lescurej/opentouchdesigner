@@ -157,7 +157,7 @@ impl TopEngine {
         Ok(())
     }
 
-    pub(super) fn builtin_pipeline(
+    pub(crate) fn builtin_pipeline(
         &mut self,
         type_name: &str,
         format: wgpu::TextureFormat,
@@ -174,7 +174,8 @@ impl TopEngine {
                     label: Some(type_name),
                     source: wgpu::ShaderSource::Wgsl(source.into()),
                 });
-            let pipeline = self.build_pipeline_format(type_name, &module, &module, "fs_main", format);
+            let pipeline =
+                self.build_pipeline_format(type_name, &module, &module, "fs_main", format);
             self.pipelines.insert(key.clone(), pipeline);
         }
         Ok(&self.pipelines[&key])

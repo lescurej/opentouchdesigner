@@ -6,10 +6,10 @@ use std::thread;
 
 use cidre::{arc, av, cf, cm, cv, ns};
 
+use super::super::Frame;
 use super::pixel::pixel_buf_to_frame;
 use super::track::load_video_track;
 use super::util::ns_error;
-use super::super::Frame;
 
 pub(crate) struct MacFileDecodeHold {
     pub(crate) stop: Arc<AtomicBool>,

@@ -9,20 +9,17 @@ pub mod engine;
 pub mod isf;
 pub mod math;
 pub mod ops;
-pub mod ramp;
-pub mod ramp_dat;
-pub mod record;
 pub mod render3d;
 pub mod scene;
 pub mod shader;
-pub mod text;
 pub mod texture;
 pub mod video;
 
 pub use context::GpuContext;
 pub use engine::TopEngine;
+pub use ops::ramp_dat;
 pub use render3d::OrbitCamera;
-pub use texture::{optional_top_features, TOP_FORMAT, TopTexture};
+pub use texture::{TOP_FORMAT, TopTexture, optional_top_features};
 
 use otd_core::OpRegistry;
 
@@ -122,9 +119,7 @@ pub fn start_read_pixels_rgba_f32(
     })
 }
 
-fn decode_readback_rgba_f32(
-    pending: &PendingPixelReadback,
-) -> Result<Vec<f32>, String> {
+fn decode_readback_rgba_f32(pending: &PendingPixelReadback) -> Result<Vec<f32>, String> {
     let w = pending.width;
     let h = pending.height;
     let padded = pending.padded;
@@ -159,9 +154,7 @@ pub fn poll_pixel_readback(
         }
         Ok(Err(e)) => Err(format!("buffer map failed: {e:?}")),
         Err(std::sync::mpsc::TryRecvError::Empty) => Ok(None),
-        Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-            Err("readback channel closed".into())
-        }
+        Err(std::sync::mpsc::TryRecvError::Disconnected) => Err("readback channel closed".into()),
     }
 }
 

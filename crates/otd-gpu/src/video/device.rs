@@ -77,7 +77,12 @@ pub fn camera_modes(format: &str, device: &str) -> Vec<Mode> {
 ///
 /// "Closest" is by pixel count rather than by width: asking for 1280×720 on a
 /// portrait camera should not land on 1080×1920 just because a width matches.
-pub(crate) fn choose_mode(modes: &[Mode], want_w: u32, want_h: u32, want_fps: f64) -> Option<(Mode, f64)> {
+pub(crate) fn choose_mode(
+    modes: &[Mode],
+    want_w: u32,
+    want_h: u32,
+    want_fps: f64,
+) -> Option<(Mode, f64)> {
     let want_pixels = (want_w as i64) * (want_h as i64);
     let best = modes.iter().min_by_key(|m| {
         let pixels = (m.width as i64) * (m.height as i64);

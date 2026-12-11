@@ -13,13 +13,14 @@
 //!    error, which is the difference between a usable live-coding surface and
 //!    an unusable one.
 
-
-mod wrap;
 mod hoist;
 mod validate;
+mod wrap;
 
-pub use wrap::{adopt_td_uniforms, wrap_glsl, wrap_glsl_full, wrap_wgsl, VERTEX_GLSL, VERTEX_ONLY_WGSL};
 pub use validate::{validate_glsl, validate_wgsl};
+pub use wrap::{
+    VERTEX_GLSL, VERTEX_ONLY_WGSL, adopt_td_uniforms, wrap_glsl, wrap_glsl_full, wrap_wgsl,
+};
 
 #[cfg(test)]
 pub(crate) use wrap::flip_channel_lookups;

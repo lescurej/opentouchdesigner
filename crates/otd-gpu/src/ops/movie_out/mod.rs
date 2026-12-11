@@ -1,8 +1,13 @@
+mod cook;
+pub(crate) mod encode;
+
+pub(crate) use cook::{frame_fit, record, Note, Recording};
+
 use otd_core::indexmap::IndexMap;
 use otd_core::{Connector, EvalContext, Family, Node, OpDef, Param};
 
 use super::helpers::*;
-use super::{PackedParams, Sizing, TopCook, TopSpec};
+use super::{NULL_SHADER, PackedParams, Sizing, TopCook, TopSpec};
 
 pub const TYPE_NAME: &str = "moviefileoutTOP";
 pub const MOVIE_OUT: &str = TYPE_NAME;
@@ -58,11 +63,9 @@ fn params() -> IndexMap<String, Param> {
     }
 }
 
-
 fn pack(_n: &Node, _c: &EvalContext) -> PackedParams {
     [[0.0; 4]; 4]
 }
-
 
 pub fn spec() -> TopSpec {
     TopSpec {
@@ -77,7 +80,7 @@ pub fn spec() -> TopSpec {
             params,
             connector: Connector::None,
         },
-        shader: include_str!("../../shaders/null.wgsl"),
+        shader: NULL_SHADER,
         sizing: Sizing::Input0,
         two_pass: false,
         dynamic_shader: false,

@@ -5,9 +5,9 @@ use std::sync::{Arc, Mutex};
 use av::capture::VideoDataOutputSampleBufDelegate;
 use cidre::{arc, av, cm, cv, define_obj_type, dispatch, ns, objc};
 
+use super::super::{Frame, Info, MovieDecodeBackend, Reader};
 use super::pixel::pixel_buf_to_frame;
 use super::util::ns_error;
-use super::super::{Frame, Info, MovieDecodeBackend, Reader};
 
 pub(crate) struct MacCaptureHold {
     session: arc::R<av::capture::Session>,

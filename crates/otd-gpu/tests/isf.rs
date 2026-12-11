@@ -7,19 +7,8 @@
 //! up in pixels, so this test dials a parameter and reads the framebuffer.
 
 use otd_core::{CookContext, CookEngine, Graph, Value};
-use otd_gpu::{GpuContext, TopEngine, isf, ops, read_pixels_rgba8};
-
-macro_rules! gpu_or_skip {
-    () => {
-        match GpuContext::headless() {
-            Ok(c) => c,
-            Err(e) => {
-                eprintln!("skipping: no GPU available ({e})");
-                return;
-            }
-        }
-    };
-}
+use otd_gpu::gpu_or_skip;
+use otd_gpu::{TopEngine, isf, ops, read_pixels_rgba8};
 
 /// Five inputs, deliberately spanning every packing case: a scalar, a colour
 /// that has to start a fresh vector, and scalars after it that share one.

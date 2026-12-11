@@ -153,7 +153,7 @@ impl TopEngine {
             chop_pixel_cache: HashMap::new(),
             chop_pixel_wanted: HashSet::new(),
             chop_pixel_pending: HashMap::new(),
-            fonts: crate::text::FontCache::default(),
+            fonts: crate::ops::text_raster::FontCache::default(),
             text_keys: SecondaryMap::new(),
             movie_ui: SecondaryMap::new(),
             movie_out_edge: SecondaryMap::new(),

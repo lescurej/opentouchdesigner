@@ -252,5 +252,5 @@ pub fn rasterise(font: &Font, layout: &Layout) -> Raster {
 }
 
 #[cfg(test)]
-#[path = "tests/text__tests.rs"]
+#[path = "../../tests/text__tests.rs"]
 mod tests;

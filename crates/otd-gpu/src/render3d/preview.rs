@@ -114,12 +114,7 @@ pub(crate) fn fit_distance(bounding_radius: f32, aspect: f32, fov_deg: f32) -> f
     SOP_PREVIEW_FIT_MARGIN * d_vert.max(d_horiz)
 }
 
-fn orbit_eye(
-    center: [f32; 3],
-    radius: f32,
-    aspect: f32,
-    orbit: &OrbitCamera,
-) -> ([f32; 3], f32) {
+fn orbit_eye(center: [f32; 3], radius: f32, aspect: f32, orbit: &OrbitCamera) -> ([f32; 3], f32) {
     let pitch = orbit.pitch.clamp(-1.4, 1.4);
     let base = fit_distance(radius, aspect, SOP_PREVIEW_FOV_DEG);
     let d = (base * orbit.distance.max(0.35)).max(0.05);

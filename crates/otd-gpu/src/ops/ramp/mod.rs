@@ -1,8 +1,14 @@
+pub(crate) mod bake;
+mod cook;
+pub mod dat;
+
+pub(crate) use cook::lut;
+
 use otd_core::indexmap::IndexMap;
 use otd_core::{Connector, EvalContext, Family, Node, OpDef, Param, Value};
 
 use super::helpers::*;
-use super::{PackedParams, Sizing, TopCook, TopSpec, WideParams, widen};
+use super::{widen, PackedParams, Sizing, TopCook, TopSpec, WideParams};
 
 pub const TYPE_NAME: &str = "rampTOP";
 
@@ -68,7 +74,7 @@ pub fn spec() -> TopSpec {
             params,
             connector: Connector::None,
         },
-        shader: include_str!("../../shaders/ramp.wgsl"),
+        shader: include_str!("shader.wgsl"),
         sizing: Sizing::Params,
         two_pass: false,
         dynamic_shader: false,

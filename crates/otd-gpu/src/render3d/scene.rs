@@ -45,7 +45,12 @@ pub fn describe(
 
 /// Every Geometry component under `root` — or the whole project when the
 /// Render TOP names nothing, which is the useful default while patching.
-pub(crate) fn collect_items(graph: &Graph, root: &str, ctx: &EvalContext, scene: &dyn Scene) -> Vec<DrawItem> {
+pub(crate) fn collect_items(
+    graph: &Graph,
+    root: &str,
+    ctx: &EvalContext,
+    scene: &dyn Scene,
+) -> Vec<DrawItem> {
     let start = if root.is_empty() {
         Some(graph.root())
     } else {

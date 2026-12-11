@@ -256,5 +256,5 @@ pub fn tension_from_node(node: &Node, eval: &EvalContext) -> f32 {
 }
 
 #[cfg(test)]
-#[path = "tests/ramp__tests.rs"]
+#[path = "../../tests/ramp__tests.rs"]
 mod tests;

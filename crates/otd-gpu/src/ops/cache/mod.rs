@@ -2,7 +2,7 @@ use otd_core::indexmap::IndexMap;
 use otd_core::{Connector, EvalContext, Family, Node, OpDef, Param};
 
 use super::helpers::*;
-use super::{PackedParams, Sizing, TopCook, TopSpec};
+use super::{NULL_SHADER, PackedParams, Sizing, TopCook, TopSpec};
 
 pub const TYPE_NAME: &str = "cacheTOP";
 pub const CACHE: &str = TYPE_NAME;
@@ -16,6 +16,13 @@ fn params() -> IndexMap<String, Param> {
 
 fn pack(_n: &Node, _c: &EvalContext) -> PackedParams {
     [[0.0; 4]; 4]
+}
+
+pub(crate) fn holds(node: &Node, eval: &EvalContext) -> bool {
+    !node
+        .param("active")
+        .map(|p| p.eval(eval).as_bool())
+        .unwrap_or(true)
 }
 
 
@@ -32,7 +39,7 @@ pub fn spec() -> TopSpec {
             params,
             connector: Connector::None,
         },
-        shader: include_str!("../../shaders/null.wgsl"),
+        shader: NULL_SHADER,
         sizing: Sizing::Input0,
         two_pass: false,
         dynamic_shader: false,

@@ -1,7 +1,7 @@
 use otd_core::indexmap::IndexMap;
 use otd_core::{Connector, EvalContext, Family, Node, OpDef, Param};
 
-use super::{PackedParams, Sizing, TopCook, TopSpec};
+use super::{NULL_SHADER, PackedParams, Sizing, TopCook, TopSpec};
 
 pub const TYPE_NAME: &str = "videodeviceinTOP";
 pub const VIDEO_DEVICE_IN: &str = TYPE_NAME;
@@ -23,6 +23,35 @@ fn pack(_n: &Node, _c: &EvalContext) -> PackedParams {
     [[0.0; 4]; 4]
 }
 
+fn rate(node: &Node, eval: &EvalContext) -> f64 {
+    node.param("fps")
+        .map(|p| p.eval(eval).as_f64())
+        .unwrap_or(30.0)
+        .clamp(1.0, 240.0)
+}
+
+pub(crate) fn endpoint(node: &Node, eval: &EvalContext, size: (u32, u32)) -> (String, String) {
+    let device = node
+        .param("device")
+        .map(|p| p.eval(eval).as_str())
+        .unwrap_or_default();
+    let fps = rate(node, eval);
+    (
+        format!("camera:{device}:{}x{}:{fps}", size.0, size.1),
+        device,
+    )
+}
+
+pub(crate) fn open(
+    key: String,
+    device: &str,
+    size: (u32, u32),
+    node: &Node,
+    eval: &EvalContext,
+) -> Result<crate::video::Source, String> {
+    crate::video::Source::camera(key, device, size.0, size.1, rate(node, eval))
+}
+
 
 pub fn spec() -> TopSpec {
     TopSpec {
@@ -37,7 +66,7 @@ pub fn spec() -> TopSpec {
             params,
             connector: Connector::None,
         },
-        shader: include_str!("../../shaders/null.wgsl"),
+        shader: NULL_SHADER,
         sizing: Sizing::Params,
         two_pass: false,
         dynamic_shader: false,

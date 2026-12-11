@@ -9,19 +9,8 @@
 //! against a number worked out on paper rather than read off the screen.
 
 use otd_core::{CookContext, CookEngine, Graph, NodeId, OpRegistry, Value};
+use otd_gpu::gpu_or_skip;
 use otd_gpu::{GpuContext, TopEngine, ops, read_pixels_rgba8};
-
-macro_rules! gpu_or_skip {
-    () => {
-        match GpuContext::headless() {
-            Ok(c) => c,
-            Err(e) => {
-                eprintln!("skipping: no GPU available ({e})");
-                return;
-            }
-        }
-    };
-}
 
 fn px(pixels: &[u8], w: u32, x: u32, y: u32) -> [u8; 4] {
     let i = ((y * w + x) * 4) as usize;
@@ -565,6 +554,9 @@ fn slope_is_the_derivative_and_points_the_way_the_ramp_rises() {
     let mut graph = Graph::new();
     let root = graph.root();
     let src = ramp(&mut graph, &reg, root);
+    graph
+        .set_param(src, "format", Value::Str("rgba16float".into()))
+        .unwrap();
     let s = chain(&mut graph, &reg, root, "slopeTOP", &[src]);
     graph.set_param(s, "strength", Value::Float(16.0)).unwrap();
 

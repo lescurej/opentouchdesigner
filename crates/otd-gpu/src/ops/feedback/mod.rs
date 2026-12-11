@@ -1,8 +1,12 @@
+mod cook;
+
+pub(crate) use cook::target;
+
 use otd_core::indexmap::IndexMap;
 use otd_core::{Connector, Family, OpDef, Param};
 
 use super::helpers::*;
-use super::{Sizing, TopCook, TopSpec};
+use super::{NULL_SHADER, Sizing, TopCook, TopSpec};
 
 pub const TYPE_NAME: &str = "feedbackTOP";
 pub const FEEDBACK: &str = TYPE_NAME;
@@ -26,7 +30,7 @@ pub fn spec() -> TopSpec {
             params,
             connector: Connector::None,
         },
-        shader: include_str!("../../shaders/null.wgsl"),
+        shader: NULL_SHADER,
         sizing: Sizing::Referenced,
         two_pass: false,
         dynamic_shader: false,

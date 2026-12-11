@@ -1,5 +1,5 @@
-use otd_core::indexmap::IndexMap;
 use otd_core::Param;
+use otd_core::indexmap::IndexMap;
 
 pub(crate) fn params_window_comp() -> IndexMap<String, Param> {
     params! {

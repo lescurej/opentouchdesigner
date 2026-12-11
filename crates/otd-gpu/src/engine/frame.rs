@@ -1,7 +1,7 @@
 use otd_core::NodeId;
 
-use crate::record::{self, Recorder};
-use super::{DeferredGpuFrame, MovieOutEdge, PendingRecord, TopEngine};
+use super::{DeferredGpuFrame, PendingRecord, TopEngine};
+use crate::ops::movie_encode::{self as record, Recorder};
 
 impl TopEngine {
     pub fn set_defer_submit(&mut self, defer: bool) {
@@ -28,13 +28,6 @@ impl TopEngine {
         self.defer_submit = false;
         self.end_frame();
         self.defer_submit = prev;
-    }
-
-    pub(super) fn movie_out_edge(&mut self, id: NodeId) -> &mut MovieOutEdge {
-        if !self.movie_out_edge.contains_key(id) {
-            self.movie_out_edge.insert(id, MovieOutEdge::default());
-        }
-        self.movie_out_edge.get_mut(id).unwrap()
     }
 
     pub fn render_stats(&self) -> (u32, u32) {
@@ -143,7 +136,7 @@ impl TopEngine {
         }
     }
 
-    pub(super) fn movie_out_frames_written(&self, id: NodeId) -> u64 {
+    pub(crate) fn movie_out_frames_written(&self, id: NodeId) -> u64 {
         self.recorders
             .get(id)
             .map(Recorder::frames_written)

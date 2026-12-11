@@ -6,7 +6,7 @@ mod soundtrack;
 mod track;
 mod util;
 
-pub(crate) use capture::{spawn_camera_reader, MacCaptureHold};
+pub(crate) use capture::{MacCaptureHold, spawn_camera_reader};
 pub(crate) use decode::MacFileDecodeHold;
 pub(crate) use file::{probe, spawn_file_reader};
 pub(crate) use soundtrack::read_soundtrack;

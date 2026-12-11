@@ -1,11 +1,11 @@
 use std::sync::Arc;
 
-use super::super::decode::{ffmpeg_command, missing_ffmpeg};
 use super::super::Frame;
+use super::super::decode::{ffmpeg_command, missing_ffmpeg};
 #[cfg(target_os = "macos")]
 use super::super::macos;
 use super::reader::Source;
-use super::{spawn_ffmpeg, FIRST_FRAME_GRACE, MovieDecodeBackend, Reader};
+use super::{FIRST_FRAME_GRACE, MovieDecodeBackend, Reader, spawn_ffmpeg};
 
 impl Source {
     pub(crate) fn spawn_file(&self, path: &str, start_index: i64) -> Result<Reader, String> {

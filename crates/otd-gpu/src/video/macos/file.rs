@@ -6,9 +6,9 @@ use std::thread;
 
 use cidre::{arc, av, cf};
 
-use super::decode::{decode_file_loop, MacFileDecodeHold};
-use super::track::load_video_track;
 use super::super::{Frame, Info, MovieDecodeBackend, Reader};
+use super::decode::{MacFileDecodeHold, decode_file_loop};
+use super::track::load_video_track;
 
 pub fn probe(path: &str) -> Option<Info> {
     let url = cf::Url::with_file_path(Path::new(path))?;

@@ -36,7 +36,6 @@
 //! On macOS, movie files are decoded in-process with AVFoundation (cidre);
 //! ffmpeg remains the fallback when that path fails and on other platforms.
 
-
 mod decode;
 mod device;
 mod source;
@@ -55,7 +54,6 @@ pub struct Frame {
 
 /// Soundtrack for one movie file. The worker fills it; cooks only clone the `Arc`.
 pub(crate) struct MovieAudioHandle {
-
     pub path: String,
     pub audio: Arc<Mutex<otd_core::MovieAudio>>,
 }
@@ -95,14 +93,14 @@ pub(crate) fn spawn_movie_audio(path: String) -> MovieAudioHandle {
     MovieAudioHandle { path, audio }
 }
 
-pub use decode::{is_still, missing_ffmpeg, probe, tools_installed, Info, position_from_units};
-pub use device::{camera_input, camera_modes, Mode};
-pub use source::Source;
+pub use decode::{Info, is_still, missing_ffmpeg, position_from_units, probe, tools_installed};
+pub use device::{Mode, camera_input, camera_modes};
 pub use source::MovieDecodeBackend;
 pub(crate) use source::Reader;
+pub use source::Source;
 
 #[cfg(test)]
-pub(crate) use decode::{decode_still, parse_rational};
+pub(crate) use decode::{decode_bundled_default, decode_still, parse_rational};
 #[cfg(test)]
 pub(crate) use device::{choose_mode, parse_mode_line};
 

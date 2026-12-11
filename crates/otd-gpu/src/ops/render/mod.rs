@@ -1,11 +1,37 @@
 use otd_core::indexmap::IndexMap;
-use otd_core::{Connector, Family, OpDef, Param};
+use otd_core::{Connector, EvalContext, Family, Graph, Node, NodeId, OpDef, Param};
 
 use super::helpers::*;
-use super::{Sizing, TopCook, TopSpec};
+use super::{NULL_SHADER, Sizing, TopCook, TopSpec};
 
 pub const TYPE_NAME: &str = "renderTOP";
 pub const RENDER: &str = TYPE_NAME;
+
+pub(crate) fn dependencies(graph: &Graph, node: &Node) -> Vec<NodeId> {
+    let root = node
+        .param("geometry")
+        .map(|p| p.eval(&EvalContext::default()).as_str())
+        .unwrap_or_default();
+    let start = if root.trim().is_empty() {
+        Some(graph.root())
+    } else {
+        graph.find(root.trim())
+    };
+    let Some(start) = start else {
+        return Vec::new();
+    };
+    let mut found = Vec::new();
+    let mut stack = vec![start];
+    while let Some(cur) = stack.pop() {
+        let Some(n) = graph.get(cur) else { continue };
+        if n.op_type == crate::scene::GEOMETRY {
+            found.push(cur);
+            continue;
+        }
+        stack.extend(n.children.iter().copied());
+    }
+    found
+}
 
 fn params_render() -> IndexMap<String, Param> {
     with_res(params! {
@@ -35,7 +61,7 @@ pub fn spec() -> TopSpec {
             params: params_render,
             connector: Connector::None,
         },
-        shader: include_str!("../../shaders/null.wgsl"),
+        shader: NULL_SHADER,
         sizing: Sizing::Params,
         two_pass: false,
         dynamic_shader: false,

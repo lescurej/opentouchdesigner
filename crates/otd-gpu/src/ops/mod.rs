@@ -17,38 +17,56 @@ use otd_core::{Connector, EvalContext, Family, Node, OpDef, OpRegistry};
 #[macro_use]
 mod helpers;
 mod blend;
-mod io;
 mod video_source;
 mod window;
 include!(concat!(env!("OUT_DIR"), "/registry_generated.rs"));
 
+pub(crate) use analyze::{AnalyzePlan, plan as analyze_plan};
 pub use cache::CACHE;
+pub(crate) use cache::holds as cache_holds;
 pub use chop_to_top::CHOP_TO_TOP;
-pub use glsl::{GLSL, shader_source};
-pub use in_top::IN;
-pub use io::{
-    SCREEN_GRAB, VIDEO_STREAM_IN, VIDEO_STREAM_OUT, io_stub_status, is_spout_top, is_syphon_top,
-};
-pub use out_top::OUT;
-pub use spout_in::SPOUT_IN;
-pub use spout_out::SPOUT_OUT;
-pub use syphon_in::SYPHON_IN;
-pub use syphon_out::SYPHON_OUT;
-pub use movie_out::{length_limit_frames as movie_out_length_limit_frames, MOVIE_OUT};
-pub use select::SELECT;
-pub use text::TEXT;
-pub use video_device_in::VIDEO_DEVICE_IN;
+pub(crate) use chop_to_top::{ChopPicture, picture as chop_picture};
 pub use feedback::FEEDBACK;
-pub use movie_in::MOVIE_IN;
-pub use null::NULL;
-pub use render::RENDER;
-pub use video_source::nothing_to_open;
+pub(crate) use feedback::target as feedback_target;
+pub use glsl::{GLSL, shader_source};
 pub use helpers::{
     filter_output_dimensions, generator_size, movie_fit_mode, movie_output_dimensions,
     movie_sampler_nearest,
 };
+pub use in_top::IN;
+pub use movie_in::MOVIE_IN;
+pub(crate) use movie_in::{MovieCook, MovieRead, MovieUiEdge, StatusWrite};
+pub(crate) use movie_out::encode as movie_encode;
+pub use movie_out::{MOVIE_OUT, length_limit_frames as movie_out_length_limit_frames};
+pub(crate) use movie_out::{
+    Note as MovieNote, Recording as MovieRecording, frame_fit as movie_frame_fit,
+    record as movie_record,
+};
+pub use null::NULL;
+pub use out_top::OUT;
+pub use ramp::dat as ramp_dat;
+pub(crate) use ramp::lut as ramp_lut;
+pub use render::RENDER;
+pub(crate) use render::dependencies as render_dependencies;
+pub use screen_grab::SCREEN_GRAB;
+pub(crate) use screen_grab::{endpoint as screen_endpoint, open as screen_open};
+pub use select::SELECT;
+pub(crate) use select::target as select_target;
+pub(crate) use switch::{input_index as switch_input_index, output_size as switch_output_size};
+pub use text::TEXT;
+pub(crate) use text::raster as text_raster;
+pub(crate) use text::{TextDraw, draw as text_draw};
+pub use video_device_in::VIDEO_DEVICE_IN;
+pub(crate) use video_device_in::{endpoint as camera_endpoint, open as camera_open};
+pub use video_source::nothing_to_open;
+pub use videostream_in::VIDEO_STREAM_IN;
+pub(crate) use videostream_in::{
+    endpoint as stream_endpoint, idle as stream_idle, open as stream_open,
+};
 
 pub const COMMON_WGSL: &str = include_str!("../shaders/common.wgsl");
+
+pub const NULL_SHADER: &str = include_str!("../shaders/null.wgsl");
 
 pub type PackedParams = [[f32; 4]; 4];
 
@@ -86,7 +104,6 @@ pub enum TopCook {
     ChopToTop,
     Select,
     Cache,
-    IoStub,
 }
 
 pub struct TopSpec {

@@ -133,10 +133,20 @@ pub(crate) fn parse_rational(text: &str) -> Option<f64> {
 /// Decode a still image to RGBA8.
 pub(crate) fn decode_still(path: &Path) -> Result<Frame, String> {
     let image = image::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok(frame_from(image))
+}
+
+pub(crate) fn decode_bundled_default() -> Result<Frame, String> {
+    let image = image::load_from_memory(otd_core::media::bundled_default_image())
+        .map_err(|e| e.to_string())?;
+    Ok(frame_from(image))
+}
+
+fn frame_from(image: image::DynamicImage) -> Frame {
     let rgba = image.to_rgba8();
-    Ok(Frame {
+    Frame {
         width: rgba.width(),
         height: rgba.height(),
         pixels: rgba.into_raw(),
-    })
+    }
 }

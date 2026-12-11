@@ -42,7 +42,7 @@ pub fn spec() -> TopSpec {
             params,
             connector: Connector::None,
         },
-        shader: include_str!("../../shaders/rgbkey.wgsl"),
+        shader: include_str!("shader.wgsl"),
         sizing: Sizing::Input0,
         two_pass: false,
         dynamic_shader: false,

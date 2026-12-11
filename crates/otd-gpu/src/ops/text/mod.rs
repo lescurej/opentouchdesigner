@@ -1,3 +1,8 @@
+mod cook;
+pub(crate) mod raster;
+
+pub(crate) use cook::{draw, TextDraw};
+
 use otd_core::indexmap::IndexMap;
 use otd_core::{Connector, EvalContext, Family, Node, OpDef, Param};
 
@@ -50,7 +55,7 @@ pub fn spec() -> TopSpec {
             params,
             connector: Connector::None,
         },
-        shader: include_str!("../../shaders/text.wgsl"),
+        shader: include_str!("shader.wgsl"),
         sizing: Sizing::Params,
         two_pass: false,
         dynamic_shader: false,

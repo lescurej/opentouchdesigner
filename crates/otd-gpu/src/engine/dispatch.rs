@@ -1,13 +1,14 @@
-use otd_core::{CookContext, CookError, CookOutput, Cooker, Crossings, EvalContext, Graph, Node, NodeId};
+use otd_core::{
+    CookContext, CookError, CookOutput, Cooker, Crossings, EvalContext, Graph, Node, NodeId,
+};
 
-use crate::ops::{self, Sizing};
+use crate::ops::{self, Sizing, TopCook, TopSpec};
 use crate::scene::Scene;
 
-use super::{TopEngine, VideoInKind, FALLBACK_SIZE};
+use super::{FALLBACK_SIZE, TopEngine, VideoInKind};
 
-pub(super) fn video_in_kind(op_type: &str) -> Option<VideoInKind> {
+pub(crate) fn video_in_kind(op_type: &str) -> Option<VideoInKind> {
     match op_type {
-        ops::MOVIE_IN => Some(VideoInKind::File),
         ops::VIDEO_DEVICE_IN => Some(VideoInKind::Camera),
         ops::SCREEN_GRAB => Some(VideoInKind::Screen),
         ops::VIDEO_STREAM_IN => Some(VideoInKind::Stream),
@@ -15,69 +16,41 @@ pub(super) fn video_in_kind(op_type: &str) -> Option<VideoInKind> {
     }
 }
 
-pub(super) fn video_in_idle(kind: VideoInKind, source: &str) -> bool {
+pub(crate) fn video_in_idle(kind: VideoInKind, source: &str) -> bool {
     match kind {
-        VideoInKind::File => ops::nothing_to_open(false, source),
-        VideoInKind::Stream => source.trim().is_empty(),
+        VideoInKind::Stream => ops::stream_idle(source),
         VideoInKind::Camera | VideoInKind::Screen => false,
     }
 }
 
-/// TouchDesigner order: DAT cell (edited by the field) → Field COMP → Text parameter.
-pub(super) fn text_top_body(eval: &EvalContext, node: &Node, top_path: &str) -> String {
-    let field_ref = node
-        .param("field")
-        .map(|p| p.eval(eval).as_str())
-        .unwrap_or_default();
-    let dat_ref = node
-        .param("dat")
-        .map(|p| p.eval(eval).as_str())
-        .unwrap_or_default();
-    if let Some(net) = eval.channels {
-        if !dat_ref.trim().is_empty() {
-            if let Some(path) = net.resolve_operator_path(top_path, dat_ref.trim()) {
-                if let Some(t) = net.dat_text(&path) {
-                    return t;
-                }
-            }
-        }
-        if !field_ref.trim().is_empty() {
-            if let Some(path) = net.resolve_operator_path(top_path, field_ref.trim()) {
-                if let Some(v) = net.param_value(&path, "text") {
-                    return v.as_str();
-                }
-            }
-        }
-    }
-    node.param("text")
-        .map(|p| p.eval(eval).as_str())
-        .unwrap_or_default()
-}
-pub(super) enum PipelineRef<'a> {
+pub(crate) enum PipelineRef<'a> {
     Builtin(&'a str),
     Key(&'a str),
 }
 
-pub(super) struct Pass<'a> {
-    pub(super) label: &'a str,
-    pub(super) pipeline: PipelineRef<'a>,
-    pub(super) target: &'a wgpu::TextureView,
-    pub(super) uniform: &'a wgpu::Buffer,
-    pub(super) in0: &'a wgpu::TextureView,
-    pub(super) in1: &'a wgpu::TextureView,
-    pub(super) nearest: bool,
-    pub(super) format: wgpu::TextureFormat,
+pub(crate) struct Pass<'a> {
+    pub(crate) label: &'a str,
+    pub(crate) pipeline: PipelineRef<'a>,
+    pub(crate) target: &'a wgpu::TextureView,
+    pub(crate) uniform: &'a wgpu::Buffer,
+    pub(crate) in0: &'a wgpu::TextureView,
+    pub(crate) in1: &'a wgpu::TextureView,
+    pub(crate) nearest: bool,
+    pub(crate) format: wgpu::TextureFormat,
 }
 
-/// The TOP a parameter-named operator points at.
-fn referenced_target(graph: &Graph, id: NodeId, key: &str) -> Option<NodeId> {
-    let node = graph.get(id)?;
-    let path = node.param(key)?.eval(&EvalContext::default()).as_str();
-    let path = path.trim();
-    if path.is_empty() {
-        return None;
-    }
-    graph.find_from(id, path).filter(|t| *t != id)
+struct ShaderCook<'a> {
+    spec: &'a TopSpec,
+    path: &'a str,
+    width: u32,
+    height: u32,
+    format: wgpu::TextureFormat,
+}
+
+pub(crate) struct FrameTarget<'a> {
+    pub(crate) width: u32,
+    pub(crate) height: u32,
+    pub(crate) label: &'a str,
 }
 
 impl TopEngine {
@@ -105,40 +78,11 @@ impl Cooker for TopEngine {
         let Some(node) = graph.get(id) else {
             return Vec::new();
         };
-        // Select reads the current frame, so its target must cook first.
-        // Feedback deliberately does not appear here.
-        if node.op_type == ops::SELECT {
-            return referenced_target(graph, id, "top").into_iter().collect();
+        match ops::spec(&node.op_type).map(|spec| spec.cook) {
+            Some(TopCook::Select) => ops::select_target(graph, id).into_iter().collect(),
+            Some(TopCook::Render) => ops::render_dependencies(graph, node),
+            _ => Vec::new(),
         }
-        // A Render TOP discovers the Geometry components it draws rather than
-        // being wired to them, so it has to declare them. With no Geometry
-        // parameter it draws the whole project, and depends on all of it.
-        if node.op_type == ops::RENDER {
-            let root = node
-                .param("geometry")
-                .map(|p| p.eval(&EvalContext::default()).as_str())
-                .unwrap_or_default();
-            let start = if root.trim().is_empty() {
-                Some(graph.root())
-            } else {
-                graph.find(root.trim())
-            };
-            let Some(start) = start else {
-                return Vec::new();
-            };
-            let mut found = Vec::new();
-            let mut stack = vec![start];
-            while let Some(cur) = stack.pop() {
-                let Some(n) = graph.get(cur) else { continue };
-                if n.op_type == crate::scene::GEOMETRY {
-                    found.push(cur);
-                    continue;
-                }
-                stack.extend(n.children.iter().copied());
-            }
-            return found;
-        }
-        Vec::new()
     }
 
     fn cook(
@@ -189,175 +133,151 @@ impl TopEngine {
                 .map(|_| CookOutput::Updated);
         }
 
-        // ---- Feedback holds the target's picture from the END of the last
-        // frame, and is refreshed after everything else has cooked.
-        //
-        // It used to blit the target here, at its own cook, on the reasoning
-        // that the target "has not re-cooked yet". That is true only when the
-        // target is DOWNSTREAM — the ordinary loop, `fb -> decay -> out` with
-        // `target = out`. Point a Feedback TOP at something upstream of it and
-        // the target cooks first, the blit copies THIS frame, and the delay
-        // silently disappears.
-        //
-        // Which breaks the most useful camera technique there is: `source`
-        // differenced against `feedback(target = source)` is how you get
-        // movement, and it came out identically black — a correct-looking
-        // patch, eleven operators, no warning, no picture. So the delay is now
-        // a property of the operator rather than of the cook order: the copy
-        // is deferred to `end_frame`, where every node has already run.
-        if node.op_type == ops::FEEDBACK {
-            let target = referenced_target(graph, id, "target")
-                .and_then(|t| otd_core::cook::resolve_bypass(graph, t));
-            let Some(target) = target else {
-                // Nothing to read: a black frame, so downstream still samples
-                // something rather than failing.
-                let format = self.resolve_format(id, node, eval, None);
-                self.ensure_output(id, FALLBACK_SIZE.0, FALLBACK_SIZE.1, format);
-                return Ok(CookOutput::Updated);
-            };
-            // Match the target's size now so operators sized from this one are
-            // right on the first frame; the content arrives at end_frame.
-            let inherited = self
-                .nodes
-                .get(target)
-                .and_then(|n| n.output.as_ref())
-                .map(|t| (t.key.width, t.key.height, t.key.format));
-            let (width, height, inherit) = inherited.unwrap_or((
-                FALLBACK_SIZE.0,
-                FALLBACK_SIZE.1,
-                crate::texture::TOP_FORMAT,
-            ));
-            let format = self.resolve_format(id, node, eval, Some(inherit));
-            self.ensure_output(id, width, height, format);
-            self.pending_feedback.push((id, target));
-            return Ok(CookOutput::Updated);
-        }
-        if node.op_type == "analyzeTOP" {
-            return self.cook_analyze(graph, id, ctx, eval, node, &path);
-        }
-        // ---- Select reads the same way, but its target has already cooked.
-        if node.op_type == ops::SELECT {
-            let target = referenced_target(graph, id, "top");
-            return self
-                .blit_from(graph, id, target, ctx, eval, &path)
-                .map(|_| CookOutput::Updated);
-        }
-        // ---- CHOP to TOP: the pixels come from a wire of another family.
-        if node.op_type == ops::CHOP_TO_TOP {
-            let channels = foreign
-                .first()
-                .and_then(|c| c.as_ref())
-                .and_then(|c| c.as_channels());
-            return self
-                .cook_chop_to_top(id, ctx, eval, node, channels, &path)
-                .map(|_| CookOutput::Updated);
-        }
-
-        if matches!(node.op_type.as_str(), ops::SYPHON_IN | ops::SPOUT_IN) {
-            let fallback = ops::generator_size(node, eval);
-            self.release_video(id);
-            self.set_node_status(id, ops::io_stub_status(&node.op_type).map(str::to_string));
-            let format = self.resolve_format(id, node, eval, None);
-            self.ensure_output(id, fallback.0, fallback.1, format);
-            return self
-                .clear_to_black(id, ctx, &path)
-                .map(|_| CookOutput::Updated);
-        }
-
-        // ---- Video: the pixels come from a decoder thread, not a shader.
-        if video_in_kind(&node.op_type).is_some() {
-            return self.cook_video(graph, id, ctx, eval, scene, &path);
-        }
-
-        if node.op_type == ops::MOVIE_OUT {
-            return self
-                .cook_movie_out_top(graph, id, ctx, eval, node, &path)
-                .map(|_| CookOutput::Updated);
-        }
-
-        // ---- Cache holds whatever it last saw while Active is off.
-        if node.op_type == ops::CACHE {
-            let active = node
-                .param("active")
-                .map(|p| p.eval(eval).as_bool())
-                .unwrap_or(true);
-            if !active && self.nodes.get(id).is_some_and(|n| n.output.is_some()) {
+        match spec.cook {
+            TopCook::Feedback => return self.cook_feedback(graph, id, node, eval),
+            TopCook::Analyze => {
+                return self.present_analyze(graph, id, ctx, eval, node, &path);
+            }
+            TopCook::Select => {
+                return self
+                    .blit_from(graph, id, ops::select_target(graph, id), ctx, eval, &path)
+                    .map(|_| CookOutput::Updated);
+            }
+            TopCook::ChopToTop => {
+                let channels = foreign
+                    .first()
+                    .and_then(|c| c.as_ref())
+                    .and_then(|c| c.as_channels());
+                return self
+                    .present_chop(id, ctx, eval, node, channels, &path)
+                    .map(|_| CookOutput::Updated);
+            }
+            TopCook::MovieIn => return self.cook_movie_file(graph, id, ctx, eval, scene, &path),
+            TopCook::VideoIn => return self.cook_video(graph, id, ctx, eval, &path),
+            TopCook::MovieOut => {
+                return self
+                    .cook_movie_out_top(graph, id, ctx, eval, node, &path)
+                    .map(|_| CookOutput::Updated);
+            }
+            TopCook::Cache
+                if ops::cache_holds(node, eval)
+                    && self.nodes.get(id).is_some_and(|n| n.output.is_some()) =>
+            {
                 return Ok(CookOutput::Unchanged);
             }
+            TopCook::Cache | TopCook::Shader | TopCook::Ramp | TopCook::Text | TopCook::Render => {}
         }
 
-        // ---- Resolution
-        let (width, height) = match spec.sizing {
-            Sizing::Params => ops::generator_size(node, eval),
-            Sizing::Input0 if node.op_type == "switchTOP" => {
-                let mode = node
-                    .param("outputresolution")
-                    .map(|p| p.eval(eval).as_str())
-                    .unwrap_or_else(|| "useinput".into());
-                if matches!(mode.as_str(), "custom" | "fit" | "limit") {
+        let (width, height, inherit) = self.resolve_extent(spec, graph, id, node, eval);
+        let format = self.resolve_format(id, node, eval, inherit);
+        self.ensure_output(id, width, height, format);
+
+        match spec.cook {
+            TopCook::Ramp => self
+                .present_ramp(
+                    id,
+                    ctx,
+                    node,
+                    eval,
+                    FrameTarget {
+                        width,
+                        height,
+                        label: &path,
+                    },
+                )
+                .map(|_| CookOutput::Updated),
+            TopCook::Text => {
+                self.present_text(
+                    id,
+                    ctx,
+                    eval,
+                    node,
+                    FrameTarget {
+                        width,
+                        height,
+                        label: &path,
+                    },
+                )?;
+                Ok(CookOutput::Updated)
+            }
+            TopCook::Render => self
+                .cook_render(graph, id, ctx, eval, scene, width, height)
+                .map(|_| CookOutput::Updated),
+            TopCook::Shader | TopCook::Cache => self.cook_shader(
+                graph,
+                id,
+                ctx,
+                eval,
+                node,
+                ShaderCook {
+                    spec,
+                    path: &path,
+                    width,
+                    height,
+                    format,
+                },
+            ),
+            TopCook::Feedback
+            | TopCook::Analyze
+            | TopCook::Select
+            | TopCook::ChopToTop
+            | TopCook::MovieIn
+            | TopCook::VideoIn
+            | TopCook::MovieOut => Ok(CookOutput::Updated),
+        }
+    }
+
+    fn resolve_extent(
+        &self,
+        spec: &TopSpec,
+        graph: &Graph,
+        id: NodeId,
+        node: &Node,
+        eval: &EvalContext,
+    ) -> (u32, u32, Option<wgpu::TextureFormat>) {
+        let (width, height) = if let Some(size) =
+            ops::switch_output_size(node, eval, FALLBACK_SIZE, |idx| {
+                self.input_size(graph, id, idx)
+            }) {
+            size
+        } else {
+            match spec.sizing {
+                Sizing::Params => ops::generator_size(node, eval),
+                Sizing::Input0 => {
                     ops::filter_output_dimensions(node, eval, |idx| self.input_size(graph, id, idx))
                         .unwrap_or(FALLBACK_SIZE)
-                } else {
-                    let index = node
-                        .param("index")
-                        .map(|p| p.eval(eval).as_f64().floor().max(0.0) as usize)
-                        .unwrap_or(0);
-                    self.input_size(graph, id, index)
-                        .or_else(|| self.input_size(graph, id, 0))
-                        .unwrap_or(FALLBACK_SIZE)
                 }
+                Sizing::Input0OrParams => self
+                    .input_size(graph, id, 0)
+                    .unwrap_or_else(|| ops::generator_size(node, eval)),
+                Sizing::Referenced => FALLBACK_SIZE,
             }
-            Sizing::Input0 => {
-                ops::filter_output_dimensions(node, eval, |idx| self.input_size(graph, id, idx))
-                    .unwrap_or(FALLBACK_SIZE)
-            }
-            Sizing::Input0OrParams => self
-                .input_size(graph, id, 0)
-                .unwrap_or_else(|| ops::generator_size(node, eval)),
-            // Handled above; a Referenced operator never reaches here.
-            Sizing::Referenced => FALLBACK_SIZE,
         };
-        let inherit = if node.op_type == "switchTOP" {
-            let index = node
-                .param("index")
-                .map(|p| p.eval(eval).as_f64().floor().max(0.0) as usize)
-                .unwrap_or(0);
+        let inherit = if let Some(index) = ops::switch_input_index(node, eval) {
             self.input_format(graph, id, index)
                 .or_else(|| self.input_format(graph, id, 0))
         } else {
             self.input_format(graph, id, 0)
         };
-        let format = self.resolve_format(id, node, eval, inherit);
-        self.ensure_output(id, width, height, format);
+        (width, height, inherit)
+    }
 
-        if node.op_type == "rampTOP" {
-            let params = spec.pack_params(node, eval);
-            return self
-                .cook_ramp_top(id, ctx, eval, node, width, height, &path, params)
-                .map(|_| CookOutput::Updated);
-        }
-
-        if let Some(msg) = ops::io_stub_status(&node.op_type) {
-            self.set_node_status(id, Some(msg.to_string()));
-        }
-
-        // ---- Text is rasterised on the CPU and uploaded, so the shader only
-        // has to tint the coverage. That split is what makes Colour a live
-        // parameter: changing it is a uniform write, not a re-lay-out.
-        if node.op_type == ops::TEXT {
-            self.cook_text(id, ctx, eval, node, width, height, &path)?;
-            return Ok(CookOutput::Updated);
-        }
-
-        // ---- The 3D pipeline is a different beast: vertex buffers, a depth
-        // attachment, a cull mode. It gets its own module.
-        if node.op_type == ops::RENDER {
-            return self
-                .cook_render(graph, id, ctx, eval, scene, width, height)
-                .map(|_| CookOutput::Updated);
-        }
-
-        // ---- Shader: built in, or compiled from a parameter.
+    fn cook_shader(
+        &mut self,
+        graph: &Graph,
+        id: NodeId,
+        ctx: &CookContext,
+        eval: &EvalContext,
+        node: &Node,
+        cook: ShaderCook<'_>,
+    ) -> Result<CookOutput, CookError> {
+        let ShaderCook {
+            spec,
+            path,
+            width,
+            height,
+            format,
+        } = cook;
         let mut pipeline_key: Option<String> = None;
         if spec.dynamic_shader {
             let (source, is_glsl) = ops::shader_source(node, eval);
@@ -409,7 +329,7 @@ impl TopEngine {
             first.params[0][1] = 0.0;
             let buf0 = self.write_uniform(id, 0, first);
             self.run_pass(Pass {
-                label: &path,
+                label: path,
                 pipeline: PipelineRef::Builtin(type_name),
                 target: &scratch_view,
                 uniform: &buf0,
@@ -423,7 +343,7 @@ impl TopEngine {
             second.params[0][1] = 1.0;
             let buf1 = self.write_uniform(id, 1, second);
             self.run_pass(Pass {
-                label: &path,
+                label: path,
                 pipeline: PipelineRef::Builtin(type_name),
                 target: &out,
                 uniform: &buf1,
@@ -442,7 +362,7 @@ impl TopEngine {
                 .as_ref()
                 .and_then(|key| self.const_tables.get(key).cloned());
             let ran = self.run_pass(Pass {
-                label: &path,
+                label: path,
                 pipeline,
                 target: &out,
                 uniform: &buf,
@@ -457,4 +377,3 @@ impl TopEngine {
         .map(|_| CookOutput::Updated)
     }
 }
-

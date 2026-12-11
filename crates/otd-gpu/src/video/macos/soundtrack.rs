@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use cidre::{av, cf, cm, ns, cat};
+use cidre::{av, cat, cf, cm, ns};
 
 use super::track::load_track;
 use super::util::ns_error;

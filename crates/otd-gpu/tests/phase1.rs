@@ -9,27 +9,20 @@
 use std::time::Instant;
 
 use otd_core::{CookContext, CookEngine, Project, Value};
-use otd_gpu::{GpuContext, TopEngine, demo, ops, read_pixels_rgba8};
+use otd_gpu::gpu_or_skip;
+use otd_gpu::{TopEngine, demo, ops, read_pixels_rgba8};
 
 const W: i64 = 1920;
 const H: i64 = 1080;
 const FRAMES: usize = 180;
 
-macro_rules! gpu_or_skip {
-    () => {
-        match GpuContext::headless() {
-            Ok(c) => c,
-            Err(e) => {
-                eprintln!("skipping: no GPU available ({e})");
-                return;
-            }
-        }
-    };
-}
-
 #[test]
 fn the_feedback_patch_sustains_60fps_at_1080p() {
     let ctx = gpu_or_skip!();
+    if ctx.is_software() {
+        eprintln!("skipping: a frame budget means nothing on a software renderer");
+        return;
+    }
     let registry = ops::registry();
     let (graph, out) = demo::feedback(&registry, W, H);
     let mut engine = TopEngine::new(ctx.clone());

@@ -5,19 +5,19 @@
 //! the two would make both harder to read. The engine owns one of these and
 //! calls it for `renderTOP` nodes.
 
-mod types;
-mod preview;
-mod scene;
 mod material;
+mod preview;
 mod renderer;
+mod scene;
+mod types;
 
-pub use types::{DrawItem, SceneDescription, DEPTH_FORMAT};
-pub use preview::{describe_sop_preview, sop_preview_cache_key, OrbitCamera};
+pub use material::Surface;
 #[cfg(test)]
 pub(crate) use preview::fit_distance;
+pub use preview::{OrbitCamera, describe_sop_preview, sop_preview_cache_key};
+pub use renderer::{Renderer, depth_texture};
 pub use scene::describe;
-pub use material::Surface;
-pub use renderer::{depth_texture, Renderer};
+pub use types::{DEPTH_FORMAT, DrawItem, SceneDescription};
 
 #[cfg(test)]
 #[path = "../tests/render3d__tests.rs"]

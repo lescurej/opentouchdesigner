@@ -8,27 +8,20 @@
 use std::time::Instant;
 
 use otd_core::{CookContext, CookEngine, Graph, Value};
-use otd_gpu::{GpuContext, TopEngine, ops};
+use otd_gpu::gpu_or_skip;
+use otd_gpu::{TopEngine, ops};
 
 const W: i64 = 1280;
 const H: i64 = 720;
 const FRAMES: usize = 240;
 
-macro_rules! gpu_or_skip {
-    () => {
-        match GpuContext::headless() {
-            Ok(c) => c,
-            Err(e) => {
-                eprintln!("skipping: no GPU available ({e})");
-                return;
-            }
-        }
-    };
-}
-
 #[test]
 fn noise_level_viewer_sustains_60fps_at_720p() {
     let ctx = gpu_or_skip!();
+    if ctx.is_software() {
+        eprintln!("skipping: a frame budget means nothing on a software renderer");
+        return;
+    }
     let mut engine = TopEngine::new(ctx.clone());
     let reg = ops::registry();
     let mut graph = Graph::new();

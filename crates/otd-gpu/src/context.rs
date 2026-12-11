@@ -46,4 +46,31 @@ impl GpuContext {
             .map_err(|e| format!("could not create device: {e}"))?;
         Ok(GpuContext { device, queue })
     }
+
+    pub fn headless_or_skip() -> Option<Self> {
+        match Self::headless() {
+            Ok(gpu) => Some(gpu),
+            Err(e) if std::env::var_os("OTD_REQUIRE_GPU").is_some() => {
+                panic!("OTD_REQUIRE_GPU is set and there is no GPU: {e}")
+            }
+            Err(e) => {
+                eprintln!("skipping: no GPU available ({e})");
+                None
+            }
+        }
+    }
+
+    pub fn is_software(&self) -> bool {
+        self.device.adapter_info().device_type == wgpu::DeviceType::Cpu
+    }
+}
+
+#[macro_export]
+macro_rules! gpu_or_skip {
+    () => {
+        match $crate::GpuContext::headless_or_skip() {
+            Some(gpu) => gpu,
+            None => return,
+        }
+    };
 }

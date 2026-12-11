@@ -35,7 +35,7 @@ pub fn spec() -> TopSpec {
             params,
             connector: Connector::None,
         },
-        shader: include_str!("../../shaders/fit.wgsl"),
+        shader: include_str!("shader.wgsl"),
         sizing: Sizing::Params,
         two_pass: false,
         dynamic_shader: false,

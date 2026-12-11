@@ -1,17 +1,14 @@
 use std::collections::VecDeque;
+use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::sync::mpsc::Receiver;
-use std::sync::Arc;
 
-use super::super::decode::Info;
 use super::super::Frame;
-use super::reader::{MovieDecodeBackend, Reader, Source, QUEUE_DEPTH};
+use super::super::decode::Info;
+use super::reader::{MovieDecodeBackend, QUEUE_DEPTH, Reader, Source};
 
 #[cfg(test)]
-pub(crate) fn test_source_with_reader(
-    info: Info,
-    frames: Receiver<(i64, Arc<Frame>)>,
-) -> Source {
+pub(crate) fn test_source_with_reader(info: Info, frames: Receiver<(i64, Arc<Frame>)>) -> Source {
     let mut source = test_source(info);
     source.reader = Some(Reader {
         frames,

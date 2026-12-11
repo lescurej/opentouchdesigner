@@ -44,7 +44,11 @@ pub fn layout(widths: impl IntoIterator<Item = usize>) -> Option<Vec<Slot>> {
     Some(out)
 }
 
-pub(crate) fn number_array(value: Option<&serde_json::Value>, n: usize, fallback: [f64; 4]) -> [f64; 4] {
+pub(crate) fn number_array(
+    value: Option<&serde_json::Value>,
+    n: usize,
+    fallback: [f64; 4],
+) -> [f64; 4] {
     let mut out = fallback;
     if let Some(a) = value.and_then(|v| v.as_array()) {
         for (i, v) in a.iter().take(n).enumerate() {
@@ -61,7 +65,10 @@ pub(crate) fn number_array(value: Option<&serde_json::Value>, n: usize, fallback
 /// ISF shaders are written against a small set of globals and macros. Rather
 /// than rewriting the body — which would mean parsing GLSL — this declares
 /// them in terms of what the GLSL TOP already provides.
-pub(crate) fn preamble(inputs: &[IsfInput], image_count: usize) -> Result<(String, Vec<String>), IsfError> {
+pub(crate) fn preamble(
+    inputs: &[IsfInput],
+    image_count: usize,
+) -> Result<(String, Vec<String>), IsfError> {
     let mut out = String::from(
         // `__VERSION__` is defined because published ISF filters routinely
         // bracket their varyings in `#if __VERSION__ <= 120`, and naga leaves

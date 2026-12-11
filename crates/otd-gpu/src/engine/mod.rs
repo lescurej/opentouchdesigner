@@ -4,11 +4,10 @@
 //! implements [`Cooker`], so from core's point of view producing a texture is
 //! an opaque side effect.
 //!
-//! One command encoder is recorded per frame and submitted once. Recording in
-//! cook order is what makes the Feedback TOP work: it blits its target's
-//! texture at the point in the command stream *before* the target's own pass
-//! rewrites it, so it sees last frame's content without any explicit
-//! double-buffering.
+//! One command encoder is recorded per frame and submitted once. A Feedback
+//! TOP does not copy its target during its own cook. The copy is recorded in
+//! `end_frame`, after every node has run, so the picture lags one frame
+//! whether the target sits upstream or downstream.
 
 use std::collections::{HashMap, HashSet};
 
@@ -17,21 +16,20 @@ use slotmap::SecondaryMap;
 
 use crate::context::GpuContext;
 use crate::ops::WideParams;
-use crate::record::Recorder;
+use crate::ops::movie_encode::Recorder;
 use crate::render3d::Renderer;
 use crate::texture::{TexturePool, TopTexture};
 
 mod cook;
 mod dispatch;
 mod frame;
-mod movie_params;
+
 mod pipeline;
 mod runtime;
 mod setup;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum VideoInKind {
-    File,
+pub(crate) enum VideoInKind {
     Camera,
     Screen,
     Stream,
@@ -42,14 +40,14 @@ pub const FALLBACK_SIZE: (u32, u32) = (1280, 720);
 
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
-pub(super) struct Uniforms {
+pub(crate) struct Uniforms {
     res: [f32; 4],
     time: [f32; 4],
     params: WideParams,
 }
 
 #[derive(Default)]
-pub(super) struct NodeGpu {
+pub(crate) struct NodeGpu {
     output: Option<TopTexture>,
     /// Depth buffer for a Render TOP, matched to its colour target.
     depth: Option<(u32, u32, wgpu::TextureView)>,
@@ -70,7 +68,7 @@ pub(super) struct NodeGpu {
 }
 
 /// A CPU-written texture: where a decoded frame lands before the GPU sees it.
-pub(super) struct Upload {
+pub(crate) struct Upload {
     texture: wgpu::Texture,
     view: wgpu::TextureView,
     width: u32,
@@ -127,9 +125,7 @@ pub struct TopEngine {
     movie_out_stills: SecondaryMap<NodeId, u64>,
     /// Feedback nodes cooked this frame, with the target they resolved to.
     ///
-    /// Their copy happens at the end of the frame rather than at their own
-    /// cook — see the Feedback branch in `cook_top` for why order cannot be
-    /// relied on.
+    /// Copied in `end_frame`, after every node has cooked.
     pending_feedback: Vec<(NodeId, NodeId)>,
     /// Target picture captured at end of frame *n*; applied to the Feedback TOP
     /// at the start of frame *n+1* so reads after `end_frame` still lag one frame.
@@ -139,26 +135,26 @@ pub struct TopEngine {
     chop_pixel_wanted: HashSet<NodeId>,
     chop_pixel_pending: HashMap<NodeId, crate::PendingPixelReadback>,
     /// Parsed font faces, shared by every Text TOP.
-    fonts: crate::text::FontCache,
+    fonts: crate::ops::text_raster::FontCache,
     /// What each Text TOP last rasterised, so retyping one caption does not
     /// re-lay-out every other one — and so a static caption costs nothing at
     /// all after its first frame.
     text_keys: SecondaryMap<NodeId, String>,
-    movie_ui: SecondaryMap<NodeId, MovieUiEdge>,
+    movie_ui: SecondaryMap<NodeId, crate::ops::MovieUiEdge>,
     pub passes_this_frame: u32,
     sop_previews: SecondaryMap<NodeId, SopPreviewGpu>,
     defer_submit: bool,
     deferred_gpu: Vec<DeferredGpuFrame>,
 }
 
-pub(super) struct DeferredGpuFrame {
+pub(crate) struct DeferredGpuFrame {
     commands: wgpu::CommandBuffer,
     records: Vec<PendingRecord>,
     scratch: Vec<TopTexture>,
 }
 
 /// Offscreen target for a SOP network viewer.
-pub(super) struct SopPreviewGpu {
+pub(crate) struct SopPreviewGpu {
     output: TopTexture,
     depth: wgpu::TextureView,
     cache_key: u64,
@@ -168,36 +164,18 @@ pub(super) struct SopPreviewGpu {
 pub const SOP_PREVIEW_SIZE: u32 = 384;
 
 #[derive(Default)]
-pub(super) struct MovieUiEdge {
-    reload: bool,
-    cue_pulse: bool,
-    cue: bool,
-    play: bool,
-    last_playmode: String,
+pub(crate) struct MovieOutEdge {
+    pub(crate) record: bool,
+    pub(crate) addframe: bool,
 }
 
-#[derive(Default)]
-pub(super) struct MovieOutEdge {
-    record: bool,
-    addframe: bool,
-}
-
-pub(super) enum PendingRecord {
+pub(crate) enum PendingRecord {
     Stream(NodeId),
     Still {
         id: NodeId,
         path: String,
         image_type: String,
     },
-}
-
-impl TopEngine {
-    fn movie_edge(&mut self, id: NodeId) -> &mut MovieUiEdge {
-        if !self.movie_ui.contains_key(id) {
-            self.movie_ui.insert(id, MovieUiEdge::default());
-        }
-        self.movie_ui.get_mut(id).unwrap()
-    }
 }
 
 #[cfg(test)]

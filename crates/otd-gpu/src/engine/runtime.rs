@@ -9,7 +9,7 @@ use crate::scene::Scene;
 use crate::texture::TopTexture;
 
 use super::dispatch::{Pass, PipelineRef};
-use super::{NodeGpu, PendingRecord, SopPreviewGpu, TopEngine, Uniforms, SOP_PREVIEW_SIZE};
+use super::{NodeGpu, PendingRecord, SOP_PREVIEW_SIZE, SopPreviewGpu, TopEngine, Uniforms};
 
 impl TopEngine {
     pub fn output(&self, graph: &Graph, id: NodeId) -> Option<&TopTexture> {
@@ -34,6 +34,16 @@ impl TopEngine {
     pub fn clear_sop_preview(&mut self, id: NodeId) {
         if let Some(p) = self.sop_previews.remove(id) {
             self.pool.release(p.output);
+        }
+    }
+    pub fn retain_sop_previews(&mut self, keep: &[NodeId]) {
+        let stale: Vec<NodeId> = self
+            .sop_previews
+            .keys()
+            .filter(|id| !keep.contains(id))
+            .collect();
+        for id in stale {
+            self.clear_sop_preview(id);
         }
     }
     #[allow(clippy::too_many_arguments)]
@@ -75,9 +85,9 @@ impl TopEngine {
             if let Some(old) = self.sop_previews.remove(id) {
                 self.pool.release(old.output);
             }
-            let output = self
-                .pool
-                .acquire(&self.ctx.device, size, size, crate::texture::TOP_FORMAT);
+            let output =
+                self.pool
+                    .acquire(&self.ctx.device, size, size, crate::texture::TOP_FORMAT);
             let depth = render3d::depth_texture(&self.ctx.device, size, size);
             self.sop_previews.insert(
                 id,
@@ -206,10 +216,7 @@ impl TopEngine {
                 }
             }
             if !self.chop_pixel_pending.is_empty() {
-                let _ = self
-                    .ctx
-                    .device
-                    .poll(wgpu::PollType::wait_indefinitely());
+                let _ = self.ctx.device.poll(wgpu::PollType::wait_indefinitely());
             }
         }
     }
@@ -259,31 +266,35 @@ impl TopEngine {
         self.nodes
             .values()
             .filter_map(|n| n.output.as_ref())
-            .map(|t| t.key.width as u64 * t.key.height as u64 * crate::texture::bytes_per_pixel(t.key.format))
+            .map(|t| {
+                t.key.width as u64
+                    * t.key.height as u64
+                    * crate::texture::bytes_per_pixel(t.key.format)
+            })
             .sum()
     }
     pub fn presented(&self, graph: &Graph, id: NodeId) -> Option<&TopTexture> {
         self.output(graph, id)
     }
-    pub(super) fn ensure_node_mut(&mut self, id: NodeId) -> Result<&mut NodeGpu, CookError> {
+    pub(crate) fn ensure_node_mut(&mut self, id: NodeId) -> Result<&mut NodeGpu, CookError> {
         if !self.nodes.contains_key(id) {
             self.nodes.insert(id, NodeGpu::default());
         }
         self.nodes.get_mut(id).ok_or(CookError::NoSuchNode)
     }
-    pub(super) fn set_node_status(&mut self, id: NodeId, status: Option<String>) {
+    pub(crate) fn set_node_status(&mut self, id: NodeId, status: Option<String>) {
         if let Ok(n) = self.ensure_node_mut(id) {
             n.status = status;
         }
     }
-    pub(super) fn output_format(&self, id: NodeId) -> wgpu::TextureFormat {
+    pub(crate) fn output_format(&self, id: NodeId) -> wgpu::TextureFormat {
         self.nodes
             .get(id)
             .and_then(|n| n.output.as_ref())
             .map(|t| t.key.format)
             .unwrap_or(crate::texture::TOP_FORMAT)
     }
-    pub(super) fn input_format(
+    pub(crate) fn input_format(
         &self,
         graph: &Graph,
         node_id: NodeId,
@@ -295,7 +306,7 @@ impl TopEngine {
     /// Pixel format for this cook. `useinput` takes `inherit` (the wired
     /// input, or a Select/Feedback target). A format this GPU cannot render
     /// and sample falls back to 8-bit fixed and says so on the node.
-    pub(super) fn resolve_format(
+    pub(crate) fn resolve_format(
         &mut self,
         id: NodeId,
         node: &otd_core::Node,
@@ -329,7 +340,7 @@ impl TopEngine {
             self.nodes[id].status = None;
         }
     }
-    pub(super) fn ensure_output(
+    pub(crate) fn ensure_output(
         &mut self,
         id: NodeId,
         width: u32,
@@ -357,7 +368,12 @@ impl TopEngine {
             self.pool.release(old);
         }
     }
-    pub(super) fn write_uniform(&mut self, id: NodeId, slot: usize, data: Uniforms) -> wgpu::Buffer {
+    pub(crate) fn write_uniform(
+        &mut self,
+        id: NodeId,
+        slot: usize,
+        data: Uniforms,
+    ) -> wgpu::Buffer {
         let _ = self.ensure_node_mut(id);
         while self.nodes[id].uniforms.len() <= slot {
             let buf = self.ctx.device.create_buffer(&wgpu::BufferDescriptor {
@@ -374,7 +390,7 @@ impl TopEngine {
             .write_buffer(&buf, 0, bytemuck::bytes_of(&data));
         buf
     }
-    pub(super) fn run_pass(&mut self, pass: Pass<'_>) -> Result<(), CookError> {
+    pub(crate) fn run_pass(&mut self, pass: Pass<'_>) -> Result<(), CookError> {
         // Pipeline lookup borrows self mutably; clone the handle out so the
         // bind group and the encoder can be touched afterwards.
         let pipeline = match pass.pipeline {
@@ -453,7 +469,7 @@ impl TopEngine {
         Ok(())
     }
     #[allow(clippy::too_many_arguments)]
-    pub(super) fn cook_render(
+    pub(crate) fn cook_render(
         &mut self,
         graph: &Graph,
         id: NodeId,
@@ -535,19 +551,35 @@ impl TopEngine {
         self.passes_this_frame += 1;
         Ok(())
     }
-    pub(super) fn input_view(&self, graph: &Graph, node_id: NodeId, index: usize) -> wgpu::TextureView {
+    pub(crate) fn input_view(
+        &self,
+        graph: &Graph,
+        node_id: NodeId,
+        index: usize,
+    ) -> wgpu::TextureView {
         graph
             .resolve_input_source(node_id, index)
             .and_then(|src| self.output(graph, src))
             .map(|t| t.view.clone())
             .unwrap_or_else(|| self.dummy.clone())
     }
-    pub(super) fn input_size(&self, graph: &Graph, node_id: NodeId, index: usize) -> Option<(u32, u32)> {
+    pub(crate) fn input_size(
+        &self,
+        graph: &Graph,
+        node_id: NodeId,
+        index: usize,
+    ) -> Option<(u32, u32)> {
         let src = graph.resolve_input_source(node_id, index)?;
         let t = self.output(graph, src)?;
         Some((t.key.width, t.key.height))
     }
-    pub(super) fn uniforms(&self, width: u32, height: u32, ctx: &CookContext, params: WideParams) -> Uniforms {
+    pub(crate) fn uniforms(
+        &self,
+        width: u32,
+        height: u32,
+        ctx: &CookContext,
+        params: WideParams,
+    ) -> Uniforms {
         Uniforms {
             res: [
                 width as f32,
@@ -564,17 +596,8 @@ impl TopEngine {
             params,
         }
     }
-    pub(super) fn attach_soundtrack(&mut self, id: NodeId, path: &str) {
-        if self.soundtracks.get(id).is_some_and(|s| s.path == path) {
-            return;
-        }
-        self.soundtracks
-            .insert(id, crate::video::spawn_movie_audio(path.to_string()));
-    }
-
-    pub(super) fn release_video(&mut self, id: NodeId) {
+    pub(crate) fn release_video(&mut self, id: NodeId) {
         self.videos.remove(id);
         self.soundtracks.remove(id);
     }
-
 }

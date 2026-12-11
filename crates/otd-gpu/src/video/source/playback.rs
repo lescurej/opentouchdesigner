@@ -223,6 +223,4 @@ impl Source {
         self.last_sequential_abs_time = abs_time;
         dt
     }
-
-
 }
