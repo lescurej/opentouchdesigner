@@ -24,7 +24,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
 
       # Linux needs the windowing and audio headers eframe links against, plus
-      # lavapipe so the GPU tests actually run rather than skipping.
+      # lavapipe so the GPU tests run. OTD_REQUIRE_GPU turns a missing adapter
+      # into a failure there instead of a silent skip.
       - name: Linux dependencies
         if: runner.os == 'Linux'
         run: |
@@ -35,12 +36,14 @@ jobs:
             mesa-vulkan-drivers vulkan-tools
       - name: Force software Vulkan on Linux
         if: runner.os == 'Linux'
-        run: echo "WGPU_BACKEND=vulkan" >> $GITHUB_ENV
+        run: |
+          echo "WGPU_BACKEND=vulkan" >> $GITHUB_ENV
+          echo "OTD_REQUIRE_GPU=1" >> $GITHUB_ENV
 
       - name: Build
         run: cargo build --workspace --all-targets
       - name: Test
-        run: cargo test --workspace
+        run: cargo test --workspace --no-fail-fast
 
   lint:
     runs-on: ubuntu-latest
