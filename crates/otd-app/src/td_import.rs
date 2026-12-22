@@ -20,6 +20,10 @@ pub struct TdImportDialog {
 
 impl OtdApp {
     pub fn open_td_import(&mut self, path: PathBuf) {
+        if self.document.document_dirty {
+            self.request_replace_td_import(path);
+            return;
+        }
         match otd_td::decode_with_fallback(&path) {
             Ok(decode) => {
                 let parity = otd_td::analyze_expansion(&decode.files, &self.registry);

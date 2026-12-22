@@ -179,6 +179,10 @@ impl OtdApp {
         self.apply_new_project_defaults();
     }
 
+    pub(crate) fn request_replace_td_import(&mut self, path: std::path::PathBuf) {
+        self.request_replace(crate::app::document::PendingReplace::TdImport(path));
+    }
+
     pub(crate) fn request_replace(&mut self, pending: crate::app::document::PendingReplace) {
         if self.document.document_dirty {
             self.document.pending_replace = pending;
@@ -194,6 +198,9 @@ impl OtdApp {
             crate::app::document::PendingReplace::New => self.load_demo("starter"),
             crate::app::document::PendingReplace::Demo(name) => self.load_demo(&name),
             crate::app::document::PendingReplace::Open(path) => self.open(path),
+            crate::app::document::PendingReplace::TdImport(path) => {
+                self.open_td_import(path);
+            }
         }
     }
 

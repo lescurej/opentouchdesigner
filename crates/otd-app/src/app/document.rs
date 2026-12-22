@@ -21,4 +21,5 @@ pub(crate) enum PendingReplace {
     New,
     Demo(String),
     Open(Option<std::path::PathBuf>),
+    TdImport(std::path::PathBuf),
 }
