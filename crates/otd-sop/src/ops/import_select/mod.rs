@@ -4,7 +4,7 @@ use otd_core::Param;
 
 use crate::Geometry;
 
-use super::helpers::load_geometry_path;
+use super::helpers::cached_geometry_path;
 use super::{SopCtx, SopSpec, spec as sop_spec};
 
 pub(crate) fn params() -> IndexMap<String, Param> {
@@ -16,12 +16,20 @@ pub(crate) fn params() -> IndexMap<String, Param> {
 }
 
 pub(crate) fn cook(c: &mut SopCtx) -> Geometry {
-    let _selection = c.s("geometry");
+    let selection = c.s("geometry");
     let mut path = c.resolve_file("file");
     if path.as_os_str().is_empty() {
         path = c.resolve_data_sidecar();
     }
-    let mut geo = load_geometry_path(&path);
+    let mut geo = if path
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("obj"))
+    {
+        crate::obj::load(&path, selection.trim()).unwrap_or_default()
+    } else {
+        cached_geometry_path(&path)
+    };
     if c.b("mergeinput") {
         geo = geo.merged(c.input(0));
     }
