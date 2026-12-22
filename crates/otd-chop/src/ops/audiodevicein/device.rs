@@ -11,7 +11,7 @@ use crate::data::{Channel, ChopData, slice_len};
 use crate::ops::ChopCtx;
 
 const DRIVERS: &[&str] = &["default", "asio", "datapath", "blackmagic", "aja"];
-const FORMATS: &[&str] = &["mono", "stereo", "multichannel"];
+const FORMATS: &[&str] = &["each", "mono", "stereo", "multichannel"];
 const INPUT_TOGGLES: &[(&str, &str, &str)] = &[
     ("frontleft", "Front Left", "Input 1"),
     ("frontright", "Front Right", "Input 1"),
@@ -419,7 +419,7 @@ pub(crate) fn params() -> IndexMap<String, Param> {
     );
     m.insert(
         "format".into(),
-        Param::menu("mono", FORMATS)
+        Param::menu("each", FORMATS)
             .with_label("Format")
             .with_page(page),
     );
