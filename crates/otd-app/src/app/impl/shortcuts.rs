@@ -123,7 +123,7 @@ impl OtdApp {
         let network = crate::shortcut_routing::network_owns_keyboard_focus(self, ctx);
         let inspector_keys = crate::shortcut_routing::inspector_shortcut_context(self, ctx);
         let playbar = self.settings.enable_playbar_shortcuts
-            && ctx.memory(|m| m.focused()).is_none();
+            && (network || ctx.memory(|m| m.focused()).is_none());
         let mut leave = false;
         let mut enter = None;
         ctx.input_mut(|i| {
