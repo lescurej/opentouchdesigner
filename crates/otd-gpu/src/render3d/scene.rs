@@ -115,9 +115,24 @@ pub(crate) fn collect_items(
             } else {
                 scene::xform_scale(node, ctx)
             };
+            let local = {
+                let look = scene::s(node, ctx, "lookat");
+                if look.trim().is_empty() {
+                    math::trs(translate, rotate, scale)
+                } else if let Some(tid) = graph.find(look.trim()).or_else(|| {
+                    node.parent
+                        .and_then(|p| graph.find_from(p, look.trim()))
+                }) {
+                    let target = scene::xform_translate(graph.node(tid), ctx);
+                    let view = math::look_at(translate, target, [0.0, 1.0, 0.0]);
+                    math::mul(invert_view(view), math::scaling(scale))
+                } else {
+                    math::trs(translate, rotate, scale)
+                }
+            };
             Some(DrawItem {
                 geometry,
-                model: world_model(graph, id, ctx, math::trs(translate, rotate, scale)),
+                model: world_model(graph, id, ctx, local),
                 instances: scene::instances(node, ctx, scene),
                 base_color: surface.base_color,
                 material: surface.material,
@@ -129,7 +144,21 @@ pub(crate) fn collect_items(
         .collect()
 }
 
-fn local_model(node: &Node, ctx: &EvalContext) -> math::Mat4 {
+fn invert_view(v: math::Mat4) -> math::Mat4 {
+    let mut r = math::IDENTITY;
+    for i in 0..3 {
+        for j in 0..3 {
+            r[i][j] = v[j][i];
+        }
+    }
+    let t = [v[3][0], v[3][1], v[3][2]];
+    r[3][0] = -(r[0][0] * t[0] + r[1][0] * t[1] + r[2][0] * t[2]);
+    r[3][1] = -(r[0][1] * t[0] + r[1][1] * t[1] + r[2][1] * t[2]);
+    r[3][2] = -(r[0][2] * t[0] + r[1][2] * t[1] + r[2][2] * t[2]);
+    r
+}
+
+fn local_model(graph: &Graph, node: &Node, ctx: &EvalContext) -> math::Mat4 {
     let geotext = node.op_type == "geotextCOMP";
     let translate = if geotext {
         [
@@ -155,7 +184,21 @@ fn local_model(node: &Node, ctx: &EvalContext) -> math::Mat4 {
     } else {
         scene::xform_scale(node, ctx)
     };
-    math::trs(translate, rotate, scale)
+    let look = scene::s(node, ctx, "lookat");
+    if look.trim().is_empty() {
+        return math::trs(translate, rotate, scale);
+    }
+    let Some(tid) = graph
+        .find(look.trim())
+        .or_else(|| node.parent.and_then(|p| graph.find_from(p, look.trim())))
+    else {
+        return math::trs(translate, rotate, scale);
+    };
+    let target = scene::xform_translate(graph.node(tid), ctx);
+    math::mul(
+        invert_view(math::look_at(translate, target, [0.0, 1.0, 0.0])),
+        math::scaling(scale),
+    )
 }
 
 fn world_model(
@@ -180,7 +223,7 @@ fn world_model(
             }) {
                 if let Some(parent) = graph.get(pid) {
                     model = math::mul(
-                        world_model(graph, pid, ctx, local_model(parent, ctx)),
+                        world_model(graph, pid, ctx, local_model(graph, parent, ctx)),
                         model,
                     );
                     return model;
@@ -190,7 +233,7 @@ fn world_model(
         let Some(pid) = node.parent else { break };
         let Some(parent) = graph.get(pid) else { break };
         if parent.family == otd_core::Family::Comp && pid != graph.root() {
-            model = math::mul(local_model(parent, ctx), model);
+            model = math::mul(local_model(graph, parent, ctx), model);
         }
         current = Some(parent);
     }
