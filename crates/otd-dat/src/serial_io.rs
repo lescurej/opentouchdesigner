@@ -21,6 +21,7 @@ pub struct SerialLink {
     stop: Arc<AtomicBool>,
     _thread: Option<JoinHandle<()>>,
     pub key: String,
+    outbound: Arc<Mutex<Vec<u8>>>,
 }
 
 impl Drop for SerialLink {
@@ -43,6 +44,8 @@ impl SerialLink {
         let sink = inbox.clone();
         let stop = Arc::new(AtomicBool::new(false));
         let stop_flag = stop.clone();
+        let outbound: Arc<Mutex<Vec<u8>>> = Arc::new(Mutex::new(Vec::new()));
+        let outbound_flag = outbound.clone();
         let thread = std::thread::Builder::new()
             .name(format!("otd-serial-{}", port_name.trim()))
             .spawn(move || {
@@ -50,6 +53,12 @@ impl SerialLink {
                 let mut buf = [0u8; 4096];
                 let mut carry = String::new();
                 while !stop_flag.load(Ordering::Relaxed) {
+                    if let Ok(mut pending) = outbound_flag.lock() {
+                        if !pending.is_empty() {
+                            let _ = std::io::Write::write_all(&mut port, &pending);
+                            pending.clear();
+                        }
+                    }
                     let Ok(n) = port.read(&mut buf) else {
                         continue;
                     };
@@ -81,12 +90,17 @@ impl SerialLink {
             stop,
             _thread: Some(thread),
             key: link_key(port_name, baud),
+            outbound,
         })
     }
 
     pub fn write(&self, payload: &[u8]) -> Result<(), String> {
-        let _ = payload;
-        Err("serial write is not wired in this build".into())
+        let mut pending = self
+            .outbound
+            .lock()
+            .map_err(|_| "serial outbound lock poisoned".to_string())?;
+        pending.extend_from_slice(payload);
+        Ok(())
     }
 }
 

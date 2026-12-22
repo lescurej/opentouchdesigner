@@ -350,11 +350,33 @@ fn roots(rt: &Runtime, node: Option<&str>) -> Result<Vec<otd_core::NodeId>, Stri
 fn audio_render(rt: &mut Runtime, args: &Args, dt: f64) -> Result<(), String> {
     let seconds = args.seconds.unwrap_or(10.0);
     let frames = (seconds / dt).ceil() as u64;
-    realtime(rt, Some(frames), None, dt)?;
+    let roots = roots(rt, None)?;
+    let sink = rt.graph.walk().into_iter().find(|&id| {
+        matches!(
+            rt.graph.node(id).op_type.as_str(),
+            "audiodeviceoutCHOP" | "audiodevoutCHOP"
+        )
+    });
+    let mut captured = Vec::new();
+    let mut channels = 1usize;
+    let mut rate = rt.time.sample_rate;
+    for _ in 0..frames {
+        rt.frame(&roots, dt)?;
+        if let Some(id) = sink {
+            if let Some(data) = rt.engines.chop_data(id) {
+                channels = data.channels.len().max(1);
+                rate = data.sample_rate;
+                let n = data.channels.first().map(|c| c.as_slice().len()).unwrap_or(0);
+                for i in 0..n {
+                    for ch in &data.channels {
+                        captured.push(ch.as_slice().get(i).copied().unwrap_or(0.0));
+                    }
+                }
+            }
+        }
+    }
     if args.out_given {
-        eprintln!(
-            "note: `--out` WAV capture is not wired yet; cooked {frames} frame(s) of audio device/ReaStream outputs"
-        );
+        otd_chop::wav::write_file(&args.out, rate, channels, &captured)?;
     }
     Ok(())
 }

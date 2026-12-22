@@ -11,6 +11,7 @@ name = "otd"
 path = "src/main.rs"
 
 [dependencies]
+otd-chop = { workspace = true }
 otd-core = { workspace = true }
 otd-engine = { workspace = true }
 otd-gpu = { workspace = true }

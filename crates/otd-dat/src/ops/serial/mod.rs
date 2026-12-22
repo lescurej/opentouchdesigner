@@ -15,6 +15,7 @@ pub(crate) fn params() -> IndexMap<String, Param> {
             "port" => Param::str("/dev/ttyUSB0").with_label("Port"),
             "baudrate" => Param::int(9600).with_label("Baud Rate"),
             "maxlines" => Param::int(20).with_label("Maximum Lines").with_range(1.0, 1000.0),
+            "send" => Param::str("").with_label("Send"),
         },
         network_callback_params(SERIAL_RECEIVE_CALLBACKS),
     )
@@ -47,6 +48,12 @@ pub(crate) fn cook(c: &mut DatCtx) -> DatData {
                 c.error = Some(e);
                 return crate::serial_io::empty_table();
             }
+        }
+    }
+    let send = c.s("send");
+    if !send.is_empty() {
+        if let Some(link) = c.net.serial.get(&path) {
+            let _ = link.write(send.as_bytes());
         }
     }
     let maxlines = c.val("maxlines").as_i64().clamp(1, 1000) as usize;
