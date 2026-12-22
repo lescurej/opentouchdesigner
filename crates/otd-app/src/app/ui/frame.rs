@@ -62,7 +62,7 @@ impl eframe::App for OtdApp {
 
         // F1 anywhere, including out of perform mode — a performer who cannot
         // find the way back out of a black screen has a real problem.
-        if ui.ctx().input(|i| i.key_pressed(egui::Key::F1)) {
+        if !ui.ctx().text_edit_focused() && ui.ctx().input(|i| i.key_pressed(egui::Key::F1)) {
             if self.perform_preview_only() {
                 self.leave_perform_for_edit();
             } else if self.perform_shell.perform && self.perform_shell.perform_edit {
@@ -94,7 +94,7 @@ impl eframe::App for OtdApp {
         }
         // F2 records, in either mode — the top bar is not there in the one
         // where you most want to hit record.
-        if ui.ctx().input(|i| i.key_pressed(egui::Key::F2)) {
+        if !ui.ctx().text_edit_focused() && ui.ctx().input(|i| i.key_pressed(egui::Key::F2)) {
             self.toggle_record();
         }
         if ui
