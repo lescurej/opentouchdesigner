@@ -16,7 +16,7 @@ Generated from the operator registry — the same table the editor builds its me
 - [audiofilterCHOP](#audio-filter--audiofilterchop) — Low-pass, high-pass, band-pass or band-reject IIR filter; 12 or 24 dB/octave.
 - [audiomovieCHOP](#audio-movie--audiomoviechop) — Plays a movie file's soundtrack, locked to a Movie File In TOP's playhead.
 - [audiooscillatorCHOP](#audio-oscillator--audiooscillatorchop) — Sine, triangle, ramp, square or pulse. Pitch, reset and playback inputs override the parameters.
-- [audiorenderCHOP](#audio-render--audiorenderchop) — Pass-through stand-in for TouchDesigner Audio Render. Spatialisation is not applied.
+- [audiorenderCHOP](#audio-render--audiorenderchop) — Pan the input from the source object to the listener.
 - [audiospectrumCHOP](#audio-spectrum--audiospectrumchop) — FFT magnitude (amplitude) and phase (degrees); linear frequency in hertz via sample index.
 - [beatCHOP](#beat--beatchop) — A tempo clock: ramp, pulse, count and bar.
 - [blobtrackCHOP](#blob-track--blobtrackchop) — Largest connected bright region. Channels: present, count, x, y, area, width, height, vx, vy. Coordinates and sizes are 0..1, origin top-left; velocity is frame-fractions/second. CPU readback of last frame, downsampled to 160x90. Not person recognition or persistent identity: switching largest regions can jump. A missing/empty input returns zero channels values.
@@ -470,7 +470,7 @@ Sine, triangle, ramp, square or pulse. Pitch, reset and playback inputs override
 
 ### Audio Render — `audiorenderCHOP`
 
-Pass-through stand-in for TouchDesigner Audio Render. Spatialisation is not applied.
+Pan the input from the source object to the listener.
 
 **Inputs:** in
 
@@ -2525,6 +2525,7 @@ Serial lines.
 | Port | `port` | `/dev/ttyUSB0` |  |
 | Baud Rate | `baudrate` | `9600` |  |
 | Maximum Lines | `maxlines` | `20` | 1 … 1000 |
+| Send | `send` | *(empty)* |  |
 | Callbacks DAT | `callbacks` | *(empty)* |  |
 | Source | `source` | *(multi-line)* |  |
 
@@ -3101,8 +3102,6 @@ The two inputs summed.
 Reduces the input to one pixel: average, minimum or maximum.
 
 **Inputs:** in
-
-*Time dependent: cooks every frame, and everything downstream of it does too.*
 
 | Parameter | Name | Default | Range |
 |---|---|---|---|
