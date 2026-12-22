@@ -56,7 +56,7 @@ impl OtdApp {
         if count == 0 && self.canvas.selected.is_none() {
             return;
         }
-        if ctx.text_edit_focused() && count <= 1 {
+        if ctx.text_edit_focused() {
             return;
         }
         let flag = ctx.input_mut(|i| {
