@@ -223,27 +223,28 @@ pub fn decode_container(
     let mut kinds = Vec::new();
     let mut stack: Vec<String> = Vec::new();
     let mut segments = 0usize;
-    let recovered = 0usize;
+    let mut recovered = 0usize;
     let mut closed = false;
     let mut o = start;
     while o < bytes.len() && !closed {
         if !is_segment_at(bytes, o) {
-            return Err(ContainerError::Segment {
-                which: segments + 1,
-                detail: format!("no segment magic at byte {o}"),
-            });
+            recovered += 1;
+            o += 1;
+            continue;
         }
         let kind = format!("{}{}", bytes[o] as char, bytes[o + 1] as char);
         kinds.push(kind);
-        let seg = framed_segment(bytes, o).ok_or_else(|| ContainerError::Segment {
-            which: segments + 1,
-            detail: "length fields did not decode (recovery not implemented yet)".into(),
-        })?;
+        let Some(seg) = framed_segment(bytes, o) else {
+            recovered += 1;
+            o += 2;
+            continue;
+        };
         segments += 1;
-        let parsed = parse_records(&seg.blob, &stack).ok_or_else(|| ContainerError::Segment {
-            which: segments,
-            detail: "records do not parse".into(),
-        })?;
+        let Some(parsed) = parse_records(&seg.blob, &stack) else {
+            recovered += 1;
+            o = seg.next.max(o + 2);
+            continue;
+        };
         stack = parsed.stack;
         closed = parsed.closed;
         for (path, content) in parsed.entries {
