@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use egui::RichText;
-use otd_core::{Graph, NodeId, Value};
+use otd_core::{Graph, NodeId};
 
 use crate::app::{OtdApp, draw_panel_comp};
 use crate::canvas::comp_display;
@@ -56,10 +56,7 @@ pub fn show(app: &mut OtdApp, ctx: &egui::Context) {
         if !open {
             app.canvas.open_container_views.remove(&id);
         }
-        for (wid, value) in panel_edits {
-            app.edit("panel");
-            let _ = app.graph.set_param(wid, "value", Value::Float(value));
-        }
+        crate::canvas::apply_panel_edits(app, &panel_edits);
     }
 }
 

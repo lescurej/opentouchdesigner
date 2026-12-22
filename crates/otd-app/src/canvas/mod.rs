@@ -15,6 +15,7 @@ mod chop;
 pub(crate) mod comp_display;
 mod viewer_active;
 pub(crate) use chop::{node_world_size, paint_channel_drag_ghost};
+pub(crate) use viewer_active::apply_panel_edits;
 mod empty;
 mod flags;
 pub mod grid;

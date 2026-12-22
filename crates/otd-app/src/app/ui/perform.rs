@@ -87,11 +87,6 @@ impl OtdApp {
 
         // Applied after the panel is drawn, because the write needs the graph
         // mutably and drawing borrowed it.
-        for (id, value) in panels {
-            self.edit("panel");
-            let _ = self
-                .graph
-                .set_param(id, "value", otd_core::Value::Float(value));
-        }
+        crate::canvas::apply_panel_edits(self, &panels);
     }
 }
