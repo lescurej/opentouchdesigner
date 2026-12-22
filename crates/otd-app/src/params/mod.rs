@@ -56,15 +56,7 @@ pub(crate) fn migrate_legacy_modes(app: &mut OtdApp, id: otd_core::NodeId) {
                     .set_expression(&expr);
             }
         } else if mode == ParamMode::Bind {
-            if let Some((op, par)) = p.source_parts() {
-                let expr = format!("par('{op}', '{par}')");
-                app.graph
-                    .node_mut(id)
-                    .params
-                    .get_mut(&key)
-                    .unwrap()
-                    .set_expression(&expr);
-            }
+            let _ = p;
         }
     }
 }

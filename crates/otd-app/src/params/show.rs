@@ -217,7 +217,13 @@ pub fn show(app: &mut OtdApp, ui: &mut egui::Ui) {
             }
 
             let ui_mode = match mode {
-                ParamMode::Constant | ParamMode::Expression => mode,
+                ParamMode::Constant | ParamMode::Expression | ParamMode::Bind => {
+                    if mode == ParamMode::Bind {
+                        ParamMode::Constant
+                    } else {
+                        mode
+                    }
+                }
                 _ => ParamMode::Expression,
             };
 
@@ -321,7 +327,17 @@ pub fn show(app: &mut OtdApp, ui: &mut egui::Ui) {
                                     ),
                                 };
                             }
-                            ParamMode::Export | ParamMode::Bind => {}
+                            ParamMode::Export => {}
+                            ParamMode::Bind => {
+                                changed = crate::inspector::value_widget_basic(
+                                    ui,
+                                    &key,
+                                    &mut value,
+                                    range,
+                                    menu.as_deref(),
+                                    live_devices,
+                                );
+                            }
                         }
                     });
                 });
@@ -368,18 +384,35 @@ pub fn show(app: &mut OtdApp, ui: &mut egui::Ui) {
                 // hundred frames is one undo entry and the next parameter touched
                 // starts a new one.
                 app.edit(&format!("param:{}:{key}", app.graph.path(id)));
-                let node = app.graph.node_mut(id);
-                let p = node.params.get_mut(&key).unwrap();
-                match new_mode {
-                    ParamMode::Expression => {
-                        p.expression = expression;
-                        p.mode = ParamMode::Expression;
-                        p.recompile();
+                if mode == ParamMode::Bind {
+                    let source = app
+                        .graph
+                        .node(id)
+                        .params
+                        .get(&key)
+                        .and_then(|p| p.source_parts().map(|(op, par)| (op.to_string(), par.to_string())));
+                    if let Some((op, par)) = source {
+                        if let Some(tid) = app.graph.find(&op) {
+                            let _ = app.graph.set_param(tid, &par, value.clone());
+                        }
                     }
-                    _ => {
-                        p.value = value;
-                        p.mode = ParamMode::Constant;
-                        p.recompile();
+                    let p = app.graph.node_mut(id).params.get_mut(&key).unwrap();
+                    p.value = value;
+                    p.mode = ParamMode::Bind;
+                } else {
+                    let node = app.graph.node_mut(id);
+                    let p = node.params.get_mut(&key).unwrap();
+                    match new_mode {
+                        ParamMode::Expression => {
+                            p.expression = expression;
+                            p.mode = ParamMode::Expression;
+                            p.recompile();
+                        }
+                        _ => {
+                            p.value = value;
+                            p.mode = ParamMode::Constant;
+                            p.recompile();
+                        }
                     }
                 }
                 if key == otd_dat::callbacks::PARAM_CALLBACKS {
