@@ -349,9 +349,13 @@ impl Cooker for Engines {
                     .param("aligny")
                     .map(|p| p.eval(&eval).as_str())
                     .unwrap_or_else(|| "baseline".into());
+                let alignymode = node
+                    .param("alignymode")
+                    .map(|p| p.eval(&eval).as_str())
+                    .unwrap_or_else(|| "bbox".into());
                 geometry.insert(
                     id,
-                    otd_sop::geotext::cook_geometry(&text, scale, &aligny),
+                    otd_sop::geotext::cook_geometry(&text, scale, &aligny, &alignymode),
                 );
                 Ok(otd_core::CookOutput::Updated)
             }

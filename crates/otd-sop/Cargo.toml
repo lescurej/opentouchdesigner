@@ -10,6 +10,7 @@ build = "build.rs"
 [dependencies]
 otd-core = { workspace = true }
 slotmap = "1.1.1"
+fontdue = { version = "0.9.4", default-features = false, features = ["std"] }
 
 [lints]
 workspace = true
