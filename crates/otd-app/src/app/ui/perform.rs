@@ -87,6 +87,6 @@ impl OtdApp {
 
         // Applied after the panel is drawn, because the write needs the graph
         // mutably and drawing borrowed it.
-        crate::canvas::apply_panel_edits(self, &panels);
+        crate::canvas::apply_panel_edits(self, &panels, ui.input(|i| i.pointer.any_down()));
     }
 }

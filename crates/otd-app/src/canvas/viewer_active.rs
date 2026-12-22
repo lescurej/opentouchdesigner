@@ -68,17 +68,18 @@ pub(crate) fn top_viewer_screen_rect_for(
     top_viewer_screen_rect(body, aspect, pan, zoom)
 }
 
-pub(crate) fn apply_panel_edits(app: &mut OtdApp, edits: &[(NodeId, f64)]) {
-    if edits.is_empty() {
-        return;
+pub(crate) fn apply_panel_edits(app: &mut OtdApp, edits: &[(NodeId, f64)], pointer_down: bool) {
+    if !edits.is_empty() {
+        app.edit("panel");
+        for (id, value) in edits {
+            let _ = app
+                .graph
+                .set_param(*id, "value", otd_core::Value::Float(*value));
+        }
     }
-    app.edit("panel");
-    for (id, value) in edits {
-        let _ = app
-            .graph
-            .set_param(*id, "value", otd_core::Value::Float(*value));
+    if !pointer_down {
+        app.document.history.end_gesture();
     }
-    app.document.history.end_gesture();
 }
 
 pub(crate) fn dat_viewer_scroll(app: &OtdApp, id: NodeId) -> Vec2 {

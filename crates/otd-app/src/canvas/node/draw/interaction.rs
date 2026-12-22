@@ -263,7 +263,7 @@ pub(crate) fn handle_node_interaction(
             ));
         }
     }
-    apply_panel_edits(app, &panel_edits);
+    apply_panel_edits(app, &panel_edits, ui.input(|i| i.pointer.any_down()));
     if viewer_operate && family == Family::Sop {
         handle_sop_viewer_input(app, ui, id, body);
     }
