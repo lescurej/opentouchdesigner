@@ -71,6 +71,9 @@ pub fn canvas_accepts_wheel_zoom(app: &OtdApp, ctx: &Context) -> bool {
     }
     match ctx.memory(|m| m.focused()) {
         None => true,
-        Some(focused) => app.canvas.network_view_id == Some(focused),
+        Some(focused) if app.canvas.network_view_id == Some(focused) => true,
+        Some(focused) => ctx
+            .read_response(focused)
+            .is_some_and(|r| app.params_panel_rect.contains(r.rect.center())),
     }
 }
