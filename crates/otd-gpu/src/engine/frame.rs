@@ -123,10 +123,17 @@ impl TopEngine {
         for mut cap in pending {
             match crate::poll_pixel_readback(&self.ctx, &mut cap.readback) {
                 Ok(Some((_, _, floats))) => {
-                    let pixels: Vec<u8> = floats
-                        .into_iter()
-                        .map(|v| (v.clamp(0.0, 1.0) * 255.0 + 0.5) as u8)
-                        .collect();
+                    let pixels: Vec<u8> = std::thread::scope(|scope| {
+                        scope
+                            .spawn(|| {
+                                floats
+                                    .into_iter()
+                                    .map(|v| (v.clamp(0.0, 1.0) * 255.0 + 0.5) as u8)
+                                    .collect()
+                            })
+                            .join()
+                            .unwrap_or_default()
+                    });
                     match cap.job {
                         PendingRecord::Stream(id) => {
                             if let Some(recorder) = self.recorders.get(id) {
