@@ -198,6 +198,15 @@ impl TopEngine {
     pub fn chop_pixel_cache(&self, id: NodeId) -> Option<(u32, u32, std::sync::Arc<Vec<f32>>)> {
         self.chop_pixel_cache.get(&id).cloned()
     }
+
+    pub fn cached_rgba8(&self, id: NodeId) -> Option<(u32, u32, Vec<u8>)> {
+        let (w, h, rgba) = self.chop_pixel_cache(id)?;
+        let pixels = rgba
+            .iter()
+            .map(|v| (v.clamp(0.0, 1.0) * 255.0 + 0.5) as u8)
+            .collect();
+        Some((w, h, pixels))
+    }
     pub fn poll_chop_pixel_readbacks(&mut self) {
         self.collect_chop_pixel_readbacks(false);
     }

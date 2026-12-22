@@ -103,10 +103,17 @@ impl UiEngine {
     }
 
     pub fn read_top_rgba8(&self, graph: &Graph, id: NodeId) -> Result<(u32, u32, Vec<u8>), String> {
-        let rt = self
+        let mut rt = self
             .runtime
             .lock()
             .map_err(|e| format!("runtime lock: {e}"))?;
+        if rt.engines.top.output(graph, id).is_none() {
+            return Err(format!("{} produced no texture", graph.path(id)));
+        }
+        rt.engines.top.want_chop_pixel_readback(id);
+        if let Some(cached) = rt.engines.top.cached_rgba8(id) {
+            return Ok(cached);
+        }
         let tex = rt
             .engines
             .top
