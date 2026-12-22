@@ -22,7 +22,13 @@ pub struct WsClient {
     _thread: Option<JoinHandle<()>>,
     pub url: String,
     pub connected: Arc<AtomicBool>,
-    outbound: Arc<Mutex<Vec<String>>>,
+    outbound: Arc<Mutex<Vec<WsOut>>>,
+}
+
+enum WsOut {
+    Text(String),
+    Binary(Vec<u8>),
+    Pong(Vec<u8>),
 }
 
 impl Drop for WsClient {
@@ -43,7 +49,7 @@ impl WsClient {
         let stop_flag = stop.clone();
         let connected = Arc::new(AtomicBool::new(false));
         let connected_flag = connected.clone();
-        let outbound: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+        let outbound: Arc<Mutex<Vec<WsOut>>> = Arc::new(Mutex::new(Vec::new()));
         let outbound_flag = outbound.clone();
         let url_thread = url.clone();
         let thread = std::thread::Builder::new()
@@ -55,13 +61,16 @@ impl WsClient {
                     return;
                 };
                 connected_flag.store(true, Ordering::Relaxed);
-                if let tungstenite::stream::MaybeTlsStream::Plain(tcp) = socket.get_mut() {
-                    let _ = tcp.set_nonblocking(true);
-                }
+                set_socket_nonblocking(socket.get_mut());
                 while !stop_flag.load(Ordering::Relaxed) {
                     if let Ok(mut pending) = outbound_flag.lock() {
-                        for text in pending.drain(..) {
-                            let _ = socket.send(Message::Text(text.into()));
+                        for item in pending.drain(..) {
+                            let msg = match item {
+                                WsOut::Text(text) => Message::Text(text.into()),
+                                WsOut::Binary(data) => Message::Binary(data.into()),
+                                WsOut::Pong(data) => Message::Pong(data.into()),
+                            };
+                            let _ = socket.send(msg);
                         }
                     }
                     let Ok(msg) = socket.read() else {
@@ -99,13 +108,35 @@ impl WsClient {
     }
 
     pub fn send_text(&self, text: &str) -> Result<(), String> {
+        self.queue(WsOut::Text(text.to_string()))
+    }
+
+    pub fn send_binary(&self, data: &[u8]) -> Result<(), String> {
+        self.queue(WsOut::Binary(data.to_vec()))
+    }
+
+    pub fn send_pong(&self, data: &[u8]) -> Result<(), String> {
+        self.queue(WsOut::Pong(data.to_vec()))
+    }
+
+    fn queue(&self, item: WsOut) -> Result<(), String> {
         let mut pending = self
             .outbound
             .lock()
             .map_err(|_| "websocket outbound lock poisoned".to_string())?;
-        pending.push(text.to_string());
+        pending.push(item);
         Ok(())
     }
+}
+
+fn set_socket_nonblocking(stream: &mut tungstenite::stream::MaybeTlsStream<std::net::TcpStream>) {
+    let tcp = match stream {
+        tungstenite::stream::MaybeTlsStream::Plain(tcp) => tcp,
+        tungstenite::stream::MaybeTlsStream::Rustls(tls) => tls.get_mut(),
+        _ => return,
+    };
+    let _ = tcp.set_nonblocking(true);
+    let _ = tcp.set_read_timeout(Some(std::time::Duration::from_millis(5)));
 }
 
 pub fn empty_table() -> DatData {

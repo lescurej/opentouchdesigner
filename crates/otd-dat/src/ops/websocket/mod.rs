@@ -68,9 +68,11 @@ pub(crate) fn cook(c: &mut DatCtx) -> DatData {
                     let _ = client.send_text(&data);
                 }
                 otd_core::WebSocketSend::Binary { data, .. } => {
-                    let _ = client.send_text(&String::from_utf8_lossy(&data));
+                    let _ = client.send_binary(&data);
                 }
-                otd_core::WebSocketSend::Pong { .. } => {}
+                otd_core::WebSocketSend::Pong { data, .. } => {
+                    let _ = client.send_pong(&data);
+                }
             }
         }
     }
