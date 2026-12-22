@@ -541,11 +541,7 @@ pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
     c.io.set_device_info(&path, info);
     let frames = (interleaved.len() / device_channels).max(1);
     let selected = parse_input_list(&inputs, device_channels);
-    let mode = if matches!(driver.as_str(), "" | "default") {
-        "each"
-    } else {
-        format.as_str()
-    };
+    let mode = if format.is_empty() { "each" } else { format.as_str() };
     let channels = shape_channels(
         &interleaved,
         device_channels,
