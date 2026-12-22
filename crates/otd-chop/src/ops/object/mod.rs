@@ -20,27 +20,28 @@ pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
     let Some(target) = resolve_op_path(c, &c.s("target")) else {
         return ChopData::empty();
     };
-    let t = xform(c, target);
+    let mut t = xform(c, target);
+    apply_rord(&mut t, &c.s("rord"));
     let values = if c.menu("compute") == 1 {
-        if let Some(reference) = resolve_op_path(c, &c.s("reference")) {
-            let r = xform(c, reference);
-            [
-                ("tx", t[0] - r[0]),
-                ("ty", t[1] - r[1]),
-                ("tz", t[2] - r[2]),
-                ("rx", t[3] - r[3]),
-                ("ry", t[4] - r[4]),
-                ("rz", t[5] - r[5]),
-                ("dist", {
-                    let dx = t[0] - r[0];
-                    let dy = t[1] - r[1];
-                    let dz = t[2] - r[2];
-                    (dx * dx + dy * dy + dz * dz).sqrt()
-                }),
-            ]
-        } else {
-            named(&t)
-        }
+        let Some(reference) = resolve_op_path(c, &c.s("reference")) else {
+            return ChopData::empty();
+        };
+        let mut r = xform(c, reference);
+        apply_rord(&mut r, &c.s("rord"));
+        [
+            ("tx", t[0] - r[0]),
+            ("ty", t[1] - r[1]),
+            ("tz", t[2] - r[2]),
+            ("rx", t[3] - r[3]),
+            ("ry", t[4] - r[4]),
+            ("rz", t[5] - r[5]),
+            ("dist", {
+                let dx = t[0] - r[0];
+                let dy = t[1] - r[1];
+                let dz = t[2] - r[2];
+                (dx * dx + dy * dy + dz * dz).sqrt()
+            }),
+        ]
     } else {
         named(&t)
     };
@@ -89,6 +90,32 @@ fn xform(c: &ChopCtx, id: otd_core::NodeId) -> [f32; 6] {
         f("ry", "rotate", 1),
         f("rz", "rotate", 2),
     ]
+}
+
+fn apply_rord(t: &mut [f32; 6], rord: &str) {
+    if rord == "xyz" || rord.is_empty() {
+        return;
+    }
+    let (rx, ry, rz) = (t[3].to_radians(), t[4].to_radians(), t[5].to_radians());
+    let (sx, cx) = rx.sin_cos();
+    let (sy, cy) = ry.sin_cos();
+    let (sz, cz) = rz.sin_cos();
+    let m = [
+        [cy * cz, -cy * sz, sy],
+        [sx * sy * cz + cx * sz, -sx * sy * sz + cx * cz, -sx * cy],
+        [-cx * sy * cz + sx * sz, cx * sy * sz + sx * cz, cx * cy],
+    ];
+    let (nx, ny, nz) = match rord {
+        "xzy" => (m[2][1].atan2(m[2][2]), (-m[2][0]).asin(), m[1][0].atan2(m[0][0])),
+        "yxz" => ((-m[1][2]).asin(), m[0][2].atan2(m[2][2]), m[1][0].atan2(m[1][1])),
+        "yzx" => (m[2][1].atan2(m[1][1]), m[0][2].atan2(m[0][0]), (-m[0][1]).asin()),
+        "zxy" => ((-m[2][1]).asin(), m[2][0].atan2(m[2][2]), m[0][1].atan2(m[1][1])),
+        "zyx" => (m[2][1].atan2(m[2][2]), (-m[2][0]).asin(), m[1][0].atan2(m[0][0])),
+        _ => return,
+    };
+    t[3] = nx.to_degrees();
+    t[4] = ny.to_degrees();
+    t[5] = nz.to_degrees();
 }
 
 pub const TYPE_NAME: &str = "objectCHOP";
