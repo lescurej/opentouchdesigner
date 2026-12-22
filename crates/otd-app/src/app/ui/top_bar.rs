@@ -66,7 +66,9 @@ impl OtdApp {
                     ui.menu_button("Examples", |ui| {
                         for name in otd_engine::demo::NAMES {
                             if ui.button(*name).clicked() {
-                                self.load_demo(name);
+                                self.request_replace(
+                                    crate::app::document::PendingReplace::Demo((*name).to_string()),
+                                );
                                 ui.close();
                             }
                         }

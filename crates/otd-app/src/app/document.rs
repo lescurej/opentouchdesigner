@@ -13,4 +13,12 @@ pub struct DocumentState {
     pub(crate) document_dirty: bool,
     pub(crate) show_close_save_prompt: bool,
     pub(crate) pending_launch: super::PendingLaunch,
+    pub(crate) pending_replace: PendingReplace,
+}
+
+pub(crate) enum PendingReplace {
+    None,
+    New,
+    Demo(String),
+    Open(Option<std::path::PathBuf>),
 }

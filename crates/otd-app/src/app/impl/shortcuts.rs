@@ -13,7 +13,14 @@ impl OtdApp {
             .resizable(false)
             .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
             .show(ctx, |ui| {
-                ui.label("Save changes before closing?");
+                ui.label(if matches!(
+                    self.document.pending_replace,
+                    crate::app::document::PendingReplace::None
+                ) {
+                    "Save changes before closing?"
+                } else {
+                    "Save changes before replacing the project?"
+                });
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
                     if ui.button("Save").clicked() {
@@ -32,14 +39,31 @@ impl OtdApp {
             self.save(path);
             if !self.document.document_dirty {
                 self.document.show_close_save_prompt = false;
-                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                let pending = std::mem::replace(
+                    &mut self.document.pending_replace,
+                    crate::app::document::PendingReplace::None,
+                );
+                if matches!(pending, crate::app::document::PendingReplace::None) {
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                } else {
+                    self.apply_replace(pending);
+                }
             }
         } else if discard {
             self.document.document_dirty = false;
             self.document.show_close_save_prompt = false;
-            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            let pending = std::mem::replace(
+                &mut self.document.pending_replace,
+                crate::app::document::PendingReplace::None,
+            );
+            if matches!(pending, crate::app::document::PendingReplace::None) {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            } else {
+                self.apply_replace(pending);
+            }
         } else if dismiss {
             self.document.show_close_save_prompt = false;
+            self.document.pending_replace = crate::app::document::PendingReplace::None;
         }
     }
 

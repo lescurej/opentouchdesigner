@@ -179,6 +179,24 @@ impl OtdApp {
         self.apply_new_project_defaults();
     }
 
+    pub(crate) fn request_replace(&mut self, pending: crate::app::document::PendingReplace) {
+        if self.document.document_dirty {
+            self.document.pending_replace = pending;
+            self.document.show_close_save_prompt = true;
+            return;
+        }
+        self.apply_replace(pending);
+    }
+
+    pub(crate) fn apply_replace(&mut self, pending: crate::app::document::PendingReplace) {
+        match pending {
+            crate::app::document::PendingReplace::None => {}
+            crate::app::document::PendingReplace::New => self.load_demo("starter"),
+            crate::app::document::PendingReplace::Demo(name) => self.load_demo(&name),
+            crate::app::document::PendingReplace::Open(path) => self.open(path),
+        }
+    }
+
     pub fn load_demo(&mut self, name: &str) {
         let Some((graph, _out)) = otd_engine::demo::by_name(name, &self.registry) else {
             self.load_blank();
@@ -212,10 +230,14 @@ impl OtdApp {
     }
 
     pub fn new_project(&mut self) {
-        self.load_demo("starter");
+        self.request_replace(crate::app::document::PendingReplace::New);
     }
 
     pub fn open(&mut self, path: Option<PathBuf>) {
+        if self.document.document_dirty {
+            self.request_replace(crate::app::document::PendingReplace::Open(path));
+            return;
+        }
         let Some(path) = path else {
             let dialog =
                 rfd::AsyncFileDialog::new().add_filter("OpenTouchDesigner project", &["otd"]);

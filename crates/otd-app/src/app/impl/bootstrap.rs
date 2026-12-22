@@ -97,6 +97,7 @@ impl OtdApp {
                 document_dirty: false,
                 show_close_save_prompt: false,
                 pending_launch: super::PendingLaunch::None,
+                pending_replace: crate::app::document::PendingReplace::None,
             },
             graph_commands: Vec::new(),
             pending_media_drop: None,
