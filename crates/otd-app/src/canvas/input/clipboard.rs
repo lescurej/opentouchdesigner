@@ -11,7 +11,9 @@ pub(crate) fn operator_clipboard_keys(app: &mut OtdApp, ctx: &egui::Context) {
             app.canvas.selection.insert(id);
         }
     }
-    if ctx.text_edit_focused() {
+    if ctx.text_edit_focused()
+        || !crate::shortcut_routing::network_owns_keyboard_focus(app, ctx)
+    {
         return;
     }
     if app.canvas.selection.is_empty()
@@ -40,7 +42,7 @@ pub(crate) fn operator_clipboard_keys(app: &mut OtdApp, ctx: &egui::Context) {
         if has_selection && !text_focus && !label_selected && i.consume_key(cmd, egui::Key::X) {
             do_cut = true;
         }
-        if i.consume_key(cmd, egui::Key::V) {
+        if can_paste && i.consume_key(cmd, egui::Key::V) {
             do_paste = true;
         }
 
