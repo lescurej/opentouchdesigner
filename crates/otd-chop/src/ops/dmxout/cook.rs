@@ -7,16 +7,9 @@ use otd_core::Param;
 use crate::data::{Channel, ChopData};
 use crate::ops::ChopCtx;
 
-const INTERFACES: &[&str] = &[
-    "serial",
-    "enttecusbpro",
-    "enttecusbpromk2",
-    "artnet",
-    "sacn",
-    "kinet",
-];
-const ARTNET: usize = 3;
-const SACN: usize = 4;
+const INTERFACES: &[&str] = &["artnet", "sacn"];
+const ARTNET: usize = 0;
+const SACN: usize = 1;
 
 pub(crate) struct DmxOut {
     socket: UdpSocket,

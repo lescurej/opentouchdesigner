@@ -50,7 +50,7 @@ pub(crate) fn params() -> IndexMap<String, Param> {
     m.insert("active".into(), Param::bool(true).with_label("Active"));
     m.insert(
         "protocol".into(),
-        Param::menu("msging", &["msging", "multicastmsging", "reliablemsging"])
+        Param::menu("msging", &["msging", "multicastmsging"])
             .with_label("Protocol"),
     );
     m.insert(

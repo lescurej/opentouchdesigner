@@ -337,11 +337,11 @@ Always time sliced. The `default` driver is CoreAudio. ASIO, DataPath, Blackmagi
 | Parameter | Name | Default | Range |
 |---|---|---|---|
 | Active | `active` | `true` |  |
-| Driver | `driver` | `default` | `default` · `asio` · `datapath` · `blackmagic` · `aja` |
+| Driver | `driver` | `default` | `default` |
 | Device | `device` | first device | input devices |
 | Error if Missing | `errormissing` | `true` |  |
 | Inputs | `inputs` | `*` |  |
-| Format | `format` | `mono` | `mono` · `stereo` · `multichannel` |
+| Format | `format` | `each` | `each` · `mono` · `stereo` · `multichannel` |
 | Rate | `rate` | `0` | 0 … 192000 |
 | Buffer Length | `bufferlength` | `0.1` | 0 … 1 |
 | Number of Channels | `numchan` | `2` | 1 … 64 |
@@ -792,7 +792,7 @@ Art-Net and sACN are the interfaces that send. Enttec serial, USB Pro, USB Pro M
 | Parameter | Name | Default | Range |
 |---|---|---|---|
 | Active | `active` | `true` |  |
-| Interface | `interface` | `artnet` | `serial` · `enttecusbpro` · `enttecusbpromk2` · `artnet` · `sacn` · `kinet` |
+| Interface | `interface` | `artnet` | `artnet` · `sacn` |
 | Format | `format` | `packetpersample` | `packetpersample` · `packetperchan` |
 | Rate | `rate` | `40` | 1 … 120 |
 | Net | `net` | `0` | 0 … 127 |
@@ -1243,7 +1243,7 @@ Sends each channel as an OSC message to the network address and port.
 | Parameter | Name | Default | Range |
 |---|---|---|---|
 | Active | `active` | `true` |  |
-| Protocol | `protocol` | `msging` | `msging` · `multicastmsging` · `reliablemsging` |
+| Protocol | `protocol` | `msging` | `msging` · `multicastmsging` |
 | Network Address | `netaddress` | `127.0.0.1` |  |
 | Network Port | `port` | `7001` | 1 … 65535 |
 | Local Address | `localaddress` | *(empty)* |  |

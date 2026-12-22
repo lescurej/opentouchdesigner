@@ -10,7 +10,7 @@ use otd_core::Param;
 use crate::data::{Channel, ChopData, slice_len};
 use crate::ops::ChopCtx;
 
-const DRIVERS: &[&str] = &["default", "asio", "datapath", "blackmagic", "aja"];
+const DRIVERS: &[&str] = &["default"];
 const FORMATS: &[&str] = &["each", "mono", "stereo", "multichannel"];
 const INPUT_TOGGLES: &[(&str, &str, &str)] = &[
     ("frontleft", "Front Left", "Input 1"),
