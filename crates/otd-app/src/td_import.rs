@@ -142,7 +142,7 @@ impl OtdApp {
                     "Imported {name} — {} nodes, {} wires{warn}",
                     result.nodes, result.wires
                 );
-                for w in result.warnings.iter().take(5) {
+                for w in &result.warnings {
                     self.graph.load_warnings.push(w.clone());
                 }
                 self.td_import_rect = None;

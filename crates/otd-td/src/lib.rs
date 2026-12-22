@@ -1,7 +1,6 @@
 //! TouchDesigner `.toe` / `.tox` decode (native → `toeexpand` → guidance).
 //!
-//! Step 1 of TD import: expand the container and report which operator types OTD
-//! does not implement yet. Full graph import comes later.
+//! Decode a TouchDesigner container and import its graph into OpenTouchDesigner.
 
 mod analyze;
 mod container;
@@ -127,7 +126,7 @@ pub fn decode_with_fallback(path: &Path) -> Result<DecodedExpansion, FailedImpor
                 notes.push(format!("{e}"));
                 notes.push(
                     "Install TouchDesigner and ensure toeexpand is on PATH, or use WebToe to \
-                     inspect the file. Full import into .otd is not available yet."
+                     inspect the file."
                         .into(),
                 );
                 notes
