@@ -23,13 +23,23 @@ pub(crate) fn params() -> IndexMap<String, Param> {
 }
 
 pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
-    let input = c.input(0).clone();
+    let input = c.input(0);
     let n = input.num_samples().max(1);
     let rate = if input.channels.is_empty() {
         CONTROL_RATE
     } else {
         input.sample_rate
     };
+    let src = input.channels.first().map(|ch| ch.as_slice()).unwrap_or(&[]);
+    let (lo, hi) = if src.is_empty() {
+        (0.0, 0.0)
+    } else {
+        (
+            src.iter().copied().fold(f32::INFINITY, f32::min),
+            src.iter().copied().fold(f32::NEG_INFINITY, f32::max),
+        )
+    };
+    let limit = c.b("limitexpr");
     let mut channels = Vec::new();
     for i in 0..8 {
         let expr = c.s(&format!("expr{i}expr"));
@@ -40,40 +50,42 @@ pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
         if name.trim().is_empty() {
             name = format!("chan{i}");
         }
+        let uses_val = expr.contains("me.inputVal");
+        let cooked = if uses_val {
+            expr.replace("me.inputVal", "inputVal")
+        } else {
+            expr
+        };
         let mut samples = Vec::with_capacity(n);
-        for s in 0..n {
-            let input_val = input
-                .channels
-                .first()
-                .and_then(|ch| ch.as_slice().get(s).copied())
-                .unwrap_or(0.0);
-            let cooked = expr.replace("me.inputVal", &input_val.to_string());
-            let mut v = eval_expr(c, &cooked);
-            if c.b("limitexpr") {
-                if let Some(ch) = input.channels.first() {
-                    let slice = ch.as_slice();
-                    if !slice.is_empty() {
-                        let lo = slice.iter().copied().fold(f32::INFINITY, f32::min);
-                        let hi = slice.iter().copied().fold(f32::NEG_INFINITY, f32::max);
-                        v = v.clamp(lo, hi);
-                    }
+        if uses_val {
+            for s in 0..n {
+                let input_val = src.get(s).copied().unwrap_or(0.0) as f64;
+                let mut v = eval_expr(c, &cooked, &[("inputVal", input_val)]);
+                if limit && !src.is_empty() {
+                    v = v.clamp(lo, hi);
                 }
+                samples.push(v);
             }
-            samples.push(v);
+        } else {
+            let mut v = eval_expr(c, &cooked, &[]);
+            if limit && !src.is_empty() {
+                v = v.clamp(lo, hi);
+            }
+            samples.resize(n, v);
         }
         channels.push(Channel::new(name, samples));
     }
     if channels.is_empty() {
-        return input;
+        return input.clone();
     }
     ChopData::new(channels, rate, input.time_sliced)
 }
 
-fn eval_expr(c: &ChopCtx, expr: &str) -> f32 {
+fn eval_expr(c: &ChopCtx, expr: &str, locals: &[(&str, f64)]) -> f32 {
     let Some(src) = c.eval.channels else {
-        return 0.0;
+        return expr.parse().unwrap_or(0.0);
     };
-    match src.eval_python(expr, c.eval, c.path) {
+    match src.eval_python_locals(expr, c.eval, c.path, locals) {
         Some(Ok(v)) => v.as_f32(),
         _ => expr.parse().unwrap_or(0.0),
     }

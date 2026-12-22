@@ -7,6 +7,16 @@ impl PyEngine {
     /// `path` is the operator being cooked, so `parent(...)` resolves against
     /// the right component.
     pub fn eval(&mut self, source: &str, ctx: &EvalContext, path: &str) -> Result<Value, String> {
+        self.eval_locals(source, ctx, path, &[])
+    }
+
+    pub fn eval_locals(
+        &mut self,
+        source: &str,
+        ctx: &EvalContext,
+        path: &str,
+        extra: &[(&str, f64)],
+    ) -> Result<Value, String> {
         if let Some(e) = &self.startup_error {
             return Err(e.clone());
         }
@@ -21,6 +31,9 @@ impl PyEngine {
             locals.set_item("frame", ctx.frame).ok();
             locals.set_item("fps", ctx.fps).ok();
             locals.set_item("me", me_op_ref()).ok();
+            for (name, value) in extra {
+                locals.set_item(*name, *value).ok();
+            }
 
             let builtins = py.import("builtins").map_err(|e| format_error(py, &e))?;
             let result = builtins

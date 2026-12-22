@@ -46,6 +46,16 @@ pub trait ChannelSource {
         None
     }
 
+    fn eval_python_locals(
+        &self,
+        source: &str,
+        ctx: &EvalContext,
+        path: &str,
+        _locals: &[(&str, f64)],
+    ) -> Option<Result<crate::value::Value, String>> {
+        self.eval_python(source, ctx, path)
+    }
+
     /// Text contents of a DAT at `op_path`, like TouchDesigner `op('x').text`.
     fn dat_text(&self, _op_path: &str) -> Option<String> {
         None

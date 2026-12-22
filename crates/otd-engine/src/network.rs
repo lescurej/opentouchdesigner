@@ -107,6 +107,16 @@ impl otd_core::ChannelSource for FullNetwork<'_> {
         let mut py = self.python.try_borrow_mut().ok()?;
         Some(py.eval(source, ctx, path))
     }
+    fn eval_python_locals(
+        &self,
+        source: &str,
+        ctx: &otd_core::EvalContext,
+        path: &str,
+        locals: &[(&str, f64)],
+    ) -> Option<Result<otd_core::Value, String>> {
+        let mut py = self.python.try_borrow_mut().ok()?;
+        Some(py.eval_locals(source, ctx, path, locals))
+    }
     fn dat_text(&self, op_path: &str) -> Option<String> {
         dat_text_at(self.chops.graph, self.dats, op_path)
     }
