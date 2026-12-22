@@ -78,12 +78,12 @@ fn resolve_path(c: &ChopCtx, path: &str) -> Option<otd_core::NodeId> {
     }
 }
 
-fn named_last(names: &[String], samples: &[Vec<f32>], key: &str) -> Option<f32> {
+fn named_last(names: &[String], samples: &[&[f32]], key: &str) -> Option<f32> {
     let i = names.iter().position(|n| n == key)?;
     samples.get(i)?.last().copied()
 }
 
-fn smpte_from_named(names: &[String], samples: &[Vec<f32>], fps: f64, drop: bool) -> Option<Smpte> {
+fn smpte_from_named(names: &[String], samples: &[&[f32]], fps: f64, drop: bool) -> Option<Smpte> {
     let hour = named_last(names, samples, "hour")?;
     let min = named_last(names, samples, "minute").or_else(|| named_last(names, samples, "min"))?;
     let sec = named_last(names, samples, "second").or_else(|| named_last(names, samples, "sec"))?;
@@ -111,7 +111,7 @@ fn referenced_smpte(c: &ChopCtx, fps: f64, drop: bool) -> Option<Smpte> {
             return timecode::parse_timecode(cell, fps, drop);
         }
         if let Some((names, samples, _)) = cross.as_channels() {
-            return smpte_from_named(names, samples, fps, drop);
+            return smpte_from_named(names, &samples, fps, drop);
         }
     }
     let id = resolve_path(c, &c.s("timecodeop"))?;

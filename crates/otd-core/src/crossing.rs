@@ -21,7 +21,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 /// A CHOP crossing, unpacked: names, samples, sample rate.
-pub type ChannelView<'a> = (&'a [String], &'a [Vec<f32>], f64);
+pub type ChannelView<'a> = (&'a [String], Vec<&'a [f32]>, f64);
 
 /// A CHOP→DAT table that is not materialized as strings (large CHOPs stay in the channel store).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -143,7 +143,7 @@ pub enum Crossing {
     /// A CHOP: named channels, all the same length.
     Channels {
         names: Vec<String>,
-        samples: Vec<Vec<f32>>,
+        samples: Vec<std::sync::Arc<Vec<f32>>>,
         sample_rate: f64,
     },
     Points {
@@ -176,7 +176,11 @@ impl Crossing {
                 names,
                 samples,
                 sample_rate,
-            } => Some((names, samples, *sample_rate)),
+            } => Some((
+                names,
+                samples.iter().map(|s| s.as_slice()).collect(),
+                *sample_rate,
+            )),
             _ => None,
         }
     }

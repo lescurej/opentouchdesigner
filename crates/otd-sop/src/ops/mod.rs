@@ -15,7 +15,6 @@ pub mod btog;
 mod table;
 
 pub(crate) use helpers::cached_geometry_arc;
-pub(crate) use helpers::try_locked_sidecar_geometry;
 
 pub struct SopCtx<'a> {
     pub graph: &'a Graph,

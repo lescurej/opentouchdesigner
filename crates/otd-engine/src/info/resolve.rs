@@ -114,7 +114,7 @@ pub fn crossing_from_converter_param(
             let data = channels.get(src)?;
             Some(Crossing::Channels {
                 names: data.channels.iter().map(|c| c.name.clone()).collect(),
-                samples: data.channels.iter().map(|c| c.copy_samples()).collect(),
+                samples: data.channels.iter().map(|c| c.samples.clone()).collect(),
                 sample_rate: data.sample_rate,
             })
         }
@@ -123,7 +123,7 @@ pub fn crossing_from_converter_param(
             let data = channels.get(src)?;
             Some(Crossing::Channels {
                 names: data.channels.iter().map(|c| c.name.clone()).collect(),
-                samples: data.channels.iter().map(|c| c.copy_samples()).collect(),
+                samples: data.channels.iter().map(|c| c.samples.clone()).collect(),
                 sample_rate: data.sample_rate,
             })
         }
@@ -144,7 +144,7 @@ fn ltc_timecode_crossing(
             let data = channels.get(src)?;
             Some(Crossing::Channels {
                 names: data.channels.iter().map(|c| c.name.clone()).collect(),
-                samples: data.channels.iter().map(|c| c.copy_samples()).collect(),
+                samples: data.channels.iter().map(|c| c.samples.clone()).collect(),
                 sample_rate: data.sample_rate,
             })
         }
