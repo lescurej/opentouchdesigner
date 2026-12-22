@@ -199,8 +199,19 @@ impl TopEngine {
         self.chop_pixel_cache.get(&id).cloned()
     }
     pub fn poll_chop_pixel_readbacks(&mut self) {
-        while !self.chop_pixel_pending.is_empty() {
+        self.collect_chop_pixel_readbacks(false);
+    }
+
+    pub fn finish_chop_pixel_readbacks(&mut self) {
+        self.collect_chop_pixel_readbacks(true);
+    }
+
+    fn collect_chop_pixel_readbacks(&mut self, wait: bool) {
+        loop {
             let ids: Vec<NodeId> = self.chop_pixel_pending.keys().copied().collect();
+            if ids.is_empty() {
+                return;
+            }
             for id in ids {
                 let Some(mut pending) = self.chop_pixel_pending.remove(&id) else {
                     continue;
@@ -215,9 +226,10 @@ impl TopEngine {
                     Err(_) => {}
                 }
             }
-            if !self.chop_pixel_pending.is_empty() {
-                let _ = self.ctx.device.poll(wgpu::PollType::wait_indefinitely());
+            if !wait || self.chop_pixel_pending.is_empty() {
+                return;
             }
+            let _ = self.ctx.device.poll(wgpu::PollType::wait_indefinitely());
         }
     }
     pub fn schedule_chop_pixel_readbacks(&mut self, graph: &Graph) {

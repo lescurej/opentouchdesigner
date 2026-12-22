@@ -52,7 +52,7 @@ pub fn converter_param_dependencies(graph: &Graph, id: NodeId) -> Vec<NodeId> {
 pub fn crossing_from_converter_param(
     graph: &Graph,
     id: NodeId,
-    top: &TopEngine,
+    top: &mut TopEngine,
     channels: &ChannelStore,
     dats: &DatStore,
     geometry: &GeometryStore,
@@ -101,8 +101,8 @@ pub fn crossing_from_converter_param(
         }
         "toptochopCHOP" | "blobtrackCHOP" => {
             let src = path("top")?;
-            let tex = top.output(graph, src)?;
-            let (width, height, rgba) = otd_gpu::read_pixels_rgba_f32(top.context(), tex).ok()?;
+            top.want_chop_pixel_readback(src);
+            let (width, height, rgba) = top.chop_pixel_cache(src)?;
             Some(Crossing::Pixels {
                 width,
                 height,

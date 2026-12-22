@@ -44,6 +44,7 @@ impl Rig {
             .cook_frame(&self.graph, &[root], &self.time, &mut self.engines)
             .unwrap();
         self.engines.end_frame(&self.graph);
+        self.engines.top.finish_chop_pixel_readbacks();
         self.time.advance(self.time.dt);
     }
     fn chan(&self, id: NodeId, name: &str) -> Vec<f32> {
