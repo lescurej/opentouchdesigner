@@ -120,25 +120,27 @@ impl OtdApp {
         if self.perform_preview_only() || ctx.text_edit_focused() {
             return;
         }
+        let network = crate::shortcut_routing::network_owns_keyboard_focus(self, ctx);
         let inspector_keys = crate::shortcut_routing::inspector_shortcut_context(self, ctx);
+        let playbar = self.settings.enable_playbar_shortcuts
+            && ctx.memory(|m| m.focused()).is_none();
         let mut leave = false;
         let mut enter = None;
         ctx.input_mut(|i| {
             if i.modifiers.command || i.modifiers.ctrl || i.modifiers.alt {
                 return;
             }
-            if i.consume_key(egui::Modifiers::NONE, egui::Key::U) {
+            if network && i.consume_key(egui::Modifiers::NONE, egui::Key::U) {
                 leave = true;
-            } else if i.consume_key(egui::Modifiers::NONE, egui::Key::Enter)
-                || i.consume_key(egui::Modifiers::NONE, egui::Key::I)
+            } else if network
+                && (i.consume_key(egui::Modifiers::NONE, egui::Key::Enter)
+                    || i.consume_key(egui::Modifiers::NONE, egui::Key::I))
             {
                 enter = self.canvas.selected.filter(|id| {
                     self.graph.contains(*id)
                         && self.graph.node(*id).family == otd_core::Family::Comp
                 });
-            } else if self.settings.enable_playbar_shortcuts
-                && i.consume_key(egui::Modifiers::NONE, egui::Key::Space)
-            {
+            } else if playbar && i.consume_key(egui::Modifiers::NONE, egui::Key::Space) {
                 self.transport.playing = !self.transport.playing;
             } else if inspector_keys && i.consume_key(egui::Modifiers::NONE, egui::Key::P) {
                 self.show_params_panel = !self.show_params_panel;
