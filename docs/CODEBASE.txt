@@ -115,7 +115,7 @@ shows and reads what was tapped (`NodeTap` in `otd-chop/src/rt`,
 `skip_frame_chop_cook` in `otd-engine/src/audio_partition.rs`). Plan slots
 carry samples only, so channel names travel beside them in `ChannelNames`.
 Sinks stay frame-cooked, and that cook only passes the input through
-(`cook_audio_sink` in `otd-chop/src/io/audio/sinks.rs`). Sound leaves through
+(`cook_audio_sink` in `otd-chop/src/ops/shared/audio_sink.rs`). Sound leaves through
 the worker and nowhere else. A sink with input and no worker running says so
 on the node.
 
@@ -204,11 +204,11 @@ crates/otd-chop
   Role: CHOP family — samples, time slicing, audio/MIDI/OSC/DMX.
 
   ops/             one folder per operator, plus helpers
-  io/              device and network operators
+  io/              long-lived device state (sockets, threads, clips)
   rt/              audio-worker plan; wraps the same cook functions
   engine.rs        ChopEngine and ChannelStore
   data.rs          ChopData, slice length, slice times
-  anim.rs, wav/, timecode/, dmx.rs, tracking.rs, reastream.rs
+  anim.rs, wav/, timecode/, dmx.rs
 
   Tests: src/tests/ and tests/chops.rs.
 

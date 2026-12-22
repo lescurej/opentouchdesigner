@@ -129,8 +129,8 @@ cargo run -p otd-ai --example scenarios
       winit's delegate in `macos_open.rs`; macOS builds use an external event
       loop so hooks install right after `EventLoop::build()`.
 
-- [ ] **No marquee selection.** `Cmd+A` and shift-click exist; dragging a box
-      round several nodes does not.
+- [x] **No marquee selection.** Shift-drag on the canvas box-selects nodes.
+      `Cmd+A` and shift-click also exist.
 
 ## Operators that do not exist yet
 

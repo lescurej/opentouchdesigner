@@ -3,9 +3,9 @@
 //! Every parameter is one of:
 //!   * **Constant**   — a literal value the artist types
 //!   * **Expression** — re-evaluated every cook (see [`crate::expr`])
-//!   * **Export**     — driven by a CHOP channel (Phase 2; the plumbing is
-//!     here, the CHOP side is not yet built)
-//!   * **Bind**       — two-way link to another parameter (Phase 2)
+//!   * **Export**     — driven by a CHOP channel
+//!   * **Bind**       — reads another parameter; the editor migrates Bind to
+//!     a `par()` expression
 //!
 //! Modes are stored side by side rather than as an enum payload so that
 //! flipping a parameter to Expression and back doesn't discard the constant
