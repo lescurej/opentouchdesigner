@@ -7,5 +7,6 @@ mod palettes;
 mod theme;
 
 pub use chrome::apply;
+pub(crate) use chrome::fill_editors;
 pub use network::{apply_network_appearance, network, network_for_appearance};
 pub use theme::NetworkTheme;

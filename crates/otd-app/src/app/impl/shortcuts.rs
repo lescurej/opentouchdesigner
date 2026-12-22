@@ -96,6 +96,7 @@ impl OtdApp {
         if self.perform_preview_only() || ctx.text_edit_focused() {
             return;
         }
+        let inspector_keys = crate::shortcut_routing::inspector_shortcut_context(self, ctx);
         let mut leave = false;
         let mut enter = None;
         ctx.input_mut(|i| {
@@ -115,9 +116,7 @@ impl OtdApp {
                 && i.consume_key(egui::Modifiers::NONE, egui::Key::Space)
             {
                 self.transport.playing = !self.transport.playing;
-            } else if i.consume_key(egui::Modifiers::NONE, egui::Key::P)
-                && crate::shortcut_routing::inspector_shortcut_context(self, ctx)
-            {
+            } else if inspector_keys && i.consume_key(egui::Modifiers::NONE, egui::Key::P) {
                 self.show_params_panel = !self.show_params_panel;
             }
         });

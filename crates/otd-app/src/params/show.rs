@@ -14,7 +14,11 @@ use super::script_shader::{script_editor, shader_editor};
 use super::{channel_expr_snippet, format_value, migrate_legacy_modes};
 
 pub fn show(app: &mut OtdApp, ui: &mut egui::Ui) {
-    ui.set_min_width(ui.available_width().max(480.0));
+    let width = ui.available_width();
+    if width.is_finite() {
+        ui.set_min_width(width.max(280.0));
+    }
+    crate::ui_palette::fill_editors(ui);
     let Some(id) = app.canvas.selected.filter(|s| app.graph.contains(*s)) else {
         return;
     };

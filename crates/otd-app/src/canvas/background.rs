@@ -13,7 +13,7 @@ pub(crate) fn draw_viewer_backdrops(app: &mut OtdApp, ui: &mut egui::Ui, canvas:
         return;
     }
     let theme = crate::ui_palette::network_for_appearance(
-        app.settings.ui_palette,
+        app.effective_settings().ui_palette,
         ui.style().visuals.dark_mode,
     );
     let zoom = app.canvas.view.zoom;

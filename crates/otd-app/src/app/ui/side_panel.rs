@@ -7,9 +7,12 @@ impl OtdApp {
         }
         let resp = egui::Panel::right("params")
             .default_size(400.0)
+            .min_size(280.0)
+            .max_size(720.0)
             .resizable(true)
             .show(ui, |ui| {
                 egui::ScrollArea::vertical().show(ui, |ui| {
+                    crate::ui_palette::fill_editors(ui);
                     crate::params::show(self, ui);
                 });
             });

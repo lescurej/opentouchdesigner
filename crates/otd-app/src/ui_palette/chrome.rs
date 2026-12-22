@@ -7,6 +7,7 @@ use super::helpers::rgb;
 use super::network::network_for_appearance;
 
 /// Whether chrome and palette tints should use dark [`Visuals`].
+#[allow(dead_code)]
 pub fn effective_dark(
     preference: UiTheme,
     palette: UiPalette,
@@ -27,20 +28,43 @@ pub fn effective_dark(
     }
 }
 
-pub fn apply(ctx: &Context, palette: UiPalette, theme: UiTheme, system_theme: Option<Theme>) {
+pub fn apply(ctx: &Context, palette: UiPalette, theme: UiTheme, _system_theme: Option<Theme>) {
     if palette == UiPalette::Paper {
         ctx.set_theme(ThemePreference::Light);
     } else {
         ctx.set_theme(theme.to_egui());
     }
-    let dark = effective_dark(theme, palette, system_theme, ctx.theme());
-    let mut visuals = if dark {
-        Visuals::dark()
-    } else {
-        Visuals::light()
-    };
-    tint_visuals(palette, &mut visuals);
-    ctx.set_visuals(visuals);
+    let mut dark = Visuals::dark();
+    let mut light = Visuals::light();
+    tint_visuals(palette, &mut dark);
+    tint_visuals(palette, &mut light);
+    ctx.set_visuals_of(Theme::Dark, dark);
+    ctx.set_visuals_of(Theme::Light, light);
+    apply_metrics(ctx);
+}
+
+pub(crate) fn fill_editors(ui: &mut egui::Ui) {
+    let w = ui.available_width();
+    if w.is_finite() && w > 1.0 {
+        ui.spacing_mut().slider_width = w;
+        ui.spacing_mut().text_edit_width = w;
+    }
+}
+
+fn apply_metrics(ctx: &Context) {
+    ctx.all_styles_mut(|style| {
+        style.spacing.item_spacing = egui::vec2(10.0, 8.0);
+        style.spacing.window_margin = egui::Margin::same(10);
+        style.spacing.button_padding = egui::vec2(10.0, 5.0);
+        style.spacing.indent = 20.0;
+        style.spacing.text_edit_width = f32::INFINITY;
+        style.spacing.icon_width = 15.0;
+        style.spacing.icon_width_inner = 7.0;
+        style.spacing.icon_spacing = 10.0;
+        style.spacing.indent_ends_with_horizontal_line = true;
+        style.visuals.window_corner_radius = egui::CornerRadius::same(2);
+        style.visuals.menu_corner_radius = egui::CornerRadius::same(2);
+    });
 }
 
 fn tint_visuals(palette: UiPalette, v: &mut Visuals) {

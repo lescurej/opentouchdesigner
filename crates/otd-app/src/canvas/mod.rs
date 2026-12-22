@@ -39,7 +39,7 @@ use otd_core::NodeId;
 use crate::app::OtdApp;
 
 use background::draw_viewer_backdrops;
-use empty::empty_hint;
+// use empty::empty_hint;
 use grid::draw_grid;
 use input::{
     draw_marquee, finish_background_click, finish_marquee, handle_canvas_scroll, handle_keys,
@@ -121,9 +121,9 @@ pub fn show(app: &mut OtdApp, ui: &mut egui::Ui) {
             draw_pending_wire(app, ui, origin, &node_rects);
             draw_param_drop_highlight(app, ui, &node_rects);
             draw_marquee(app, ui);
-            if nodes.is_empty() {
-                empty_hint(app, ui, rect);
-            }
+            // if nodes.is_empty() {
+            //     empty_hint(app, ui, rect);
+            // }
             finish_node_drop(app, ui, &node_rects);
             finish_wire(app, ui, &node_rects);
             finish_marquee(app, ui, &node_rects);

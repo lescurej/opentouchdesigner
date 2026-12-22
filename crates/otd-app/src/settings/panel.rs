@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use super::{StartupMode, UiTheme, theme_label};
+use super::{StartupMode, UiPalette, UiTheme, theme_label};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Page {
@@ -8,10 +8,15 @@ enum Page {
     Editor,
     Timeline,
     Appearance,
+    Egui,
 }
 
 fn page_id() -> egui::Id {
     egui::Id::new("otd_settings_page")
+}
+
+fn preview_id() -> egui::Id {
+    egui::Id::new("otd_settings_chrome_preview")
 }
 
 pub fn show(app: &mut crate::app::OtdApp, ctx: &egui::Context) {
@@ -29,11 +34,13 @@ pub fn show(app: &mut crate::app::OtdApp, ctx: &egui::Context) {
     let mut commit = false;
     let mut dismiss = false;
     let mut browse_startup = false;
+    let mut preview_key = (draft.ui_palette, draft.ui_theme);
     let mut page = ctx.data(|d| d.get_temp(page_id()).unwrap_or(Page::Startup));
     egui::Window::new("Settings")
         .open(&mut app.show_settings)
         .default_width(520.0)
         .show(ctx, |ui| {
+            crate::ui_palette::fill_editors(ui);
             ui.label(
                 egui::RichText::new(
                     "Editor preferences — saved for this user, not in the project.",
@@ -47,6 +54,7 @@ pub fn show(app: &mut crate::app::OtdApp, ctx: &egui::Context) {
                 ui.selectable_value(&mut page, Page::Editor, "Editor");
                 ui.selectable_value(&mut page, Page::Timeline, "Timeline");
                 ui.selectable_value(&mut page, Page::Appearance, "Appearance");
+                ui.selectable_value(&mut page, Page::Egui, "egui");
             });
             ui.separator();
 
@@ -55,6 +63,7 @@ pub fn show(app: &mut crate::app::OtdApp, ctx: &egui::Context) {
                 Page::Editor => editor_page(ui, draft),
                 Page::Timeline => timeline_page(ui, draft),
                 Page::Appearance => appearance_page(ui, draft),
+                Page::Egui => egui_page(ui),
             }
 
             ui.separator();
@@ -67,8 +76,17 @@ pub fn show(app: &mut crate::app::OtdApp, ctx: &egui::Context) {
                     dismiss = true;
                 }
             });
+            preview_key = (draft.ui_palette, draft.ui_theme);
         });
     ctx.data_mut(|d| d.insert_temp(page_id(), page));
+    if app.show_settings {
+        let prev = ctx.data(|d| d.get_temp(preview_id()));
+        if prev != Some(preview_key) {
+            crate::ui_palette::apply(ctx, preview_key.0, preview_key.1, None);
+            ctx.data_mut(|d| d.insert_temp(preview_id(), preview_key));
+            ctx.request_repaint();
+        }
+    }
     if browse_startup {
         let dialog = rfd::AsyncFileDialog::new().add_filter("OpenTouchDesigner project", &["otd"]);
         crate::app::file_dialog::request(
@@ -81,9 +99,16 @@ pub fn show(app: &mut crate::app::OtdApp, ctx: &egui::Context) {
     if commit {
         if let Some(mut saved) = app.settings_draft.take() {
             saved.normalize_loop_range();
+            let chrome = saved.ui_theme != app.settings.ui_theme
+                || saved.ui_palette != app.settings.ui_palette;
             app.settings = saved;
+            if chrome {
+                app.apply_settings(ctx);
+            } else {
+                app.show_perf = app.settings.show_node_cook_time;
+                app.document.history.set_limit(app.settings.undo_limit);
+            }
         }
-        app.apply_settings(ctx);
         if let Err(e) = app.settings.save() {
             app.document.status = format!("Settings save failed: {e}");
         } else {
@@ -91,8 +116,14 @@ pub fn show(app: &mut crate::app::OtdApp, ctx: &egui::Context) {
         }
         app.show_settings = false;
     } else if dismiss || !app.show_settings {
+        let painted = ctx.data(|d| d.get_temp::<(UiPalette, UiTheme)>(preview_id()));
+        let committed = (app.settings.ui_palette, app.settings.ui_theme);
         app.show_settings = false;
         app.settings_draft = None;
+        ctx.data_mut(|d| d.remove::<(UiPalette, UiTheme)>(preview_id()));
+        if painted.is_some() && painted != Some(committed) {
+            app.apply_settings(ctx);
+        }
     }
 }
 
@@ -253,6 +284,28 @@ fn appearance_page(ui: &mut egui::Ui, draft: &mut super::AppSettings) {
                 }
             });
     });
+}
+
+fn egui_page(ui: &mut egui::Ui) {
+    ui.label(
+        egui::RichText::new("Live. Same controls as the egui demo.")
+            .weak()
+            .small(),
+    );
+    ui.add_space(4.0);
+    egui::ScrollArea::vertical()
+        .id_salt("otd_settings_egui")
+        .max_height(560.0)
+        .auto_shrink([false, false])
+        .show(ui, |ui| {
+            let width = ui.available_width();
+            if width.is_finite() {
+                ui.set_min_width(width.max(280.0));
+            }
+            crate::ui_palette::fill_editors(ui);
+            let ctx = ui.ctx().clone();
+            ctx.settings_ui(ui);
+        });
 }
 
 pub(crate) fn startup_mode_label(mode: StartupMode) -> &'static str {
