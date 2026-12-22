@@ -371,6 +371,44 @@ impl TopEngine {
                 nearest,
                 format,
             });
+            let passes = node
+                .param("isfpasses")
+                .map(|p| p.eval(eval).as_i64())
+                .unwrap_or(1)
+                .max(1) as usize;
+            if ran.is_ok() && passes > 1 {
+                if let Some(key) = pipeline_key.clone() {
+                    let (source, is_glsl) = ops::shader_source(node, eval);
+                    let mut prev = out.clone();
+                    for pass_i in 1..passes {
+                        let rewritten = source.replace(
+                            "#define PASSINDEX 0",
+                            &format!("#define PASSINDEX {pass_i}"),
+                        );
+                        let pass_key = self
+                            .user_pipeline(&rewritten, is_glsl, format)
+                            .unwrap_or_else(|_| key.clone());
+                        let scratch = self.pool.acquire(&self.ctx.device, width, height, format);
+                        let scratch_view = scratch.view.clone();
+                        let buf = self.write_uniform(id, pass_i, base);
+                        let last = pass_i + 1 == passes;
+                        let _ = self.run_pass(Pass {
+                            label: path,
+                            pipeline: PipelineRef::Key(&pass_key),
+                            target: if last { &out } else { &scratch_view },
+                            uniform: &buf,
+                            in0: &prev,
+                            in1: &in1,
+                            nearest,
+                            format,
+                        });
+                        if !last {
+                            prev = scratch_view;
+                        }
+                        self.scratch.push(scratch);
+                    }
+                }
+            }
             self.table_override = None;
             ran
         }

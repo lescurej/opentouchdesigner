@@ -232,7 +232,11 @@ void main() { gl_FragColor = vec4(float(mode)); }"#;
             "PASSES": [ { "TARGET": "a" }, { } ]
         }*/
 void main() {}"#;
-        assert_eq!(import(src).unwrap_err(), IsfError::MultiPass);
+        let imported = import(src).unwrap();
+        assert_eq!(
+            imported.params.get("isfpasses").map(|p| p.value.as_i64()),
+            Some(2)
+        );
     }
 
     /// Compile what the importer produced, the way the node would.

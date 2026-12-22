@@ -164,16 +164,20 @@ pub fn import(source: &str) -> Result<Isf, IsfError> {
     let header: serde_json::Value =
         serde_json::from_str(header_text).map_err(|e| IsfError::BadJson(e.to_string()))?;
 
-    if header
+    let passes = header
         .get("PASSES")
         .and_then(|p| p.as_array())
-        .map(|p| p.len() > 1)
-        .unwrap_or(false)
-    {
-        return Err(IsfError::MultiPass);
-    }
+        .map(|p| p.len())
+        .unwrap_or(1)
+        .max(1);
 
     let mut params = IndexMap::new();
+    if passes > 1 {
+        params.insert(
+            "isfpasses".into(),
+            Param::int(passes as i64).with_label("ISF Passes"),
+        );
+    }
     let mut inputs = Vec::new();
     let mut image_count = 0usize;
 
@@ -239,7 +243,7 @@ pub fn import(source: &str) -> Result<Isf, IsfError> {
                         IsfKind::Point2d,
                     )
                 }
-                "image" => {
+                "image" | "audio" | "audioFFT" => {
                     image_count += 1;
                     (Param::str(""), IsfKind::Image)
                 }
@@ -320,6 +324,9 @@ pub fn apply(graph: &mut Graph, id: NodeId, isf: &Isf) {
 
     let _ = graph.set_param(id, "language", Value::Str("glsl".into()));
     let _ = graph.set_param(id, "source", Value::Str(isf.source.clone()));
+    if let Some(passes) = isf.params.get("isfpasses") {
+        graph.add_custom_param(id, "isfpasses", passes.clone());
+    }
     for (key, param) in &isf.params {
         graph.add_custom_param(id, key, param.clone());
     }
