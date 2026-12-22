@@ -27,7 +27,10 @@ impl OtdApp {
     }
 
     pub(crate) fn create_operator_tab_key(&mut self, ctx: &egui::Context) {
-        if self.perform_preview_only() || ctx.text_edit_focused() {
+        if self.perform_preview_only()
+            || ctx.text_edit_focused()
+            || !crate::shortcut_routing::network_owns_keyboard_focus(self, ctx)
+        {
             return;
         }
         let tab = ctx.input(|i| i.key_pressed(egui::Key::Tab) && !i.modifiers.any());
