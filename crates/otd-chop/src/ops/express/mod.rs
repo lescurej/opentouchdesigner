@@ -40,8 +40,28 @@ pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
         if name.trim().is_empty() {
             name = format!("chan{i}");
         }
-        let v = eval_expr(c, &expr);
-        channels.push(Channel::constant(name, v, n));
+        let mut samples = Vec::with_capacity(n);
+        for s in 0..n {
+            let input_val = input
+                .channels
+                .first()
+                .and_then(|ch| ch.as_slice().get(s).copied())
+                .unwrap_or(0.0);
+            let cooked = expr.replace("me.inputVal", &input_val.to_string());
+            let mut v = eval_expr(c, &cooked);
+            if c.b("limitexpr") {
+                if let Some(ch) = input.channels.first() {
+                    let slice = ch.as_slice();
+                    if !slice.is_empty() {
+                        let lo = slice.iter().copied().fold(f32::INFINITY, f32::min);
+                        let hi = slice.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+                        v = v.clamp(lo, hi);
+                    }
+                }
+            }
+            samples.push(v);
+        }
+        channels.push(Channel::new(name, samples));
     }
     if channels.is_empty() {
         return input;
@@ -55,7 +75,7 @@ fn eval_expr(c: &ChopCtx, expr: &str) -> f32 {
     };
     match src.eval_python(expr, c.eval, c.path) {
         Some(Ok(v)) => v.as_f32(),
-        _ => 0.0,
+        _ => expr.parse().unwrap_or(0.0),
     }
 }
 
