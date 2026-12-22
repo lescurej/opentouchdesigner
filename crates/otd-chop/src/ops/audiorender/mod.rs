@@ -15,49 +15,72 @@ pub(crate) fn params() -> IndexMap<String, Param> {
     }
 }
 
-fn object_tx(c: &ChopCtx, key: &str) -> f32 {
+fn object_xyz(c: &ChopCtx, key: &str) -> [f32; 3] {
     let Some(id) = resolve_op_path(c, &c.s(key)) else {
-        return 0.0;
+        return [0.0; 3];
     };
     let node = c.graph.node(id);
-    node.param("tx")
-        .or_else(|| node.param("translate"))
-        .map(|p| {
-            if matches!(p.value, otd_core::Value::Float(_) | otd_core::Value::Int(_)) {
-                p.eval(c.eval).as_f32()
-            } else {
-                p.eval(c.eval).as_vec4_f32()[0]
-            }
-        })
-        .unwrap_or(0.0)
+    let axis = |name: &str, fallback: &str, idx: usize| {
+        node.param(name)
+            .or_else(|| node.param(fallback))
+            .map(|p| {
+                if matches!(p.value, otd_core::Value::Float(_) | otd_core::Value::Int(_)) {
+                    p.eval(c.eval).as_f32()
+                } else {
+                    p.eval(c.eval).as_vec4_f32()[idx]
+                }
+            })
+            .unwrap_or(0.0)
+    };
+    [
+        axis("tx", "translate", 0),
+        axis("ty", "translate", 1),
+        axis("tz", "translate", 2),
+    ]
 }
 
 pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
     let input = c.input(0);
-    let listener = object_tx(c, "listenerobject");
-    let source = object_tx(c, "source0object");
-    let pan = ((source - listener) / 10.0).clamp(-1.0, 1.0);
-    let left_g = ((1.0 - pan) * 0.5).sqrt();
-    let right_g = ((1.0 + pan) * 0.5).sqrt();
+    let listener = object_xyz(c, "listenerobject");
+    let source = object_xyz(c, "source0object");
+    let dx = source[0] - listener[0];
+    let dy = source[1] - listener[1];
+    let dz = source[2] - listener[2];
+    let dist = (dx * dx + dy * dy + dz * dz).sqrt();
+    let atten = 1.0 / (1.0 + dist / 10.0);
+    let pan = (dx / 10.0).clamp(-1.0, 1.0);
+    let left_g = ((1.0 - pan) * 0.5).sqrt() * atten;
+    let right_g = ((1.0 + pan) * 0.5).sqrt() * atten;
+    let rear = ((-dz / 10.0).clamp(0.0, 1.0) * 0.5 + 0.5) * atten;
     let format = c.s("outputformat");
-    let src = input
+    let n = input
         .channels
         .first()
-        .map(|ch| ch.as_slice().to_vec())
-        .unwrap_or_else(|| vec![0.0]);
+        .map(|ch| ch.as_slice().len())
+        .unwrap_or(1)
+        .max(1);
+    let mix = |gain: f32| -> Vec<f32> {
+        (0..n)
+            .map(|i| {
+                let mut s = 0.0;
+                for ch in &input.channels {
+                    s += ch.as_slice().get(i).copied().unwrap_or(0.0);
+                }
+                s * gain
+            })
+            .collect()
+    };
     let mut channels = vec![
-        Channel::new("left", src.iter().map(|s| s * left_g).collect()),
-        Channel::new("right", src.iter().map(|s| s * right_g).collect()),
+        Channel::new("left", mix(left_g)),
+        Channel::new("right", mix(right_g)),
     ];
     if format != "stereo" {
-        channels.push(Channel::new("leftrear", src.iter().map(|s| s * left_g * 0.5).collect()));
-        channels.push(Channel::new(
-            "rightrear",
-            src.iter().map(|s| s * right_g * 0.5).collect(),
-        ));
+        channels.push(Channel::new("leftrear", mix(left_g * rear)));
+        channels.push(Channel::new("rightrear", mix(right_g * rear)));
     }
     if format == "surround" {
-        channels.push(Channel::constant("center", 0.0, src.len().max(1)));
+        let center = (1.0 - pan.abs()) * atten;
+        channels.push(Channel::new("center", mix(center)));
     }
     ChopData::new(channels, input.sample_rate, input.time_sliced)
 }
