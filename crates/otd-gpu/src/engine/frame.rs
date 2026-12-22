@@ -93,58 +93,33 @@ impl TopEngine {
         let Some(tex) = self.nodes.get(id).and_then(|n| n.output.as_ref()) else {
             return;
         };
-        if matches!(job, PendingRecord::Stream(_)) {
-            match crate::start_read_pixels_rgba_f32(&self.ctx, tex) {
-                Ok(readback) => self.pending_captures.push(super::PendingCapture {
-                    job,
-                    readback,
-                    width: tex.key.width,
-                    height: tex.key.height,
-                }),
-                Err(e) => {
-                    self.set_node_status(id, Some(format!("could not read the frame back: {e}")));
-                }
-            }
-            return;
-        }
-        let pixels = match crate::read_pixels_rgba8(&self.ctx, tex) {
-            Ok((_, _, px)) => px,
+        match crate::start_read_pixels_rgba_f32(&self.ctx, tex) {
+            Ok(readback) => self.pending_captures.push(super::PendingCapture {
+                job,
+                readback,
+                width: tex.key.width,
+                height: tex.key.height,
+            }),
             Err(e) => {
                 self.set_node_status(id, Some(format!("could not read the frame back: {e}")));
-                return;
-            }
-        };
-        match job {
-            PendingRecord::Stream(_) => {}
-            PendingRecord::Still {
-                id,
-                path,
-                image_type,
-            } => {
-                match record::write_still(
-                    &path,
-                    tex.key.width,
-                    tex.key.height,
-                    &pixels,
-                    &image_type,
-                ) {
-                    Ok(()) => {
-                        let count = self.movie_out_stills.get(id).copied().unwrap_or(0) + 1;
-                        self.movie_out_stills.insert(id, count);
-                        if let Some(n) = self.movie_out_seq.get_mut(id) {
-                            *n += 1;
-                        }
-                    }
-                    Err(e) => {
-                        self.set_node_status(id, Some(e));
-                    }
-                }
             }
         }
     }
 
+    pub fn finish_movie_captures(&mut self) {
+        self.collect_movie_captures(true);
+    }
+
     fn finish_ready_captures(&mut self) {
+        self.collect_movie_captures(false);
+    }
+
+    fn collect_movie_captures(&mut self, wait: bool) {
+        loop {
         let pending = std::mem::take(&mut self.pending_captures);
+        if pending.is_empty() {
+            return;
+        }
         for mut cap in pending {
             match crate::poll_pixel_readback(&self.ctx, &mut cap.readback) {
                 Ok(Some((_, _, floats))) => {
@@ -152,21 +127,51 @@ impl TopEngine {
                         .into_iter()
                         .map(|v| (v.clamp(0.0, 1.0) * 255.0 + 0.5) as u8)
                         .collect();
-                    if let PendingRecord::Stream(id) = cap.job {
-                        if let Some(recorder) = self.recorders.get(id) {
-                            if cap.width == recorder.width && cap.height == recorder.height {
-                                recorder.push(pixels);
+                    match cap.job {
+                        PendingRecord::Stream(id) => {
+                            if let Some(recorder) = self.recorders.get(id) {
+                                if cap.width == recorder.width && cap.height == recorder.height {
+                                    recorder.push(pixels);
+                                }
                             }
                         }
+                        PendingRecord::Still {
+                            id,
+                            path,
+                            image_type,
+                        } => match record::write_still(
+                            &path,
+                            cap.width,
+                            cap.height,
+                            &pixels,
+                            &image_type,
+                        ) {
+                            Ok(()) => {
+                                let count = self.movie_out_stills.get(id).copied().unwrap_or(0) + 1;
+                                self.movie_out_stills.insert(id, count);
+                                if let Some(n) = self.movie_out_seq.get_mut(id) {
+                                    *n += 1;
+                                }
+                            }
+                            Err(e) => {
+                                self.set_node_status(id, Some(e));
+                            }
+                        },
                     }
                 }
                 Ok(None) => self.pending_captures.push(cap),
                 Err(e) => {
-                    if let PendingRecord::Stream(id) = cap.job {
-                        self.set_node_status(id, Some(format!("could not read the frame back: {e}")));
-                    }
+                    let id = match cap.job {
+                        PendingRecord::Stream(id) | PendingRecord::Still { id, .. } => id,
+                    };
+                    self.set_node_status(id, Some(format!("could not read the frame back: {e}")));
                 }
             }
+        }
+        if !wait || self.pending_captures.is_empty() {
+            return;
+        }
+        let _ = self.ctx.device.poll(wgpu::PollType::wait_indefinitely());
         }
     }
 

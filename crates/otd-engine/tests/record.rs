@@ -58,6 +58,7 @@ impl Rig {
                 .cook_frame(&self.graph, &[root], &self.time, &mut self.engines)
                 .unwrap();
             self.engines.end_frame(&self.graph);
+            self.engines.top.finish_movie_captures();
             self.time.advance(self.time.dt);
         }
     }
