@@ -3,8 +3,29 @@
 use crate::{Geometry, Point, Topology};
 
 /// Build viewer / render mesh for a Geo Text COMP from evaluated parameters.
-pub fn cook_geometry(text: &str, scale: f32) -> Geometry {
-    placeholder_geometry(text, scale)
+pub fn cook_geometry(text: &str, scale: f32, aligny: &str) -> Geometry {
+    let mut geo = placeholder_geometry(text, scale);
+    if geo.points.is_empty() {
+        return geo;
+    }
+    let mut min_y = f32::INFINITY;
+    let mut max_y = f32::NEG_INFINITY;
+    for p in &geo.points {
+        min_y = min_y.min(p.position[1]);
+        max_y = max_y.max(p.position[1]);
+    }
+    let dy = match aligny {
+        "bottom" => -min_y,
+        "top" => -max_y,
+        "center" => -(min_y + max_y) * 0.5,
+        _ => 0.0,
+    };
+    if dy != 0.0 {
+        for p in &mut geo.points {
+            p.position[1] += dy;
+        }
+    }
+    geo
 }
 
 /// A horizontal row of boxes, one per non-space character — enough to place and light 3D text.

@@ -23,7 +23,7 @@ pub(crate) fn dependencies(graph: &Graph, node: &Node) -> Vec<NodeId> {
     let mut stack = vec![start];
     while let Some(cur) = stack.pop() {
         let Some(n) = graph.get(cur) else { continue };
-        if n.op_type == crate::scene::GEOMETRY {
+        if n.op_type == crate::scene::GEOMETRY || n.op_type == "geotextCOMP" {
             found.push(cur);
             continue;
         }

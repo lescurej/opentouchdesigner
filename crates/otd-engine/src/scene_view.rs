@@ -12,9 +12,15 @@ pub(crate) struct SceneView<'a> {
 
 impl otd_gpu::scene::Scene for SceneView<'_> {
     fn geometry(&self, path: &str) -> Option<&Geometry> {
-        // Resolving means a path can name a component and get the geometry
-        // its Out operator produces.
-        let id = self.graph.resolve_output(self.graph.find(path)?)?;
+        let id = self.graph.find(path)?;
+        if self
+            .graph
+            .get(id)
+            .is_some_and(|n| n.op_type == "geotextCOMP")
+        {
+            return self.geometry.get(id);
+        }
+        let id = self.graph.resolve_output(id)?;
         self.geometry.get(id)
     }
 

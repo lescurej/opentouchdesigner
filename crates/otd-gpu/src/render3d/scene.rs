@@ -64,9 +64,8 @@ pub(crate) fn collect_items(
     let mut stack = vec![start];
     while let Some(id) = stack.pop() {
         let Some(node) = graph.get(id) else { continue };
-        if node.op_type == scene::GEOMETRY {
+        if node.op_type == scene::GEOMETRY || node.op_type == "geotextCOMP" {
             geometries.push(id);
-            // A Geometry component's children are its own business.
             continue;
         }
         stack.extend(node.children.iter().copied());
@@ -78,7 +77,12 @@ pub(crate) fn collect_items(
         .into_iter()
         .filter_map(|id| {
             let node = graph.get(id)?;
-            let sop_path = scene::s(node, ctx, "sop");
+            let geotext = node.op_type == "geotextCOMP";
+            let sop_path = if geotext {
+                graph.path(id)
+            } else {
+                scene::s(node, ctx, "sop")
+            };
             let geometry = scene.geometry(sop_path.trim())?.clone();
             if geometry.is_empty() {
                 return None;
@@ -89,13 +93,32 @@ pub(crate) fn collect_items(
             } else {
                 geometry
             };
+            let translate = if geotext {
+                [
+                    scene::f(node, ctx, "tx"),
+                    scene::f(node, ctx, "ty"),
+                    scene::f(node, ctx, "tz"),
+                ]
+            } else {
+                scene::v3(node, ctx, "translate")
+            };
+            let rotate = if geotext {
+                [
+                    scene::f(node, ctx, "rx"),
+                    scene::f(node, ctx, "ry"),
+                    scene::f(node, ctx, "rz"),
+                ]
+            } else {
+                scene::v3(node, ctx, "rotate")
+            };
+            let scale = if geotext {
+                [1.0, 1.0, 1.0]
+            } else {
+                scene::v3(node, ctx, "scale")
+            };
             Some(DrawItem {
                 geometry,
-                model: math::trs(
-                    scene::v3(node, ctx, "translate"),
-                    scene::v3(node, ctx, "rotate"),
-                    scene::v3(node, ctx, "scale"),
-                ),
+                model: math::trs(translate, rotate, scale),
                 instances: scene::instances(node, ctx, scene),
                 base_color: surface.base_color,
                 material: surface.material,

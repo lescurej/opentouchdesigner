@@ -324,7 +324,14 @@ impl Cooker for Engines {
                     .param("scale")
                     .map(|p| p.eval(&eval).as_f64())
                     .unwrap_or(1.0) as f32;
-                geometry.insert(id, otd_sop::geotext::cook_geometry(&text, scale));
+                let aligny = node
+                    .param("aligny")
+                    .map(|p| p.eval(&eval).as_str())
+                    .unwrap_or_else(|| "baseline".into());
+                geometry.insert(
+                    id,
+                    otd_sop::geotext::cook_geometry(&text, scale, &aligny),
+                );
                 Ok(otd_core::CookOutput::Updated)
             }
             // COMPs hold sub-networks; the other families are later phases.
