@@ -13,7 +13,7 @@ pub(crate) fn params() -> IndexMap<String, Param> {
 }
 
 pub(crate) fn cook(c: &mut SopCtx) -> Geometry {
-    let mut geo = c.input(0);
+    let mut geo = c.input(0).clone();
     geo.mat_path = c.s("mat");
     geo
 }

@@ -40,17 +40,17 @@ pub(crate) fn cook(c: &mut SopCtx) -> Geometry {
     let a = c.input(0);
     let b = c.input(1);
     if a.is_empty() {
-        return b;
+        return b.clone();
     }
     if b.is_empty() {
-        return a;
+        return a.clone();
     }
 
     let t = c.f("blend").clamp(0.0, 1.0);
     let stretch = c.menu("match") == 0;
     let attributes = c.b("attributes");
 
-    let mut out = a;
+    let mut out = a.clone();
     let n_b = b.points.len();
     let n_a = out.points.len();
 

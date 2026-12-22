@@ -6,7 +6,7 @@ use super::helpers::params_missing;
 use super::{SopCtx, SopSpec, spec as sop_spec};
 
 pub(crate) fn cook(c: &mut SopCtx) -> Geometry {
-    c.input(0)
+    c.input(0).clone()
 }
 pub const TYPE_NAME: &str = "otd_core::MISSING_SOP";
 

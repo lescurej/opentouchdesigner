@@ -27,6 +27,8 @@ pub fn register_all(registry: &mut otd_core::OpRegistry) {
     ops::register_all(registry);
 }
 
+use std::sync::Arc;
+
 use otd_core::{CookContext, CookError, Cooker, EvalContext, Family, Graph, NodeId};
 use slotmap::SecondaryMap;
 
@@ -212,7 +214,7 @@ impl Geometry {
 /// Every SOP's most recent output.
 #[derive(Default)]
 pub struct GeometryStore {
-    data: SecondaryMap<NodeId, Geometry>,
+    data: SecondaryMap<NodeId, Arc<Geometry>>,
 }
 
 impl GeometryStore {
@@ -220,10 +222,13 @@ impl GeometryStore {
         Self::default()
     }
     pub fn get(&self, id: NodeId) -> Option<&Geometry> {
-        self.data.get(id)
+        self.data.get(id).map(|g| g.as_ref())
+    }
+    pub fn get_arc(&self, id: NodeId) -> Option<Arc<Geometry>> {
+        self.data.get(id).cloned()
     }
     pub fn insert(&mut self, id: NodeId, geo: Geometry) {
-        self.data.insert(id, geo);
+        self.data.insert(id, Arc::new(geo));
     }
     pub fn remove(&mut self, id: NodeId) {
         self.data.remove(id);
@@ -266,13 +271,12 @@ impl SopEngine {
         let spec = ops::spec_for(&node.op_type)
             .ok_or_else(|| CookError::op(&path, format!("unknown SOP `{}`", node.op_type)))?;
 
-        let inputs: Vec<Geometry> = node
+        let inputs: Vec<Arc<Geometry>> = node
             .inputs
             .iter()
             .map(|slot| {
-                slot.and_then(|src| store.get(src))
-                    .cloned()
-                    .unwrap_or_default()
+                slot.and_then(|src| store.get_arc(src))
+                    .unwrap_or_else(|| Arc::new(Geometry::default()))
             })
             .collect();
 

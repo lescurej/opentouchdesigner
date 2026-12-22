@@ -20,7 +20,7 @@ pub struct SopCtx<'a> {
     pub graph: &'a Graph,
     pub node: &'a Node,
     pub eval: &'a EvalContext<'a>,
-    pub inputs: Vec<Geometry>,
+    pub inputs: Vec<std::sync::Arc<Geometry>>,
 }
 
 impl SopCtx<'_> {
@@ -56,8 +56,12 @@ impl SopCtx<'_> {
         let chosen = p.eval(self.eval).as_str();
         p.menu_index(&chosen)
     }
-    fn input(&self, i: usize) -> Geometry {
-        self.inputs.get(i).cloned().unwrap_or_default()
+    fn input(&self, i: usize) -> &Geometry {
+        static EMPTY: std::sync::OnceLock<Geometry> = std::sync::OnceLock::new();
+        self.inputs
+            .get(i)
+            .map(|g| g.as_ref())
+            .unwrap_or_else(|| EMPTY.get_or_init(Geometry::default))
     }
     fn resolve_file(&self, key: &str) -> std::path::PathBuf {
         self.graph.resolve_external(&self.s(key))

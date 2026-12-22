@@ -20,7 +20,7 @@ pub(crate) fn params() -> IndexMap<String, Param> {
 pub(crate) fn cook(c: &mut SopCtx) -> Geometry {
     let g = c.input(0);
     if g.topology != Topology::Triangles {
-        return g;
+        return g.clone();
     }
     let idx: Vec<u32> = if g.indices.is_empty() {
         (0..g.points.len() as u32).collect()

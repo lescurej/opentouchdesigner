@@ -23,7 +23,7 @@ pub(crate) fn cook(c: &mut SopCtx) -> Geometry {
     }
     let mut geo = load_geometry_path(&path);
     if c.b("mergeinput") {
-        geo = geo.merged(&c.input(0));
+        geo = geo.merged(c.input(0));
     }
     geo
 }
