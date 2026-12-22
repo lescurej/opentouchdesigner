@@ -24,6 +24,19 @@ impl otd_gpu::scene::Scene for SceneView<'_> {
         self.geometry.get(id)
     }
 
+    fn geometry_arc(&self, path: &str) -> Option<std::sync::Arc<Geometry>> {
+        let id = self.graph.find(path)?;
+        if self
+            .graph
+            .get(id)
+            .is_some_and(|n| n.op_type == "geotextCOMP")
+        {
+            return self.geometry.get_arc(id);
+        }
+        let id = self.graph.resolve_output(id)?;
+        self.geometry.get_arc(id)
+    }
+
     fn channels(&self, path: &str) -> Option<Vec<(String, Vec<f32>)>> {
         let id = self.graph.resolve_output(self.graph.find(path)?)?;
         let data = self.channels.get(id)?;

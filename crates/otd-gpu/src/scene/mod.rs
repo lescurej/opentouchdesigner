@@ -22,6 +22,9 @@ use otd_sop::Geometry;
 pub trait Scene {
     /// The geometry a SOP (or a component wrapping one) is presenting.
     fn geometry(&self, path: &str) -> Option<&Geometry>;
+    fn geometry_arc(&self, path: &str) -> Option<std::sync::Arc<Geometry>> {
+        self.geometry(path).map(|g| std::sync::Arc::new(g.clone()))
+    }
     /// A CHOP's channels, by name, with all their samples.
     fn channels(&self, path: &str) -> Option<Vec<(String, Vec<f32>)>>;
 }

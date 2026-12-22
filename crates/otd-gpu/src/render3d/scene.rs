@@ -82,13 +82,13 @@ pub(crate) fn collect_items(
             } else {
                 scene::s(node, ctx, "sop")
             };
-            let geometry = scene.geometry(sop_path.trim())?.clone();
+            let geometry = scene.geometry_arc(sop_path.trim())?;
             if geometry.is_empty() {
                 return None;
             }
             let surface = material_of(graph, &scene::s(node, ctx, "material"), ctx);
             let geometry = if surface.shading == scene::Shading::PointSprite {
-                billboards(&geometry)
+                std::sync::Arc::new(billboards(&geometry))
             } else {
                 geometry
             };

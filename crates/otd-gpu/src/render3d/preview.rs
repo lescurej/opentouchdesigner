@@ -191,7 +191,7 @@ pub fn describe_sop_preview(
     };
 
     let item = DrawItem {
-        geometry: geo.clone(),
+        geometry: std::sync::Arc::new(geo.clone()),
         model: math::IDENTITY,
         instances: vec![scene::Instance::default()],
         base_color: [1.0, 1.0, 1.0, 1.0],
@@ -204,7 +204,7 @@ pub fn describe_sop_preview(
     let mut items = vec![item];
     if show_axes {
         items.push(DrawItem {
-            geometry: axis_helper_geometry(axis_span),
+            geometry: std::sync::Arc::new(axis_helper_geometry(axis_span)),
             model: math::IDENTITY,
             instances: vec![scene::Instance::default()],
             base_color: [1.0, 1.0, 1.0, 1.0],

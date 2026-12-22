@@ -5,17 +5,27 @@ use otd_core::NodeId;
 use std::hash::{Hash, Hasher};
 use wgpu::util::DeviceExt;
 
-fn mesh_key(vertices: &[f32], indices: Option<&[u32]>, vertex_count: usize) -> u64 {
+fn mesh_key(geo: &otd_sop::Geometry, indices: Option<&[u32]>, vertex_count: usize) -> u64 {
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     vertex_count.hash(&mut hasher);
-    vertices.len().hash(&mut hasher);
-    for v in vertices {
-        v.to_bits().hash(&mut hasher);
+    geo.points.len().hash(&mut hasher);
+    for p in &geo.points {
+        for v in p.position.iter().chain(&p.normal).chain(&p.uv).chain(&p.color) {
+            v.to_bits().hash(&mut hasher);
+        }
     }
     if let Some(indices) = indices {
         indices.hash(&mut hasher);
     }
     hasher.finish()
+}
+
+struct CachedDraw {
+    instances: wgpu::Buffer,
+    instance_cap: u64,
+    uniforms: wgpu::Buffer,
+    bind: wgpu::BindGroup,
+    color_map: Option<NodeId>,
 }
 
 // ------------------------------------------------------------- the pass
@@ -29,6 +39,7 @@ struct CachedMesh {
 pub struct Renderer {
     pipelines: std::collections::HashMap<(bool, u8, wgpu::TextureFormat), wgpu::RenderPipeline>,
     meshes: std::collections::HashMap<u64, CachedMesh>,
+    draws: Vec<CachedDraw>,
     layout: wgpu::BindGroupLayout,
     pipeline_layout: wgpu::PipelineLayout,
     module: wgpu::ShaderModule,
@@ -94,6 +105,7 @@ impl Renderer {
         Renderer {
             pipelines: std::collections::HashMap::new(),
             meshes: std::collections::HashMap::new(),
+            draws: Vec::new(),
             layout,
             pipeline_layout,
             module,
@@ -182,6 +194,7 @@ impl Renderer {
     pub fn draw(
         &mut self,
         device: &wgpu::Device,
+        queue: &wgpu::Queue,
         encoder: &mut wgpu::CommandEncoder,
         target: &wgpu::TextureView,
         depth: &wgpu::TextureView,
@@ -209,8 +222,7 @@ impl Renderer {
             if item.instances.is_empty() {
                 continue;
             }
-            let vertex_data = item.geometry.vertex_bytes();
-            if vertex_data.is_empty() {
+            if item.geometry.points.is_empty() {
                 continue;
             }
             // Drawing a triangle index list as a line list would pair the
@@ -236,9 +248,10 @@ impl Renderer {
                 (None, false) => Some(&item.geometry.indices),
                 (None, true) => None,
             };
-            let mesh_key = mesh_key(&vertex_data, index_data, item.geometry.num_vertices());
+            let mesh_key = mesh_key(&item.geometry, index_data, item.geometry.num_vertices());
             live_meshes.insert(mesh_key);
             let mesh = self.meshes.entry(mesh_key).or_insert_with(|| {
+                let vertex_data = item.geometry.vertex_bytes();
                 let vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                     label: Some("otd geometry"),
                     contents: bytemuck::cast_slice(&vertex_data),
@@ -263,11 +276,57 @@ impl Renderer {
             let vertices = mesh.vertices.clone();
             let indices = mesh.indices.clone();
             let vertex_count = mesh.vertex_count;
-            let instances = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some("otd instances"),
-                contents: bytemuck::cast_slice(&item.instances),
-                usage: wgpu::BufferUsages::VERTEX,
-            });
+            let slot = prepared.len();
+            let instance_bytes = bytemuck::cast_slice(&item.instances);
+            let instance_size = (instance_bytes.len() as u64).max(INSTANCE_STRIDE);
+            if slot == self.draws.len() {
+                let uniforms = device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some("otd render3d uniforms"),
+                    size: std::mem::size_of::<SceneUniforms>() as u64,
+                    usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                    mapped_at_creation: false,
+                });
+                let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                    label: Some("otd render3d"),
+                    layout: &self.layout,
+                    entries: &[
+                        wgpu::BindGroupEntry {
+                            binding: 0,
+                            resource: uniforms.as_entire_binding(),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 1,
+                            resource: wgpu::BindingResource::Sampler(&self.sampler),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 2,
+                            resource: wgpu::BindingResource::TextureView(dummy_texture),
+                        },
+                    ],
+                });
+                self.draws.push(CachedDraw {
+                    instances: device.create_buffer(&wgpu::BufferDescriptor {
+                        label: Some("otd instances"),
+                        size: instance_size,
+                        usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+                        mapped_at_creation: false,
+                    }),
+                    instance_cap: instance_size,
+                    uniforms,
+                    bind,
+                    color_map: None,
+                });
+            }
+            if self.draws[slot].instance_cap < instance_size {
+                self.draws[slot].instances = device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some("otd instances"),
+                    size: instance_size,
+                    usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+                    mapped_at_creation: false,
+                });
+                self.draws[slot].instance_cap = instance_size;
+            }
+            queue.write_buffer(&self.draws[slot].instances, 0, instance_bytes);
 
             let uniforms = SceneUniforms {
                 view_proj: description.view_proj,
@@ -302,22 +361,22 @@ impl Renderer {
                 ],
                 depth_range: [description.depth_near, description.depth_far, 0.0, 0.0],
             };
-            let uniform_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some("otd render3d uniforms"),
-                contents: bytemuck::bytes_of(&uniforms),
-                usage: wgpu::BufferUsages::UNIFORM,
-            });
+            queue.write_buffer(
+                &self.draws[slot].uniforms,
+                0,
+                bytemuck::bytes_of(&uniforms),
+            );
             let map = item
                 .color_map
                 .and_then(map_of)
                 .unwrap_or_else(|| dummy_texture.clone());
-            let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            self.draws[slot].bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("otd render3d"),
                 layout: &self.layout,
                 entries: &[
                     wgpu::BindGroupEntry {
                         binding: 0,
-                        resource: uniform_buffer.as_entire_binding(),
+                        resource: self.draws[slot].uniforms.as_entire_binding(),
                     },
                     wgpu::BindGroupEntry {
                         binding: 1,
@@ -329,6 +388,9 @@ impl Renderer {
                     },
                 ],
             });
+            self.draws[slot].color_map = item.color_map;
+            let instances = self.draws[slot].instances.clone();
+            let bind = self.draws[slot].bind.clone();
 
             prepared.push(Prepared {
                 vertices,

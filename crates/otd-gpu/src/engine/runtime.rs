@@ -118,6 +118,7 @@ impl TopEngine {
         })?;
         renderer.draw(
             &device,
+            &self.ctx.queue,
             encoder,
             &target,
             &depth,
@@ -563,6 +564,7 @@ impl TopEngine {
             .ok_or_else(|| CookError::op("renderTOP", "cook outside of a frame"))?;
         renderer.draw(
             &device,
+            &self.ctx.queue,
             encoder,
             &target,
             &depth,
