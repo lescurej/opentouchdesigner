@@ -32,7 +32,10 @@ pub(crate) fn empty_hint(app: &mut OtdApp, ui: &mut egui::Ui, rect: Rect) {
     painter.text(
         centre + Vec2::new(0.0, 84.0),
         Align2::CENTER_CENTER,
-        "or press Tab or double-click here for any of the 126 operators",
+        format!(
+            "or press Tab or double-click here for any of the {} operators",
+            app.registry.iter().count()
+        ),
         FontId::proportional(13.0),
         Color32::from_gray(110),
     );
