@@ -2,6 +2,17 @@ use otd_core::{EvalContext, Node};
 
 use super::helpers::{b, f, s};
 
+fn instance_chan(node: &Node, ctx: &EvalContext, primary: &str, legacy: &str) -> String {
+    let a = s(node, ctx, primary);
+    if !a.trim().is_empty() {
+        return a;
+    }
+    match node.param(legacy).map(|p| &p.value) {
+        Some(otd_core::Value::Str(_) | otd_core::Value::Select(_)) => s(node, ctx, legacy),
+        _ => String::new(),
+    }
+}
+
 /// One instance, in the layout the instance vertex buffer wants.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
@@ -51,15 +62,15 @@ pub fn instances(node: &Node, ctx: &EvalContext, scene: &dyn Scene) -> Vec<Insta
     // Each sample is an instance, so the count is the longest channel that is
     // actually referenced.
     let names = [
-        s(node, ctx, "tx"),
-        s(node, ctx, "ty"),
-        s(node, ctx, "tz"),
-        s(node, ctx, "sx"),
-        s(node, ctx, "sy"),
-        s(node, ctx, "sz"),
-        s(node, ctx, "rx"),
-        s(node, ctx, "ry"),
-        s(node, ctx, "rz"),
+        instance_chan(node, ctx, "instancetx", "tx"),
+        instance_chan(node, ctx, "instancety", "ty"),
+        instance_chan(node, ctx, "instancetz", "tz"),
+        instance_chan(node, ctx, "instancesx", "sx"),
+        instance_chan(node, ctx, "instancesy", "sy"),
+        instance_chan(node, ctx, "instancesz", "sz"),
+        instance_chan(node, ctx, "instancerx", "rx"),
+        instance_chan(node, ctx, "instancery", "ry"),
+        instance_chan(node, ctx, "instancerz", "rz"),
         s(node, ctx, "cr"),
         s(node, ctx, "cg"),
         s(node, ctx, "cb"),

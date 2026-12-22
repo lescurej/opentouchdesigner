@@ -34,11 +34,44 @@ pub(crate) struct ParVal {
 impl ParVal {
     #[getter]
     fn val(&self, py: Python<'_>) -> Py<PyAny> {
+        self.eval(py)
+    }
+
+    fn eval(&self, py: Python<'_>) -> Py<PyAny> {
         let path = resolve_op_ref_path(&self.op_path);
         with_network(|net, _| net.param_value(&path, &self.name))
             .flatten()
             .map(|v| value_to_py(py, &v))
             .unwrap_or_else(|| py.None())
+    }
+
+    fn __float__(&self, py: Python<'_>) -> PyResult<f64> {
+        self.eval(py).bind(py).extract::<f64>().or_else(|_| Ok(0.0))
+    }
+
+    fn __int__(&self, py: Python<'_>) -> PyResult<i64> {
+        Ok(self.__float__(py)? as i64)
+    }
+}
+
+#[pyclass]
+pub(crate) struct ParBag {
+    pub(crate) op_path: String,
+}
+
+#[pymethods]
+impl ParBag {
+    fn __getattr__(&self, py: Python<'_>, name: &str) -> PyResult<Py<PyAny>> {
+        ParVal {
+            op_path: self.op_path.clone(),
+            name: name.to_string(),
+        }
+        .into_pyobject(py)
+        .map(|o| o.into_any().unbind())
+    }
+
+    fn __call__(&self, py: Python<'_>, name: &str) -> PyResult<Py<PyAny>> {
+        self.__getattr__(py, name)
     }
 }
 

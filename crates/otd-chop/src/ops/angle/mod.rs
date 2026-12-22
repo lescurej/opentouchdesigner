@@ -94,8 +94,8 @@ fn convert_channels(
                     raw[part] = sample_at(scoped[group * in_stride + part], sample);
                 }
                 let converted = convert_sample(&raw, in_unit, in_order, out_unit, out_order);
-                for part in 0..out_stride {
-                    columns[part][sample] = converted[part];
+                for (part, column) in columns.iter_mut().enumerate() {
+                    column[sample] = converted[part];
                 }
             }
             for part in 0..out_stride {

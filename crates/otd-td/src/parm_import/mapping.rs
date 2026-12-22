@@ -34,13 +34,15 @@ pub fn map_parm_key(otd_op: &str, td_key: &str) -> String {
         (_, "const0value") => "value0".into(),
         (_, "amp") => "amplitude".into(),
         (_, "wavetype") => "type".into(),
-        (_, "renameto") => "to".into(),
-        (_, "renamefrom") => "from".into(),
+        ("renameCHOP", "renameto") => "to".into(),
+        ("renameCHOP", "renamefrom") => "from".into(),
         ("constantCHOP", k) if k.starts_with("const") && k.ends_with("name") => {
-            k.replacen("const", "name", 1)
+            let n = k.trim_start_matches("const").trim_end_matches("name");
+            format!("name{n}")
         }
         ("constantCHOP", k) if k.starts_with("const") && k.ends_with("value") => {
-            k.replacen("const", "value", 1)
+            let n = k.trim_start_matches("const").trim_end_matches("value");
+            format!("value{n}")
         }
         _ => td_key.to_string(),
     }

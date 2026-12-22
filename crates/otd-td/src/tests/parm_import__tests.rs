@@ -188,6 +188,14 @@ fn select_chops_constant_path() {
 }
 
 #[test]
+fn select_rename_parms_stay_on_select() {
+    assert_eq!(map_parm_key("selectCHOP", "renameto"), "renameto");
+    assert_eq!(map_parm_key("renameCHOP", "renameto"), "to");
+    assert_eq!(map_parm_key("constantCHOP", "const1name"), "name1");
+    assert_eq!(map_parm_key("constantCHOP", "const1value"), "value1");
+}
+
+#[test]
 fn fan_quantize_imported() {
     let p = parse_parm_line("quantize 0 off").unwrap();
     let mut g = Graph::new();

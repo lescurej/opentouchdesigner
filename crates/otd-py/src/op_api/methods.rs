@@ -13,6 +13,31 @@ impl OpRef {
     }
 
     #[getter]
+    fn path(&self) -> String {
+        resolve_op_ref_path(&self.path)
+    }
+
+    #[getter]
+    fn par(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        ParBag {
+            op_path: self.path.clone(),
+        }
+        .into_pyobject(py)
+        .map(|o| o.into_any().unbind())
+    }
+
+    #[getter]
+    fn inputs(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        let path = resolve_op_ref_path(&self.path);
+        let inputs = with_network(|net, _| net.node_input_paths(&path)).unwrap_or_default();
+        let list = PyList::empty(py);
+        for input in inputs {
+            list.append(OpRef { path: input })?;
+        }
+        Ok(list.into_any().unbind())
+    }
+
+    #[getter]
     #[pyo3(name = "text")]
     fn get_text(&self) -> String {
         let abs = resolve_op_ref_path(&self.path);
@@ -213,6 +238,15 @@ impl OpRef {
                 .unwrap_or(0.0);
             return Ok(v.into_pyobject(py)?.into_any().unbind());
         }
+        if let Ok(index) = key.extract::<i64>() {
+            let path = resolve_op_ref_path(&self.path);
+            let names = with_network(|net, _| net.channel_names(&path)).unwrap_or_default();
+            let v = names
+                .get(index.max(0) as usize)
+                .and_then(|name| with_network(|net, _| net.channel(&path, name)).flatten())
+                .unwrap_or(0.0) as f64;
+            return Ok(v.into_pyobject(py)?.into_any().unbind());
+        }
         if let Ok((row, col)) = key.extract::<(i64, i64)>() {
             let path = resolve_op_ref_path(&self.path);
             let s = dat_get_cell(&path, row, col);
@@ -221,15 +255,5 @@ impl OpRef {
         Err(pyo3::exceptions::PyTypeError::new_err(
             "use op('x')['chan'] for CHOP channels or op('x')[row, col] for DAT cells",
         ))
-    }
-
-    fn par(&self, py: Python<'_>, name: &str) -> Py<PyAny> {
-        ParVal {
-            op_path: self.path.clone(),
-            name: name.to_string(),
-        }
-        .into_pyobject(py)
-        .map(|o| o.into_any().unbind())
-        .unwrap_or_else(|_| py.None())
     }
 }

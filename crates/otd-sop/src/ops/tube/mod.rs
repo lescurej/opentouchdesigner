@@ -4,28 +4,39 @@ use otd_core::Param;
 
 use crate::{Geometry, Point, Topology};
 
+use super::helpers::{pick_f, sop_center};
 use super::{SopCtx, SopSpec, spec as sop_spec};
 
 pub(crate) fn params() -> IndexMap<String, Param> {
     params! {
         "radius1" => Param::float(0.5).with_label("Bottom Radius").with_range(0.0, 8.0),
         "radius2" => Param::float(0.5).with_label("Top Radius").with_range(0.0, 8.0),
+        "rad1" => Param::float(0.5).with_label("Radius 1").with_range(0.0, 8.0),
+        "rad2" => Param::float(0.5).with_label("Radius 2").with_range(0.0, 8.0),
         "height" => Param::float(2.0).with_label("Height").with_range(0.0, 16.0),
         "columns" => Param::int(24).with_label("Columns").with_range(3.0, 256.0),
         "rows" => Param::int(1).with_label("Rows").with_range(1.0, 128.0),
         "caps" => Param::bool(true).with_label("Caps"),
         "center" => Param::xyz([0.0, 0.0, 0.0]).with_label("Center"),
+        "tx" => Param::float(0.0).with_label("Translate X"),
+        "ty" => Param::float(0.0).with_label("Translate Y"),
+        "tz" => Param::float(0.0).with_label("Translate Z"),
+        "orient" => Param::menu("y", &["x", "y", "z"]).with_label("Orientation"),
     }
 }
 
 /// A tube, cone or cylinder depending on the two radii — one operator rather
 /// than three, because they differ only in a number.
 pub(crate) fn cook(c: &mut SopCtx) -> Geometry {
-    let (r1, r2) = (c.f("radius1"), c.f("radius2"));
+    let (r1, r2) = (
+        pick_f(c, "rad1", "radius1", 0.5),
+        pick_f(c, "rad2", "radius2", 0.5),
+    );
     let h = c.f("height");
     let cols = c.i("columns").clamp(3, 256) as usize;
     let rows = c.i("rows").clamp(1, 128) as usize;
-    let o = c.v3("center");
+    let o = sop_center(c);
+    let orient = c.menu("orient");
 
     let mut points = Vec::new();
     for row in 0..=rows {
@@ -95,6 +106,20 @@ pub(crate) fn cook(c: &mut SopCtx) -> Geometry {
                 } else {
                     indices.extend([centre, a + 1, a]);
                 }
+            }
+        }
+    }
+
+    if orient != 1 {
+        for p in &mut points {
+            let [x, y, z] = p.position;
+            let [nx, ny, nz] = p.normal;
+            if orient == 0 {
+                p.position = [y, x, z];
+                p.normal = [ny, nx, nz];
+            } else {
+                p.position = [x, z, y];
+                p.normal = [nx, nz, ny];
             }
         }
     }

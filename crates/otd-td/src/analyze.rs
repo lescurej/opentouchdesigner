@@ -48,6 +48,20 @@ impl ImportReport {
 
 /// TouchDesigner writes these on `.parm` files as editor or external-tox
 /// bookkeeping. They are not operator parameters, so they are not gaps.
+fn custom_covers(custom: &std::collections::BTreeSet<String>, key: &str) -> bool {
+    if custom.contains(key) {
+        return true;
+    }
+    for suffix in ["x", "y", "z", "r", "g", "b"] {
+        if let Some(stem) = key.strip_suffix(suffix) {
+            if custom.contains(stem) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
 fn is_editor_parm(key: &str) -> bool {
     matches!(
         key,
@@ -249,7 +263,7 @@ fn missing_parameters(
         let text = String::from_utf8_lossy(parm_bytes);
         for parm in crate::parm_import::parse_parm_block(&text) {
             let td_key = parm.key.as_str();
-            if is_editor_parm(td_key) || custom.contains(td_key) {
+            if is_editor_parm(td_key) || custom_covers(&custom, td_key) {
                 continue;
             }
             let covered = crate::parm_import::parm_target_keys(otd_op, td_key)

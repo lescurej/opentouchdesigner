@@ -38,6 +38,32 @@ fn params_base() -> IndexMap<String, Param> {
             .with_label("Display Mode")
             .with_page("Panel"),
     );
+    for (key, label) in [
+        ("tx", "Translate X"),
+        ("ty", "Translate Y"),
+        ("tz", "Translate Z"),
+        ("rx", "Rotate X"),
+        ("ry", "Rotate Y"),
+        ("rz", "Rotate Z"),
+        ("sx", "Scale X"),
+        ("sy", "Scale Y"),
+        ("sz", "Scale Z"),
+    ] {
+        let default = if key.starts_with('s') { 1.0 } else { 0.0 };
+        m.insert(
+            key.into(),
+            Param::float(default)
+                .with_label(label)
+                .with_page("Transform"),
+        );
+    }
+    m.insert(
+        "parentobj".into(),
+        Param::str("")
+            .with_label("Parent Object")
+            .with_page("Transform")
+            .as_path_ref(),
+    );
     m
 }
 

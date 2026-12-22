@@ -18,6 +18,10 @@ pub(crate) fn no_params() -> IndexMap<String, Param> {
     params! {}
 }
 
+pub(crate) fn params_missing() -> IndexMap<String, Param> {
+    otd_core::missing::missing_params()
+}
+
 pub(crate) fn with_rate(mut m: IndexMap<String, Param>) -> IndexMap<String, Param> {
     m.insert(
         "rate".into(),

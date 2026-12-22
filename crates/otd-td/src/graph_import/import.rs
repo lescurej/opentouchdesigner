@@ -93,6 +93,11 @@ pub fn import_into_graph(
                 crate::cparm_import::apply_cparm_block(graph, id, &text);
             }
         }
+        let gnode_key = format!("{td_path}.gnode");
+        if let Some(gnode) = files.get(&gnode_key) {
+            let text = String::from_utf8_lossy(gnode);
+            crate::gnode_import::apply_gnode_transform(graph, id, &text);
+        }
         let otd_op = graph.node(id).op_type.clone();
         if let Some(parm) = files.get(&format!("{td_path}.parm")) {
             let text = String::from_utf8_lossy(parm);
@@ -113,11 +118,6 @@ pub fn import_into_graph(
                 };
                 let _ = graph.set_param(id, "file", Value::Str(file));
             }
-        }
-        let gnode_key = format!("{td_path}.gnode");
-        if let Some(gnode) = files.get(&gnode_key) {
-            let text = String::from_utf8_lossy(gnode);
-            crate::gnode_import::apply_gnode_transform(graph, id, &text);
         }
         by_td_path.insert(td_path.clone(), id);
     }
@@ -149,7 +149,7 @@ pub fn import_into_graph(
                 ));
                 continue;
             };
-            match graph.connect(src, dst, input_index) {
+            match connect_or_parent(graph, src, dst, input_index) {
                 Ok(()) => wires += 1,
                 Err(e) => warnings.push(format!("wire `{td_path}` ← `{src_ref}`: {e}")),
             }
@@ -177,7 +177,7 @@ pub fn import_into_graph(
                 ));
                 continue;
             };
-            match graph.connect(src, comp_id, input_index) {
+            match connect_or_parent(graph, src, comp_id, input_index) {
                 Ok(()) => wires += 1,
                 Err(e) => warnings.push(format!("compinput `{td_path}` ← `{src_ref}`: {e}")),
             }
@@ -190,4 +190,28 @@ pub fn import_into_graph(
         wires,
         warnings,
     })
+}
+
+fn connect_or_parent(
+    graph: &mut Graph,
+    src: NodeId,
+    dst: NodeId,
+    input_index: usize,
+) -> Result<(), otd_core::graph::GraphError> {
+    match graph.connect(src, dst, input_index) {
+        Ok(()) => Ok(()),
+        Err(err) => {
+            if graph.node(dst).family == Family::Comp
+                && graph.node(src).family == Family::Comp
+                && input_index == 0
+                && graph.node(dst).params.contains_key("parentobj")
+            {
+                let path = graph.path(src);
+                let _ = graph.set_param(dst, "parentobj", Value::Str(path));
+                Ok(())
+            } else {
+                Err(err)
+            }
+        }
+    }
 }

@@ -23,6 +23,13 @@ fn params_geotext() -> IndexMap<String, Param> {
             .with_page("Transform"),
     );
     m.insert(
+        "parentobj".into(),
+        Param::str("")
+            .with_label("Parent Object")
+            .with_page("Transform")
+            .as_path_ref(),
+    );
+    m.insert(
         "tx".into(),
         Param::float(0.0)
             .with_label("Translate X")

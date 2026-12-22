@@ -125,8 +125,30 @@ pub(crate) fn camera(
         );
     };
 
-    let translate = scene::v3(node, ctx, "translate");
-    let rotate = scene::v3(node, ctx, "rotate");
+    let translate = {
+        let scalar = [
+            scene::f(node, ctx, "tx"),
+            scene::f(node, ctx, "ty"),
+            scene::f(node, ctx, "tz"),
+        ];
+        if scalar != [0.0, 0.0, 5.0] {
+            scalar
+        } else {
+            scene::v3(node, ctx, "translate")
+        }
+    };
+    let rotate = {
+        let scalar = [
+            scene::f(node, ctx, "rx"),
+            scene::f(node, ctx, "ry"),
+            scene::f(node, ctx, "rz"),
+        ];
+        if scalar != [0.0, 0.0, 0.0] {
+            scalar
+        } else {
+            scene::v3(node, ctx, "rotate")
+        }
+    };
     let look_at_path = scene::s(node, ctx, "lookat");
 
     // Aiming at another component beats dialling in Euler angles, and it is
@@ -138,7 +160,7 @@ pub(crate) fn camera(
     {
         Some(target) => math::look_at(
             translate,
-            scene::v3(target, ctx, "translate"),
+            scene::xform_translate(target, ctx),
             [0.0, 1.0, 0.0],
         ),
         None => math::inverse_trs(translate, rotate, [1.0; 3]),
@@ -168,7 +190,18 @@ pub(crate) fn light(graph: &Graph, path: &str, ctx: &EvalContext) -> ([f32; 4], 
     };
     // The light points from its position at the origin, so moving it is the
     // whole interaction.
-    let d = normalize(scene::v3(node, ctx, "translate"));
+    let d = normalize({
+        let scalar = [
+            scene::f(node, ctx, "tx"),
+            scene::f(node, ctx, "ty"),
+            scene::f(node, ctx, "tz"),
+        ];
+        if scalar != [3.0, 5.0, 4.0] {
+            scalar
+        } else {
+            scene::v3(node, ctx, "translate")
+        }
+    });
     (
         [d[0], d[1], d[2], scene::f(node, ctx, "intensity")],
         scene::v4(node, ctx, "color"),

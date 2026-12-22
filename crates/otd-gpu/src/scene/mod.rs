@@ -35,5 +35,5 @@ pub use defs::{
     CAMERA, CONSTANT_MAT, GEOMETRY, LIGHT, PBR, PHONG, POINT_SPRITE, Shading, WIREFRAME, defs,
     register_all,
 };
-pub use helpers::{b, f, menu, s, v3, v4};
+pub use helpers::{b, f, menu, s, v3, v4, xform_rotate, xform_scale, xform_translate};
 pub use instance::{Instance, instances};

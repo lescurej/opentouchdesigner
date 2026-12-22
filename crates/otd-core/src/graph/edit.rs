@@ -79,7 +79,13 @@ impl Graph {
         let op = node.op_type.as_str();
         if !matches!(
             op,
-            "mergeCHOP" | "mathCHOP" | "switchCHOP" | "selectCHOP" | "mergeDAT" | "selectDAT"
+            "mergeCHOP"
+                | "mathCHOP"
+                | "switchCHOP"
+                | "selectCHOP"
+                | "mergeDAT"
+                | "selectDAT"
+                | "mergeSOP"
         ) {
             return;
         }

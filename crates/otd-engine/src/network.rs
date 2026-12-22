@@ -122,4 +122,12 @@ impl otd_core::ChannelSource for FullNetwork<'_> {
         let id = self.chops.graph.find(op_path.trim())?;
         self.chops.graph.get(id).map(|n| n.op_type.clone())
     }
+
+    fn node_parent_path(&self, node_path: &str, levels: usize) -> Option<String> {
+        self.chops.node_parent_path(node_path, levels)
+    }
+
+    fn node_input_paths(&self, node_path: &str) -> Vec<String> {
+        self.chops.node_input_paths(node_path)
+    }
 }

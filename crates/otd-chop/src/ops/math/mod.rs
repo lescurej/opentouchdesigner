@@ -41,6 +41,9 @@ pub(crate) fn params() -> IndexMap<String, Param> {
         "combine" => Param::menu("add", MATH_COMBINE)
             .with_label("Combine CHOPs")
             .with_page("Math"),
+        "chopop" => Param::menu("add", MATH_COMBINE)
+            .with_label("Combine CHOPs")
+            .with_page("Math"),
         "postop" => Param::menu("off", MATH_UNARY)
             .with_label("Channel Post OP")
             .with_page("Math"),
@@ -308,7 +311,13 @@ fn math_finish_sample(
 pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
     let preop = c.menu("preop");
     let chanop = c.menu("chanop");
-    let chopop = c.menu("combine");
+    let chopop = if c.node.params.contains_key("chopop")
+        && c.s("chopop") != "add"
+    {
+        c.menu("chopop")
+    } else {
+        c.menu("combine")
+    };
     let postop = c.menu("postop");
     let match_by = c.menu("match");
     let align = c.menu("align");

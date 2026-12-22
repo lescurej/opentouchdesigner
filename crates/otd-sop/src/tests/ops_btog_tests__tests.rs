@@ -174,6 +174,34 @@ fn loads_protomarquee_bulb_fixture_when_present() {
 }
 
 #[test]
+fn loads_break_tog_calibration_samples() {
+    let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/tog");
+    let cases = [
+        ("0.tog", [0.0, 0.0, 0.0]),
+        ("-1.tog", [-1.0, 0.0, 0.0]),
+        ("1.5_2.75_-3.3.tog", [1.5, 2.75, -3.3]),
+        ("65536.tog", [65536.0, 0.0, 0.0]),
+        ("two_points.tog", [1.0, 2.0, 3.0]),
+    ];
+    for (name, expect) in cases {
+        let g = load(&dir.join(name)).unwrap_or_else(|e| panic!("{name}: {e}"));
+        let p = g.points[0].position;
+        assert!(
+            (p[0] - expect[0]).abs() < 1e-5
+                && (p[1] - expect[1]).abs() < 1e-5
+                && (p[2] - expect[2]).abs() < 1e-5,
+            "{name} {p:?}"
+        );
+    }
+    let g = load(&dir.join("point_with_Cd_N_uv.tog")).expect("attrs");
+    assert_eq!(g.num_points(), 2);
+    assert!((g.points[0].normal[0] - 0.5).abs() < 1e-5);
+    assert!((g.points[0].uv[0] - 0.8).abs() < 1e-5);
+    assert!((g.points[0].color[3] - 0.4).abs() < 1e-5);
+    assert!((g.points[0].color[0] - 0.04).abs() < 1e-5);
+}
+
+#[test]
 fn loads_protomarquee_structure_fixture_when_present() {
     let path =
         std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/structure.data");

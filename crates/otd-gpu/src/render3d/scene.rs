@@ -66,7 +66,6 @@ pub(crate) fn collect_items(
         let Some(node) = graph.get(id) else { continue };
         if node.op_type == scene::GEOMETRY || node.op_type == "geotextCOMP" {
             geometries.push(id);
-            continue;
         }
         stack.extend(node.children.iter().copied());
     }
@@ -100,7 +99,7 @@ pub(crate) fn collect_items(
                     scene::f(node, ctx, "tz"),
                 ]
             } else {
-                scene::v3(node, ctx, "translate")
+                scene::xform_translate(node, ctx)
             };
             let rotate = if geotext {
                 [
@@ -109,16 +108,16 @@ pub(crate) fn collect_items(
                     scene::f(node, ctx, "rz"),
                 ]
             } else {
-                scene::v3(node, ctx, "rotate")
+                scene::xform_rotate(node, ctx)
             };
             let scale = if geotext {
                 [1.0, 1.0, 1.0]
             } else {
-                scene::v3(node, ctx, "scale")
+                scene::xform_scale(node, ctx)
             };
             Some(DrawItem {
                 geometry,
-                model: math::trs(translate, rotate, scale),
+                model: world_model(graph, id, ctx, math::trs(translate, rotate, scale)),
                 instances: scene::instances(node, ctx, scene),
                 base_color: surface.base_color,
                 material: surface.material,
@@ -128,6 +127,74 @@ pub(crate) fn collect_items(
             })
         })
         .collect()
+}
+
+fn local_model(node: &Node, ctx: &EvalContext) -> math::Mat4 {
+    let geotext = node.op_type == "geotextCOMP";
+    let translate = if geotext {
+        [
+            scene::f(node, ctx, "tx"),
+            scene::f(node, ctx, "ty"),
+            scene::f(node, ctx, "tz"),
+        ]
+    } else {
+        scene::xform_translate(node, ctx)
+    };
+    let rotate = if geotext {
+        [
+            scene::f(node, ctx, "rx"),
+            scene::f(node, ctx, "ry"),
+            scene::f(node, ctx, "rz"),
+        ]
+    } else {
+        scene::xform_rotate(node, ctx)
+    };
+    let scale = if geotext {
+        let s = scene::f(node, ctx, "scale").max(1e-4);
+        [s, s, s]
+    } else {
+        scene::xform_scale(node, ctx)
+    };
+    math::trs(translate, rotate, scale)
+}
+
+fn world_model(
+    graph: &Graph,
+    id: otd_core::NodeId,
+    ctx: &EvalContext,
+    local: math::Mat4,
+) -> math::Mat4 {
+    let mut model = local;
+    let mut current = graph.get(id);
+    let mut guard = 0;
+    while let Some(node) = current {
+        guard += 1;
+        if guard > 64 {
+            break;
+        }
+        let parent_path = scene::s(node, ctx, "parentobj");
+        if !parent_path.trim().is_empty() {
+            if let Some(pid) = graph.find(parent_path.trim()).or_else(|| {
+                node.parent
+                    .and_then(|p| graph.find_from(p, parent_path.trim()))
+            }) {
+                if let Some(parent) = graph.get(pid) {
+                    model = math::mul(
+                        world_model(graph, pid, ctx, local_model(parent, ctx)),
+                        model,
+                    );
+                    return model;
+                }
+            }
+        }
+        let Some(pid) = node.parent else { break };
+        let Some(parent) = graph.get(pid) else { break };
+        if parent.family == otd_core::Family::Comp && pid != graph.root() {
+            model = math::mul(local_model(parent, ctx), model);
+        }
+        current = Some(parent);
+    }
+    model
 }
 
 /// One quad per point, ready for the vertex shader to face at the camera.

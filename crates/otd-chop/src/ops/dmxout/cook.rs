@@ -267,6 +267,6 @@ mod tests {
         assert_eq!(port_address(0, 0, 2), 2);
         assert_eq!(port_address(0, 1, 0), 16);
         assert_eq!(port_address(1, 0, 2), 258);
-        assert_eq!(port_address(200, -1, 40), (127 << 8) | (0 << 4) | 15);
+        assert_eq!(port_address(200, -1, 40), (127 << 8) | 15);
     }
 }

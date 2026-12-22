@@ -53,12 +53,39 @@ pub(crate) fn mod_op(py: Python<'_>, op_path: &str) -> PyResult<Py<PyAny>> {
 }
 
 /// `parent('speed')` — a custom parameter on the enclosing component.
+/// `parent()` / `parent(1)` — the parent COMP, TouchDesigner-style.
 #[pyfunction]
-pub(crate) fn parent(py: Python<'_>, name: &str) -> Py<PyAny> {
-    with_network(|net, path| net.parent_param(path, name))
-        .flatten()
-        .map(|v| value_to_py(py, &v))
-        .unwrap_or_else(|| py.None())
+#[pyo3(signature = (level_or_name=None))]
+pub(crate) fn parent(
+    py: Python<'_>,
+    level_or_name: Option<Bound<'_, PyAny>>,
+) -> PyResult<Py<PyAny>> {
+    match level_or_name {
+        None => Ok(parent_op(py, 1)),
+        Some(obj) => {
+            if let Ok(name) = obj.extract::<String>() {
+                return Ok(with_network(|net, path| net.parent_param(path, &name))
+                    .flatten()
+                    .map(|v| value_to_py(py, &v))
+                    .unwrap_or_else(|| py.None()));
+            }
+            if let Ok(level) = obj.extract::<i64>() {
+                return Ok(parent_op(py, level.max(1) as usize));
+            }
+            Ok(py.None())
+        }
+    }
+}
+
+fn parent_op(py: Python<'_>, levels: usize) -> Py<PyAny> {
+    let path = with_network(|net, node| net.node_parent_path(node, levels)).flatten();
+    match path {
+        Some(path) => OpRef { path }
+            .into_pyobject(py)
+            .map(|o| o.into_any().unbind())
+            .unwrap_or_else(|_| py.None()),
+        None => py.None(),
+    }
 }
 
 pub(crate) fn value_to_py(py: Python<'_>, v: &Value) -> Py<PyAny> {
@@ -79,6 +106,12 @@ pub(crate) fn py_to_value(obj: &Bound<'_, PyAny>) -> Result<Value, String> {
         return Ok(Value::Bool(b));
     }
     if let Ok(f) = obj.extract::<f64>() {
+        return Ok(Value::Float(f));
+    }
+    if let Ok(f) = obj
+        .call_method0("__float__")
+        .and_then(|v| v.extract::<f64>())
+    {
         return Ok(Value::Float(f));
     }
     if let Ok(i) = obj.extract::<i64>() {

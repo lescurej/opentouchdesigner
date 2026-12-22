@@ -17,7 +17,15 @@ pub(crate) fn params() -> IndexMap<String, Param> {
 
 pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
     let input = wired_or_referenced_input(c, 0, "chop");
-    let pattern = c.s("channames");
+    let pattern = {
+        let names = c.s("channames");
+        let from = c.s("renamefrom");
+        if !from.trim().is_empty() {
+            from
+        } else {
+            names
+        }
+    };
     let rename = c.s("renameto");
     let pattern_empty = pattern.trim().is_empty();
     let rename_empty = rename.is_empty();

@@ -45,6 +45,25 @@ pub(crate) fn load_geometry_path(path: &std::path::Path) -> Geometry {
     }
 }
 
+pub(crate) fn pick_f(c: &super::SopCtx, td: &str, otd: &str, default: f32) -> f32 {
+    let td_v = c.f(td);
+    if (td_v - default).abs() > 1e-8 {
+        td_v
+    } else {
+        c.f(otd)
+    }
+}
+
+pub(crate) fn sop_center(c: &super::SopCtx) -> [f32; 3] {
+    if c.node.params.contains_key("tx")
+        && (c.f("tx") != 0.0 || c.f("ty") != 0.0 || c.f("tz") != 0.0)
+    {
+        [c.f("tx"), c.f("ty"), c.f("tz")]
+    } else {
+        c.v3("center")
+    }
+}
+
 pub(crate) fn normalise(v: [f32; 3]) -> [f32; 3] {
     let len = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
     if len < 1e-8 {

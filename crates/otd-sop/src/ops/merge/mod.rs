@@ -6,7 +6,11 @@ use super::helpers::no_params;
 use super::{SopCtx, SopSpec, spec as sop_spec};
 
 pub(crate) fn cook(c: &mut SopCtx) -> Geometry {
-    c.input(0).merged(c.input(1))
+    let mut geo = Geometry::default();
+    for input in &c.inputs {
+        geo = geo.merged(input);
+    }
+    geo
 }
 pub const TYPE_NAME: &str = "mergeSOP";
 

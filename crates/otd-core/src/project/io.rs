@@ -276,6 +276,20 @@ pub(crate) fn restore_node(graph: &mut Graph, id: NodeId, entry: &NodeEntry) {
             node.params.insert(key.clone(), saved);
             continue;
         }
+        if matches!(
+            key.as_str(),
+            "tx" | "ty" | "tz" | "sx" | "sy" | "sz" | "rx" | "ry" | "rz"
+        ) && matches!(saved.value, Value::Str(_) | Value::Select(_))
+        {
+            let inst = format!("instance{key}");
+            if let Some(slot) = node.params.get_mut(&inst) {
+                let mut saved = saved.clone();
+                saved.label = slot.label.clone();
+                saved.recompile();
+                *slot = saved;
+                continue;
+            }
+        }
         if let Some(slot) = node.params.get_mut(key) {
             let mut saved = saved.clone();
             // Keep the operator's declared type authoritative; a hand-edited

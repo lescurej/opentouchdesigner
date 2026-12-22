@@ -11,6 +11,15 @@ pub(crate) fn params() -> IndexMap<String, Param> {
         "translate" => Param::xyz([0.0, 0.0, 0.0]).with_label("Translate"),
         "rotate" => Param::xyz([0.0, 0.0, 0.0]).with_label("Rotate (deg)"),
         "scale" => Param::xyz([1.0, 1.0, 1.0]).with_label("Scale"),
+        "tx" => Param::float(0.0).with_label("Translate X"),
+        "ty" => Param::float(0.0).with_label("Translate Y"),
+        "tz" => Param::float(0.0).with_label("Translate Z"),
+        "rx" => Param::float(0.0).with_label("Rotate X"),
+        "ry" => Param::float(0.0).with_label("Rotate Y"),
+        "rz" => Param::float(0.0).with_label("Rotate Z"),
+        "sx" => Param::float(1.0).with_label("Scale X"),
+        "sy" => Param::float(1.0).with_label("Scale Y"),
+        "sz" => Param::float(1.0).with_label("Scale Z"),
     }
 }
 
@@ -32,9 +41,19 @@ pub fn rotate_xyz(v: [f32; 3], deg: [f32; 3]) -> [f32; 3] {
 }
 
 pub(crate) fn cook(c: &mut SopCtx) -> Geometry {
-    let t = c.v3("translate");
-    let r = c.v3("rotate");
-    let s = c.v3("scale");
+    let mut t = c.v3("translate");
+    let mut r = c.v3("rotate");
+    let mut s = c.v3("scale");
+    if c.f("tx") != 0.0 || c.f("ty") != 0.0 || c.f("tz") != 0.0 {
+        t = [c.f("tx"), c.f("ty"), c.f("tz")];
+    }
+    if c.f("rx") != 0.0 || c.f("ry") != 0.0 || c.f("rz") != 0.0 {
+        r = [c.f("rx"), c.f("ry"), c.f("rz")];
+    }
+    if (c.f("sx") - 1.0).abs() > 1e-8 || (c.f("sy") - 1.0).abs() > 1e-8 || (c.f("sz") - 1.0).abs() > 1e-8
+    {
+        s = [c.f("sx"), c.f("sy"), c.f("sz")];
+    }
     c.input(0).map_points(|_, p| {
         let scaled = [
             p.position[0] * s[0],

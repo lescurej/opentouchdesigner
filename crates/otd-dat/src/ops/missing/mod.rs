@@ -7,7 +7,7 @@ use super::{DatCtx, DatSpec, spec as dat_spec};
 pub(crate) fn cook(c: &mut DatCtx) -> DatData {
     c.input(0)
 }
-pub const TYPE_NAME: &str = "otd_core::MISSING_DAT";
+pub const TYPE_NAME: &str = otd_core::MISSING_DAT;
 
 pub fn spec() -> DatSpec {
     dat_spec(

@@ -9,6 +9,7 @@ pub(crate) fn params() -> IndexMap<String, Param> {
         "operation" => Param::menu("fanout", &["fanout", "fanin"]).with_label("Operation"),
         "channels" => Param::int(4).with_label("Channels (fan out)").with_range(1.0, 64.0),
         "quantize" => Param::menu("on", &["off", "on"]).with_label("Quantize Output"),
+        "channame" => Param::str("").with_label("Channel Name"),
     }
 }
 

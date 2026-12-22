@@ -28,7 +28,7 @@ pub fn converter_param_dependencies(graph: &Graph, id: NodeId) -> Vec<NodeId> {
     };
     match node.op_type.as_str() {
         "dattochopCHOP" => path("dat").into_iter().collect(),
-        "soptochopCHOP" => path("sop").into_iter().collect(),
+        "soptochopCHOP" | "soptoDAT" => path("sop").into_iter().collect(),
         "toptochopCHOP" | "blobtrackCHOP" => path("top").into_iter().collect(),
         "choptotopTOP" => path("chop").into_iter().collect(),
         "choptodatDAT" => path("chop").into_iter().collect(),
@@ -81,7 +81,7 @@ pub fn crossing_from_converter_param(
             }
             Some(Crossing::Table(dat.rows.clone()))
         }
-        "soptochopCHOP" => {
+        "soptochopCHOP" | "soptoDAT" => {
             let src = path("sop")?;
             let geo = geometry.get(src)?;
             let attrs = vec![

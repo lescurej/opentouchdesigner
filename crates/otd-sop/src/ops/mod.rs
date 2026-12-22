@@ -24,13 +24,13 @@ pub struct SopCtx<'a> {
 }
 
 impl SopCtx<'_> {
-    fn val(&self, key: &str) -> Value {
+    pub(crate) fn val(&self, key: &str) -> Value {
         self.node
             .param(key)
             .map(|p| p.eval(self.eval))
             .unwrap_or(Value::Float(0.0))
     }
-    fn f(&self, key: &str) -> f32 {
+    pub(crate) fn f(&self, key: &str) -> f32 {
         self.val(key).as_f32()
     }
     fn i(&self, key: &str) -> i64 {
@@ -42,11 +42,11 @@ impl SopCtx<'_> {
     fn s(&self, key: &str) -> String {
         self.val(key).as_str()
     }
-    fn v3(&self, key: &str) -> [f32; 3] {
+    pub(crate) fn v3(&self, key: &str) -> [f32; 3] {
         let v = self.val(key).as_vec4_f32();
         [v[0], v[1], v[2]]
     }
-    fn v4(&self, key: &str) -> [f32; 4] {
+    pub(crate) fn v4(&self, key: &str) -> [f32; 4] {
         self.val(key).as_vec4_f32()
     }
     fn menu(&self, key: &str) -> usize {

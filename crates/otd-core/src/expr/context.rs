@@ -65,6 +65,16 @@ pub trait ChannelSource {
     fn op_type(&self, _op_path: &str) -> Option<String> {
         None
     }
+
+    /// Absolute path of the parent COMP, `levels` steps up (`parent()`).
+    fn node_parent_path(&self, _node_path: &str, _levels: usize) -> Option<String> {
+        None
+    }
+
+    /// Absolute paths of operators wired into `node_path`.
+    fn node_input_paths(&self, _node_path: &str) -> Vec<String> {
+        Vec::new()
+    }
 }
 
 /// Everything a parameter is allowed to see. Deliberately narrow: parameters

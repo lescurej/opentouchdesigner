@@ -129,6 +129,27 @@ impl ChannelSource for Network<'_> {
         };
         Some(self.graph.path(id))
     }
+
+    fn node_parent_path(&self, node_path: &str, levels: usize) -> Option<String> {
+        let mut id = self.graph.find(node_path)?;
+        for _ in 0..levels.max(1) {
+            id = self.graph.get(id)?.parent?;
+        }
+        Some(self.graph.path(id))
+    }
+
+    fn node_input_paths(&self, node_path: &str) -> Vec<String> {
+        let Some(id) = self.graph.find(node_path) else {
+            return Vec::new();
+        };
+        self.graph
+            .node(id)
+            .inputs
+            .iter()
+            .flatten()
+            .map(|src| self.graph.path(*src))
+            .collect()
+    }
 }
 
 #[derive(Default)]

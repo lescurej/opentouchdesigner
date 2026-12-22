@@ -2,9 +2,9 @@
 
 Generated from the operator registry — the same table the editor builds its menus and parameter pages from, so this cannot drift from what the operators actually do.
 
-230 operators.
+237 operators.
 
-**CHOP** (78)
+**CHOP** (82)
 
 - [analyzeCHOP](#analyze--analyzechop) — Reduce each channel to one number.
 - [angleCHOP](#angle--anglechop) — Convert between degrees, radians, quaternions and vectors.
@@ -16,6 +16,7 @@ Generated from the operator registry — the same table the editor builds its me
 - [audiofilterCHOP](#audio-filter--audiofilterchop) — Low-pass, high-pass, band-pass or band-reject IIR filter; 12 or 24 dB/octave.
 - [audiomovieCHOP](#audio-movie--audiomoviechop) — Plays a movie file's soundtrack, locked to a Movie File In TOP's playhead.
 - [audiooscillatorCHOP](#audio-oscillator--audiooscillatorchop) — Sine, triangle, ramp, square or pulse. Pitch, reset and playback inputs override the parameters.
+- [audiorenderCHOP](#audio-render--audiorenderchop) — Pass-through stand-in for TouchDesigner Audio Render. Spatialisation is not applied.
 - [audiospectrumCHOP](#audio-spectrum--audiospectrumchop) — FFT magnitude (amplitude) and phase (degrees); linear frequency in hertz via sample index.
 - [beatCHOP](#beat--beatchop) — A tempo clock: ramp, pulse, count and bar.
 - [blobtrackCHOP](#blob-track--blobtrackchop) — Largest connected bright region. Channels: present, count, x, y, area, width, height, vx, vy. Coordinates and sizes are 0..1, origin top-left; velocity is frame-fractions/second. CPU readback of last frame, downsampled to 160x90. Not person recognition or persistent identity: switching largest regions can jump. A missing/empty input returns zero channels values.
@@ -27,6 +28,7 @@ Generated from the operator registry — the same table the editor builds its me
 - [delayCHOP](#delay--delaychop) — Play a channel back later, with optional feedback.
 - [dmxinCHOP](#dmx-in--dmxinchop) — Incoming DMX over Art-Net or sACN, one channel per slot.
 - [dmxoutCHOP](#dmx-out--dmxoutchop) — Sends its channels as DMX over Art-Net or sACN.
+- [expressCHOP](#express--expresschop) — Evaluate a Python expression per sample (TouchDesigner Express CHOP).
 - [expressionCHOP](#expression--expressionchop) — Apply an expression to every sample. `v` is the sample.
 - [fanCHOP](#fan--fanchop) — Fan out an index channel to one on/off channel per value (chan0..chanN-1), or fan many channels in to the index of the first one above zero (-1 if none).
 - [feedbackCHOP](#feedback--feedbackchop) — Last frame's channels of the Target CHOP.
@@ -49,9 +51,11 @@ Generated from the operator registry — the same table the editor builds its me
 - [mergeCHOP](#merge--mergechop) — Put two CHOPs' channels side by side.
 - [midiinCHOP](#midi-in--midiinchop) — Notes, velocity, pitch bend and the controls you have moved.
 - [midioutCHOP](#midi-out--midioutchop) — Sends `nNN` channels as notes and `ccNN` channels as controls.
+- [missingCHOP](#missing--missingchop) — Placeholder for an unknown or removed CHOP.
 - [mouseinCHOP](#mouse-in--mouseinchop) — Cursor position and buttons.
 - [noiseCHOP](#noise--noisechop) — Sparse convolution noise over time; channel count comes from Channel Names.
 - [nullCHOP](#null--nullchop) — Pass-through. A stable name to export from.
+- [objectCHOP](#object--objectchop) — Transform channels of a 3D object (TouchDesigner Object CHOP).
 - [oscinCHOP](#osc-in--oscinchop) — Incoming OSC messages, one channel per address argument.
 - [oscoutCHOP](#osc-out--oscoutchop) — Sends each channel as an OSC message to the network address and port.
 - [outCHOP](#out--outchop) — This component's channel output.
@@ -102,7 +106,7 @@ Generated from the operator registry — the same table the editor builds its me
 - [textCOMP](#text--textcomp) — Displays formatted text in a panel rect; interior textTOP reads parent Text parameters.
 - [windowCOMP](#window--windowcomp) — Floating or external display for a cooked TOP (TouchDesigner Window COMP).
 
-**DAT** (38)
+**DAT** (39)
 
 - [chopexecuteDAT](#chop-execute--chopexecutedat) — CHOP change callbacks.
 - [choptodatDAT](#chop-to-dat--choptodatdat) — Channels as table.
@@ -117,11 +121,11 @@ Generated from the operator registry — the same table the editor builds its me
 - [jsonDAT](#json--jsondat) — Parse JSON text into a path/value table.
 - [keyboardinDAT](#keyboard-in--keyboardindat) — Key table.
 - [mergeDAT](#merge--mergedat) — Merge DATs by rows or columns.
+- [missingDAT](#missing--missingdat) — Placeholder DAT.
 - [monitorDAT](#monitor--monitordat) — Network monitor.
 - [nullDAT](#null--nulldat) — Pass-through.
 - [oscinDAT](#osc-in--oscindat) — OSC receive table.
 - [oscoutDAT](#osc-out--oscoutdat) — OSC send.
-- [otd_core::MISSING_DAT](#missing--otd_core::missing_dat) — Placeholder DAT.
 - [outDAT](#out--outdat) — This component's data output.
 - [panelexecuteDAT](#panel-execute--panelexecutedat) — Panel value callbacks.
 - [paneltabletextDAT](#panel-table-text--paneltabletextdat) — Panel list/table as text.
@@ -130,6 +134,7 @@ Generated from the operator registry — the same table the editor builds its me
 - [scriptDAT](#script--scriptdat) — Python table generator.
 - [selectDAT](#select--selectdat) — Select rows/columns.
 - [serialDAT](#serial--serialdat) — Serial lines.
+- [soptoDAT](#sop-to--soptodat) — Point attributes of a SOP as a table (TouchDesigner SOP to DAT).
 - [sortDAT](#sort--sortdat) — Sort rows.
 - [substituteDAT](#substitute--substitutedat) — Fill $name placeholders.
 - [tableDAT](#table--tabledat) — A table of text, stored in the project file.
@@ -151,7 +156,7 @@ Generated from the operator registry — the same table the editor builds its me
 - [pointspriteMAT](#point-sprite--pointspritemat) — Draws every point as a camera-facing quad.
 - [wireframeMAT](#wireframe--wireframemat) — Draws the edges rather than the faces.
 
-**SOP** (22)
+**SOP** (23)
 
 - [blendSOP](#blend--blendsop) — Morph between two shapes by interpolating point positions.
 - [boxSOP](#box--boxsop) — A box with flat-shaded faces.
@@ -166,17 +171,18 @@ Generated from the operator registry — the same table the editor builds its me
 - [lineSOP](#line--linesop) — A run of points between two positions.
 - [materialSOP](#material--materialsop) — Assign a MAT to geometry.
 - [mergeSOP](#merge--mergesop) — Combine two pieces of geometry.
+- [missingSOP](#missing--missingsop) — Placeholder for an unknown or removed SOP.
 - [noiseSOP](#noise--noisesop) — Displace points by value noise, along their normals or freely.
 - [nullSOP](#null--nullsop) — Pass-through. A stable name to reference.
-- [otd_core::MISSING_SOP](#missing--otd_core::missing_sop) — Placeholder for an unknown or removed SOP.
 - [outSOP](#out--outsop) — This component's geometry output.
+- [rectangleSOP](#rectangle--rectanglesop) — A rectangle in XY, YZ or XZ.
 - [sphereSOP](#sphere--spheresop) — A UV sphere.
 - [torusSOP](#torus--torussop) — A torus.
 - [transformSOP](#transform--transformsop) — Translate, rotate and scale points.
 - [tubeSOP](#tube--tubesop) — A cylinder, cone or tapered tube, with optional caps.
 - [twistSOP](#twist--twistsop) — Twist, bend or taper along one axis, growing with distance from the origin.
 
-**TOP** (73)
+**TOP** (74)
 
 - [addTOP](#add--addtop) — The two inputs summed.
 - [analyzeTOP](#analyze--analyzetop) — Reduces the input to one pixel: average, minimum or maximum.
@@ -217,6 +223,7 @@ Generated from the operator registry — the same table the editor builds its me
 - [mathTOP](#math--mathtop) — Arithmetic on two inputs, per channel.
 - [matteTOP](#matte--mattetop) — Colour from input 1, alpha from input 2.
 - [mirrorTOP](#mirror--mirrortop) — Fold the image onto itself, including a radial kaleidoscope.
+- [missingTOP](#missing--missingtop) — Placeholder for an unknown or removed TOP.
 - [monochromeTOP](#monochrome--monochrometop) — Colour to grey, by a choice of weighting.
 - [moviefileinTOP](#movie-file-in--moviefileintop) — Plays an image or a movie file.
 - [moviefileoutTOP](#movie-file-out--moviefileouttop) — Records its input to a movie file. Passes the picture through.
@@ -460,6 +467,21 @@ Sine, triangle, ramp, square or pulse. Pitch, reset and playback inputs override
 | Smooth Pitch Changes | `smooth` | `false` |  |
 | Channel Name | `name` | `chan1` |  |
 | Sample Rate | `rate` | `48000` | 8000 … 48000 |
+
+### Audio Render — `audiorenderCHOP`
+
+Pass-through stand-in for TouchDesigner Audio Render. Spatialisation is not applied.
+
+**Inputs:** in
+
+*Time dependent: cooks every frame, and everything downstream of it does too.*
+
+| Parameter | Name | Default | Range |
+|---|---|---|---|
+| Output Format | `outputformat` | `stereo` | `stereo` · `quad` · `surround` |
+| Listener Object | `listenerobject` | *(empty)* |  |
+| Source 0 Object | `source0object` | *(empty)* |  |
+| Time Slice | `timeslice` | `true` |  |
 
 ### Audio Spectrum — `audiospectrumCHOP`
 
@@ -778,6 +800,34 @@ Art-Net and sACN are the interfaces that send. Enttec serial, USB Pro, USB Pro M
 | Universe | `universe` | `0` | 0 … 15 |
 | Address (blank = broadcast / multicast) | `address` | *(empty)* |  |
 
+### Express — `expressCHOP`
+
+Evaluate a Python expression per sample (TouchDesigner Express CHOP).
+
+**Inputs:** in
+
+*Time dependent: cooks every frame, and everything downstream of it does too.*
+
+| Parameter | Name | Default | Range |
+|---|---|---|---|
+| Limit Expression | `limitexpr` | `false` |  |
+| Expression 0 | `expr0expr` | *(empty)* |  |
+| Channel Name 0 | `expr0name` | *(empty)* |  |
+| Expression 1 | `expr1expr` | *(empty)* |  |
+| Channel Name 1 | `expr1name` | *(empty)* |  |
+| Expression 2 | `expr2expr` | *(empty)* |  |
+| Channel Name 2 | `expr2name` | *(empty)* |  |
+| Expression 3 | `expr3expr` | *(empty)* |  |
+| Channel Name 3 | `expr3name` | *(empty)* |  |
+| Expression 4 | `expr4expr` | *(empty)* |  |
+| Channel Name 4 | `expr4name` | *(empty)* |  |
+| Expression 5 | `expr5expr` | *(empty)* |  |
+| Channel Name 5 | `expr5name` | *(empty)* |  |
+| Expression 6 | `expr6expr` | *(empty)* |  |
+| Channel Name 6 | `expr6name` | *(empty)* |  |
+| Expression 7 | `expr7expr` | *(empty)* |  |
+| Channel Name 7 | `expr7name` | *(empty)* |  |
+
 ### Expression — `expressionCHOP`
 
 Apply an expression to every sample. `v` is the sample.
@@ -801,6 +851,7 @@ Fan out an index channel to one on/off channel per value (chan0..chanN-1), or fa
 | Operation | `operation` | `fanout` | `fanout` · `fanin` |
 | Channels (fan out) | `channels` | `4` | 1 … 64 |
 | Quantize Output | `quantize` | `on` | `off` · `on` |
+| Channel Name | `channame` | *(empty)* |  |
 
 ### Feedback — `feedbackCHOP`
 
@@ -1042,6 +1093,7 @@ Combine and scale channels.
 | Channel Pre OP | `preop` | `off` | `off` · `negate` · `pos` · `root` · `square` · `inverse` |
 | Combine Channels | `chanop` | `off` | `off` · `add` · `subtract` · `multiply` · `divide` · `average` · `minimum` · `maximum` · `length` |
 | Combine CHOPs | `combine` | `add` | `off` · `add` · `subtract` · `multiply` · `divide` · `average` · `minimum` · `maximum` · `length` |
+| Combine CHOPs | `chopop` | `add` | `off` · `add` · `subtract` · `multiply` · `divide` · `average` · `minimum` · `maximum` · `length` |
 | Channel Post OP | `postop` | `off` | `off` · `negate` · `pos` · `root` · `square` · `inverse` |
 | Match By | `match` | `index` | `index` · `name` |
 | Align | `align` | `auto` | `auto` · `none` · `stretch` · `start` · `end` · `shift1` · `trim1` · `stretch1` · `trim` · `squash` |
@@ -1095,6 +1147,16 @@ Unlike DMX, MIDI is an event protocol, so only *changes* go on the wire; an unch
 | Channel | `channel` | `1` | 1 … 16 |
 | Active | `active` | `true` |  |
 
+### Missing — `missingCHOP`
+
+Placeholder for an unknown or removed CHOP.
+
+**Inputs:** in
+
+| Parameter | Name | Default | Range |
+|---|---|---|---|
+| Missing Operator Type | `originaltype` | *(empty)* |  |
+
 ### Mouse In — `mouseinCHOP`
 
 Cursor position and buttons.
@@ -1135,6 +1197,20 @@ Sparse convolution noise over time; channel count comes from Channel Names.
 Pass-through. A stable name to export from.
 
 **Inputs:** in
+
+### Object — `objectCHOP`
+
+Transform channels of a 3D object (TouchDesigner Object CHOP).
+
+*No inputs — this is a generator.*
+
+| Parameter | Name | Default | Range |
+|---|---|---|---|
+| Target | `target` | *(empty)* |  |
+| Reference | `reference` | *(empty)* |  |
+| Compute | `compute` | `transform` | `transform` · `measure` |
+| Rotate Order | `rord` | `xyz` | `xyz` · `xzy` · `yxz` · `yzx` · `zxy` · `zyx` |
+| Time Slice | `timeslice` | `false` |  |
 
 ### OSC In — `oscinCHOP`
 
@@ -1206,6 +1282,7 @@ Another operator's parameter values as channels (does not cook that operator).
 | Parameter | Name | Default | Range |
 |---|---|---|---|
 | Operator | `op` | `..` |  |
+| Operators | `ops` | *(empty)* |  |
 | Parameters | `parameters` | `value` |  |
 | Channel Name | `name` | `v` |  |
 
@@ -1597,6 +1674,16 @@ Add `inTOP` / `outTOP` (or other family In/Out), wire internally, and the parent
 | Border Over Children | `borderover` | `false` |  |
 | Parent Shortcut | `parentshortcut` | *(empty)* |  |
 | Display Mode | `displaymode` | `default` | `default` · `inside` · `viewer` · `mixed` |
+| Translate X | `tx` | `0` |  |
+| Translate Y | `ty` | `0` |  |
+| Translate Z | `tz` | `0` |  |
+| Rotate X | `rx` | `0` |  |
+| Rotate Y | `ry` | `0` |  |
+| Rotate Z | `rz` | `0` |  |
+| Scale X | `sx` | `1` |  |
+| Scale Y | `sy` | `1` |  |
+| Scale Z | `sz` | `1` |  |
+| Parent Object | `parentobj` | *(empty)* |  |
 
 ### Button — `buttonCOMP`
 
@@ -1656,6 +1743,12 @@ A viewpoint for a Render TOP.
 |---|---|---|---|
 | Translate | `translate` | `[0.0, 0.0, 5.0]` |  |
 | Rotate | `rotate` | `[0.0, 0.0, 0.0]` |  |
+| Translate X | `tx` | `0` |  |
+| Translate Y | `ty` | `0` |  |
+| Translate Z | `tz` | `5` |  |
+| Rotate X | `rx` | `0` |  |
+| Rotate Y | `ry` | `0` |  |
+| Rotate Z | `rz` | `0` |  |
 | Look At | `lookat` | *(empty)* |  |
 | Projection | `projection` | `perspective` | `perspective` · `orthographic` |
 | Field of View | `fov` | `45` | 5 … 170 |
@@ -1790,20 +1883,34 @@ Places a SOP in the scene, optionally instanced.
 | Translate | `translate` | `[0.0, 0.0, 0.0]` |  |
 | Rotate | `rotate` | `[0.0, 0.0, 0.0]` |  |
 | Scale | `scale` | `[1.0, 1.0, 1.0]` |  |
+| Translate X | `tx` | `0` |  |
+| Translate Y | `ty` | `0` |  |
+| Translate Z | `tz` | `0` |  |
+| Rotate X | `rx` | `0` |  |
+| Rotate Y | `ry` | `0` |  |
+| Rotate Z | `rz` | `0` |  |
+| Scale X | `sx` | `1` |  |
+| Scale Y | `sy` | `1` |  |
+| Scale Z | `sz` | `1` |  |
+| Pivot X | `px` | `0` |  |
+| Pivot Y | `py` | `0` |  |
+| Pivot Z | `pz` | `0` |  |
+| Parent Object | `parentobj` | *(empty)* |  |
+| Look At | `lookat` | *(empty)* |  |
 | Instancing | `instancing` | `false` |  |
 | Instance CHOP | `instancechop` | *(empty)* |  |
 | Instance TOP | `instancetop` | *(empty)* |  |
 | Instance Scale | `instancescale` | `1` | 0 … 10 |
 | Instance Count (TOP) | `instancecount` | `1024` | 1 … 1000000 |
-| Translate X Channel | `tx` | `tx` |  |
-| Translate Y Channel | `ty` | `ty` |  |
-| Translate Z Channel | `tz` | `tz` |  |
-| Scale X Channel | `sx` | *(empty)* |  |
-| Scale Y Channel | `sy` | *(empty)* |  |
-| Scale Z Channel | `sz` | *(empty)* |  |
-| Rotate X Channel | `rx` | *(empty)* |  |
-| Rotate Y Channel | `ry` | *(empty)* |  |
-| Rotate Z Channel | `rz` | *(empty)* |  |
+| Translate X Channel | `instancetx` | `tx` |  |
+| Translate Y Channel | `instancety` | `ty` |  |
+| Translate Z Channel | `instancetz` | `tz` |  |
+| Scale X Channel | `instancesx` | *(empty)* |  |
+| Scale Y Channel | `instancesy` | *(empty)* |  |
+| Scale Z Channel | `instancesz` | *(empty)* |  |
+| Rotate X Channel | `instancerx` | *(empty)* |  |
+| Rotate Y Channel | `instancery` | *(empty)* |  |
+| Rotate Z Channel | `instancerz` | *(empty)* |  |
 | Red Channel | `cr` | *(empty)* |  |
 | Green Channel | `cg` | *(empty)* |  |
 | Blue Channel | `cb` | *(empty)* |  |
@@ -1819,6 +1926,7 @@ Places a SOP in the scene, optionally instanced.
 |---|---|---|---|
 | Text | `text` | *(empty)* |  |
 | Scale | `scale` | `1` | 0.01 … 200 |
+| Parent Object | `parentobj` | *(empty)* |  |
 | Translate X | `tx` | `0` |  |
 | Translate Y | `ty` | `0` |  |
 | Translate Z | `tz` | `0` |  |
@@ -1873,6 +1981,9 @@ A directional light, aimed from its position at the origin.
 | Parameter | Name | Default | Range |
 |---|---|---|---|
 | Translate | `translate` | `[3.0, 5.0, 4.0]` |  |
+| Translate X | `tx` | `3` |  |
+| Translate Y | `ty` | `5` |  |
+| Translate Z | `tz` | `4` |  |
 | Color | `color` | `[1.0, 1.0, 1.0, 1.0]` |  |
 | Intensity | `intensity` | `1` | 0 … 8 |
 
@@ -2255,6 +2366,16 @@ Merge DATs by rows or columns.
 |---|---|---|---|
 | Merge By | `how` | `rows` | `rows` · `columns` |
 
+### Missing — `missingDAT`
+
+Placeholder DAT.
+
+**Inputs:** in
+
+| Parameter | Name | Default | Range |
+|---|---|---|---|
+| Missing Operator Type | `originaltype` | *(empty)* |  |
+
 ### Monitor — `monitorDAT`
 
 Network monitor.
@@ -2300,16 +2421,6 @@ OSC send.
 | OSC Address | `oscaddress` | `/test` |  |
 | Float Value | `value` | `0` |  |
 | Send Input On Change | `sendonchange` | `false` |  |
-
-### Missing — `otd_core::MISSING_DAT`
-
-Placeholder DAT.
-
-**Inputs:** in
-
-| Parameter | Name | Default | Range |
-|---|---|---|---|
-| Missing Operator Type | `originaltype` | *(empty)* |  |
 
 ### Out — `outDAT`
 
@@ -2416,6 +2527,16 @@ Serial lines.
 | Maximum Lines | `maxlines` | `20` | 1 … 1000 |
 | Callbacks DAT | `callbacks` | *(empty)* |  |
 | Source | `source` | *(multi-line)* |  |
+
+### SOP to — `soptoDAT`
+
+Point attributes of a SOP as a table (TouchDesigner SOP to DAT).
+
+*No inputs — this is a generator.*
+
+| Parameter | Name | Default | Range |
+|---|---|---|---|
+| SOP | `sop` | *(empty)* |  |
 
 ### Sort — `sortDAT`
 
@@ -2687,7 +2808,13 @@ A box with flat-shaded faces.
 | Parameter | Name | Default | Range |
 |---|---|---|---|
 | Size | `size` | `[1.0, 1.0, 1.0]` |  |
+| Size X | `sizex` | `1` |  |
+| Size Y | `sizey` | `1` |  |
+| Size Z | `sizez` | `1` |  |
 | Center | `center` | `[0.0, 0.0, 0.0]` |  |
+| Translate X | `tx` | `0` |  |
+| Translate Y | `ty` | `0` |  |
+| Translate Z | `tz` | `0` |  |
 
 ### Circle — `circleSOP`
 
@@ -2806,6 +2933,16 @@ Combine two pieces of geometry.
 
 **Inputs:** a, b
 
+### Missing — `missingSOP`
+
+Placeholder for an unknown or removed SOP.
+
+**Inputs:** in
+
+| Parameter | Name | Default | Range |
+|---|---|---|---|
+| Missing Operator Type | `originaltype` | *(empty)* |  |
+
 ### Noise — `noiseSOP`
 
 Displace points by value noise, along their normals or freely.
@@ -2825,21 +2962,28 @@ Pass-through. A stable name to reference.
 
 **Inputs:** in
 
-### Missing — `otd_core::MISSING_SOP`
-
-Placeholder for an unknown or removed SOP.
-
-**Inputs:** in
-
-| Parameter | Name | Default | Range |
-|---|---|---|---|
-| Missing Operator Type | `originaltype` | *(empty)* |  |
-
 ### Out — `outSOP`
 
 This component's geometry output.
 
 **Inputs:** in
+
+### Rectangle — `rectangleSOP`
+
+A rectangle in XY, YZ or XZ.
+
+*No inputs — this is a generator.*
+
+| Parameter | Name | Default | Range |
+|---|---|---|---|
+| Size X | `sizex` | `1` |  |
+| Size Y | `sizey` | `1` |  |
+| Size | `size` | `[1.0, 1.0]` |  |
+| Orientation | `orient` | `xy` | `xy` · `yz` · `xz` |
+| Center | `center` | `[0.0, 0.0, 0.0]` |  |
+| Translate X | `tx` | `0` |  |
+| Translate Y | `ty` | `0` |  |
+| Translate Z | `tz` | `0` |  |
 
 ### Sphere — `sphereSOP`
 
@@ -2879,6 +3023,15 @@ Translate, rotate and scale points.
 | Translate | `translate` | `[0.0, 0.0, 0.0]` |  |
 | Rotate (deg) | `rotate` | `[0.0, 0.0, 0.0]` |  |
 | Scale | `scale` | `[1.0, 1.0, 1.0]` |  |
+| Translate X | `tx` | `0` |  |
+| Translate Y | `ty` | `0` |  |
+| Translate Z | `tz` | `0` |  |
+| Rotate X | `rx` | `0` |  |
+| Rotate Y | `ry` | `0` |  |
+| Rotate Z | `rz` | `0` |  |
+| Scale X | `sx` | `1` |  |
+| Scale Y | `sy` | `1` |  |
+| Scale Z | `sz` | `1` |  |
 
 ### Tube — `tubeSOP`
 
@@ -2890,11 +3043,17 @@ A cylinder, cone or tapered tube, with optional caps.
 |---|---|---|---|
 | Bottom Radius | `radius1` | `0.5` | 0 … 8 |
 | Top Radius | `radius2` | `0.5` | 0 … 8 |
+| Radius 1 | `rad1` | `0.5` | 0 … 8 |
+| Radius 2 | `rad2` | `0.5` | 0 … 8 |
 | Height | `height` | `2` | 0 … 16 |
 | Columns | `columns` | `24` | 3 … 256 |
 | Rows | `rows` | `1` | 1 … 128 |
 | Caps | `caps` | `true` |  |
 | Center | `center` | `[0.0, 0.0, 0.0]` |  |
+| Translate X | `tx` | `0` |  |
+| Translate Y | `ty` | `0` |  |
+| Translate Z | `tz` | `0` |  |
+| Orientation | `orient` | `y` | `x` · `y` · `z` |
 
 ### Twist — `twistSOP`
 
@@ -3992,6 +4151,29 @@ Fold the image onto itself, including a radial kaleidoscope.
 | Passes | `npasses` | `1` | 1 … 32 |
 | Channel Mask | `chanmask` | `rgba` |  |
 | Pixel Format | `format` | `useinput` | `useinput` · `rgba8fixed` · `srgba8fixed` · `rgba16float` · `rgba32float` · `rgb10a2fixed` · `rgba16fixed` · `rgba11float` · `rgb16float` |
+
+### Missing — `missingTOP`
+
+Placeholder for an unknown or removed TOP.
+
+**Inputs:** in
+
+| Parameter | Name | Default | Range |
+|---|---|---|---|
+| Output Resolution | `outputresolution` | `useinput` | `useinput` · `eighth` · `quarter` · `half` · `2x` · `4x` · `8x` · `fit` · `limit` · `custom` |
+| W | `resolutionw` | `1280` | 1 … 16384 |
+| H | `resolutionh` | `720` | 1 … 16384 |
+| Use Global Res Multiplier | `resmult` | `true` |  |
+| Output Aspect | `outputaspect` | `useinput` | `useinput` · `resolution` · `custom` |
+| Aspect1 | `aspect1` | `1` |  |
+| Aspect2 | `aspect2` | `1` |  |
+| Aspect Menu | `armenu` | `16:9` | `16:9` · `4:3` · `1:1` · `2.39:1` |
+| Viewer Smoothness | `filtertype` | `linear` | `nearest` · `linear` · `mipmap` |
+| Fill Viewer | `fillmode` | `nativeres` | `useinput` · `fill` · `width` · `height` · `best` · `outside` · `nativeres` |
+| Passes | `npasses` | `1` | 1 … 32 |
+| Channel Mask | `chanmask` | `rgba` |  |
+| Pixel Format | `format` | `useinput` | `useinput` · `rgba8fixed` · `srgba8fixed` · `rgba16float` · `rgba32float` · `rgb10a2fixed` · `rgba16fixed` · `rgba11float` · `rgb16float` |
+| Missing Operator Type | `originaltype` | *(empty)* |  |
 
 ### Monochrome — `monochromeTOP`
 

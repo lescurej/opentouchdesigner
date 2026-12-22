@@ -4,12 +4,19 @@ use otd_core::Param;
 
 use crate::{Geometry, Point, Topology};
 
+use super::helpers::sop_center;
 use super::{SopCtx, SopSpec, spec as sop_spec};
 
 pub(crate) fn params() -> IndexMap<String, Param> {
     params! {
         "size" => Param::xyz([1.0, 1.0, 1.0]).with_label("Size"),
+        "sizex" => Param::float(1.0).with_label("Size X"),
+        "sizey" => Param::float(1.0).with_label("Size Y"),
+        "sizez" => Param::float(1.0).with_label("Size Z"),
         "center" => Param::xyz([0.0, 0.0, 0.0]).with_label("Center"),
+        "tx" => Param::float(0.0).with_label("Translate X"),
+        "ty" => Param::float(0.0).with_label("Translate Y"),
+        "tz" => Param::float(0.0).with_label("Translate Z"),
     }
 }
 
@@ -61,7 +68,14 @@ pub(crate) fn box_geometry(size: [f32; 3], center: [f32; 3]) -> Geometry {
 
 /// The six faces, each as two triangles with a flat normal.
 pub(crate) fn cook(c: &mut SopCtx) -> Geometry {
-    box_geometry(c.v3("size"), c.v3("center"))
+    let mut size = c.v3("size");
+    if (c.f("sizex") - 1.0).abs() > 1e-8
+        || (c.f("sizey") - 1.0).abs() > 1e-8
+        || (c.f("sizez") - 1.0).abs() > 1e-8
+    {
+        size = [c.f("sizex"), c.f("sizey"), c.f("sizez")];
+    }
+    box_geometry(size, sop_center(c))
 }
 pub const TYPE_NAME: &str = "boxSOP";
 

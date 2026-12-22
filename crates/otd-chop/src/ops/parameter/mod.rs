@@ -8,6 +8,7 @@ use super::{ChopCtx, ChopSpec};
 pub(crate) fn params() -> IndexMap<String, Param> {
     params! {
         "op" => Param::str("..").with_label("Operator").as_path_ref(),
+        "ops" => Param::str("").with_label("Operators").as_path_ref(),
         "parameters" => Param::str("value").with_label("Parameters"),
         "name" => Param::str("v").with_label("Channel Name"),
     }
@@ -26,7 +27,15 @@ fn resolve_op_path(c: &ChopCtx<'_>, path: &str) -> Option<otd_core::NodeId> {
 }
 
 pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
-    let watch = match resolve_op_path(c, &c.s("op")) {
+    let watch_path = {
+        let ops = c.s("ops");
+        if ops.trim().is_empty() {
+            c.s("op")
+        } else {
+            ops
+        }
+    };
+    let watch = match resolve_op_path(c, &watch_path) {
         Some(id) => id,
         None => return ChopData::empty(),
     };
