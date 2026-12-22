@@ -1,13 +1,17 @@
 //! Scene trait for TOP cooking.
 
+use std::collections::HashMap;
+use std::sync::Arc;
+
 use otd_chop::engine::ChannelStore;
-use otd_core::Graph;
+use otd_core::{Graph, NodeId};
 use otd_sop::{Geometry, GeometryStore};
 
 pub(crate) struct SceneView<'a> {
     pub(crate) graph: &'a Graph,
     pub(crate) geometry: &'a GeometryStore,
     pub(crate) channels: &'a ChannelStore,
+    pub(crate) pixels: HashMap<NodeId, (u32, u32, Arc<Vec<f32>>)>,
 }
 
 impl otd_gpu::scene::Scene for SceneView<'_> {
@@ -46,5 +50,10 @@ impl otd_gpu::scene::Scene for SceneView<'_> {
                 .map(|c| (c.name.clone(), c.copy_samples()))
                 .collect(),
         )
+    }
+
+    fn top_pixels(&self, path: &str) -> Option<(u32, u32, Arc<Vec<f32>>)> {
+        let id = self.graph.resolve_output(self.graph.find(path)?)?;
+        self.pixels.get(&id).cloned()
     }
 }

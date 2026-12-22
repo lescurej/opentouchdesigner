@@ -27,6 +27,9 @@ pub trait Scene {
     }
     /// A CHOP's channels, by name, with all their samples.
     fn channels(&self, path: &str) -> Option<Vec<(String, Vec<f32>)>>;
+    fn top_pixels(&self, _path: &str) -> Option<(u32, u32, std::sync::Arc<Vec<f32>>)> {
+        None
+    }
 }
 
 mod defs;

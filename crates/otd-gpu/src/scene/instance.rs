@@ -45,8 +45,11 @@ pub fn instances(node: &Node, ctx: &EvalContext, scene: &dyn Scene) -> Vec<Insta
         return vec![Instance::default()];
     }
     let path = s(node, ctx, "instancechop");
+    if path.trim().is_empty() {
+        return instances_from_top(node, ctx, scene);
+    }
     let Some(channels) = scene.channels(path.trim()) else {
-        return vec![Instance::default()];
+        return instances_from_top(node, ctx, scene);
     };
 
     let pick = |name: &str| -> Option<&Vec<f32>> {
@@ -120,6 +123,35 @@ pub fn instances(node: &Node, ctx: &EvalContext, scene: &dyn Scene) -> Vec<Insta
                 sample(chans[11], i, 1.0),
                 sample(chans[12], i, 1.0),
             ],
+        })
+        .collect()
+}
+
+fn instances_from_top(node: &Node, ctx: &EvalContext, scene: &dyn Scene) -> Vec<Instance> {
+    let path = s(node, ctx, "instancetop");
+    let Some((width, height, rgba)) = scene.top_pixels(path.trim()) else {
+        return vec![Instance::default()];
+    };
+    let pixels = (width as usize).saturating_mul(height as usize);
+    if pixels == 0 || rgba.len() < pixels * 4 {
+        return vec![Instance::default()];
+    }
+    let count = (node
+        .param("instancecount")
+        .map(|p| p.eval(ctx).as_i64())
+        .unwrap_or(pixels as i64)
+        .clamp(1, 1 << 20) as usize)
+        .min(pixels);
+    let uniform_scale = f(node, ctx, "instancescale");
+    (0..count)
+        .map(|i| {
+            let o = i * 4;
+            Instance {
+                translate: [rgba[o], rgba[o + 1], rgba[o + 2]],
+                scale: [uniform_scale; 3],
+                rotate: [0.0; 3],
+                color: [rgba[o], rgba[o + 1], rgba[o + 2], rgba[o + 3]],
+            }
         })
         .collect()
 }

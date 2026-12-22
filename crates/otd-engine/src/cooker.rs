@@ -268,10 +268,31 @@ impl Cooker for Engines {
                 };
                 let path = graph.path(id);
                 let eval = ctx.eval_for_node(graph, id, &net, &path);
+                let mut pixels = std::collections::HashMap::new();
+                for geo in graph.walk() {
+                    if graph.node(geo).op_type != "geometryCOMP" {
+                        continue;
+                    }
+                    let path = graph
+                        .node(geo)
+                        .param("instancetop")
+                        .map(|p| p.eval(&eval).as_str())
+                        .unwrap_or_default();
+                    if path.trim().is_empty() {
+                        continue;
+                    }
+                    if let Some(src) = graph.find(path.trim()) {
+                        top.want_chop_pixel_readback(src);
+                        if let Some(cached) = top.chop_pixel_cache(src) {
+                            pixels.insert(src, cached);
+                        }
+                    }
+                }
                 let view = SceneView {
                     graph,
                     geometry,
                     channels,
+                    pixels,
                 };
                 top.cook_top(graph, id, ctx, &eval, Some(&view), &foreign)
             }
