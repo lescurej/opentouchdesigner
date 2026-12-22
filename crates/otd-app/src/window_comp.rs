@@ -167,6 +167,8 @@ impl OtdApp {
         if settings.start_in_perform_mode {
             self.perform_shell.perform = true;
         }
+        self.transport.looping = settings.looping;
+        self.transport.loop_range = (settings.loop_start, settings.loop_end.max(settings.loop_start + 0.1));
     }
 
     pub fn project_settings(&self) -> otd_core::ProjectSettings {
@@ -188,6 +190,9 @@ impl OtdApp {
             designer_y: self.perform_shell.designer_y,
             designer_w: self.perform_shell.designer_w,
             designer_h: self.perform_shell.designer_h,
+            looping: self.transport.looping,
+            loop_start: self.transport.loop_range.0,
+            loop_end: self.transport.loop_range.1,
         }
     }
 

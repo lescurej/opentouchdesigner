@@ -30,22 +30,34 @@ impl OtdApp {
                         self.time.frame =
                             (self.transport.loop_range.0 * self.time.fps).round() as i64;
                     }
-                    ui.toggle_value(&mut self.transport.looping, "Loop");
+                    if ui.toggle_value(&mut self.transport.looping, "Loop").changed() {
+                        self.mark_view_dirty();
+                    }
 
                     ui.label("from");
-                    ui.add(
-                        egui::DragValue::new(&mut self.transport.loop_range.0)
-                            .speed(0.05)
-                            .range(0.0..=3600.0)
-                            .suffix("s"),
-                    );
+                    if ui
+                        .add(
+                            egui::DragValue::new(&mut self.transport.loop_range.0)
+                                .speed(0.05)
+                                .range(0.0..=3600.0)
+                                .suffix("s"),
+                        )
+                        .changed()
+                    {
+                        self.mark_view_dirty();
+                    }
                     ui.label("to");
-                    ui.add(
-                        egui::DragValue::new(&mut self.transport.loop_range.1)
-                            .speed(0.05)
-                            .range(0.0..=3600.0)
-                            .suffix("s"),
-                    );
+                    if ui
+                        .add(
+                            egui::DragValue::new(&mut self.transport.loop_range.1)
+                                .speed(0.05)
+                                .range(0.0..=3600.0)
+                                .suffix("s"),
+                        )
+                        .changed()
+                    {
+                        self.mark_view_dirty();
+                    }
                     // An inverted range would make the wrap arithmetic
                     // meaningless; keep the end after the start rather than
                     // guarding at every use.

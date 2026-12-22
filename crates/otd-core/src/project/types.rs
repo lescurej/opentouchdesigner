@@ -101,7 +101,7 @@ fn is_default_flags(f: &NodeFlags) -> bool {
     *f == NodeFlags::default()
 }
 
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ProjectSettings {
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub main_perform_window: String,
@@ -119,6 +119,38 @@ pub struct ProjectSettings {
     pub designer_w: f32,
     #[serde(default = "default_designer_h")]
     pub designer_h: f32,
+    #[serde(default = "default_looping")]
+    pub looping: bool,
+    #[serde(default)]
+    pub loop_start: f64,
+    #[serde(default = "default_loop_end")]
+    pub loop_end: f64,
+}
+
+fn default_looping() -> bool {
+    true
+}
+
+fn default_loop_end() -> f64 {
+    10.0
+}
+
+impl Default for ProjectSettings {
+    fn default() -> Self {
+        Self {
+            main_perform_window: String::new(),
+            main_perform_ui: String::new(),
+            start_in_perform_mode: false,
+            designer_custom_position: false,
+            designer_x: 0.0,
+            designer_y: 0.0,
+            designer_w: default_designer_w(),
+            designer_h: default_designer_h(),
+            looping: true,
+            loop_start: 0.0,
+            loop_end: 10.0,
+        }
+    }
 }
 
 fn default_designer_w() -> f32 {
