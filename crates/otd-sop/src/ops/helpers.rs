@@ -77,6 +77,30 @@ pub(crate) fn try_locked_sidecar_geometry(c: &SopCtx) -> Option<Geometry> {
     if !c.node.flags.lock {
         return None;
     }
-    let geo = load_geometry_path(&c.resolve_data_sidecar());
+    let path = c.resolve_data_sidecar();
+    let geo = cached_geometry_path(&path);
     if geo.is_empty() { None } else { Some(geo) }
+}
+
+pub(crate) fn cached_geometry_path(path: &std::path::Path) -> Geometry {
+    use std::sync::{Mutex, OnceLock};
+    use std::time::SystemTime;
+    static CACHE: OnceLock<Mutex<std::collections::HashMap<std::path::PathBuf, (SystemTime, Geometry)>>> =
+        OnceLock::new();
+    let stamp = std::fs::metadata(path)
+        .and_then(|m| m.modified())
+        .unwrap_or(SystemTime::UNIX_EPOCH);
+    let cache = CACHE.get_or_init(|| Mutex::new(std::collections::HashMap::new()));
+    if let Ok(guard) = cache.lock() {
+        if let Some((seen, geo)) = guard.get(path) {
+            if *seen == stamp {
+                return geo.clone();
+            }
+        }
+    }
+    let geo = load_geometry_path(path);
+    if let Ok(mut guard) = cache.lock() {
+        guard.insert(path.to_path_buf(), (stamp, geo.clone()));
+    }
+    geo
 }

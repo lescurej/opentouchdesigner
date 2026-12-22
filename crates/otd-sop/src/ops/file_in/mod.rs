@@ -3,7 +3,7 @@ use otd_core::Param;
 
 use crate::Geometry;
 
-use super::helpers::{load_geometry_path, try_locked_sidecar_geometry};
+use super::helpers::try_locked_sidecar_geometry;
 use super::{SopCtx, SopSpec, spec as sop_spec};
 
 pub const TYPE_NAME: &str = "fileinSOP";
@@ -19,11 +19,11 @@ pub(crate) fn cook(c: &mut SopCtx) -> Geometry {
         return geo;
     }
     let path = c.resolve_file("file");
-    let geo = load_geometry_path(&path);
+    let geo = super::helpers::cached_geometry_path(&path);
     if !geo.is_empty() {
         return geo;
     }
-    load_geometry_path(&c.resolve_data_sidecar())
+    super::helpers::cached_geometry_path(&c.resolve_data_sidecar())
 }
 
 pub fn spec() -> SopSpec {
