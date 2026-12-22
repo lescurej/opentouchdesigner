@@ -76,9 +76,15 @@ pub(crate) fn apply_panel_edits(app: &mut OtdApp, edits: &[(NodeId, f64)], point
                 .graph
                 .set_param(*id, "value", otd_core::Value::Float(*value));
         }
+        app.canvas.panel_gesture = true;
     }
-    if !pointer_down {
+    finish_panel_gesture(app, pointer_down);
+}
+
+pub(crate) fn finish_panel_gesture(app: &mut OtdApp, pointer_down: bool) {
+    if !pointer_down && app.canvas.panel_gesture {
         app.document.history.end_gesture();
+        app.canvas.panel_gesture = false;
     }
 }
 

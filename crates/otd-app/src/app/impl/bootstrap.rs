@@ -62,6 +62,7 @@ impl OtdApp {
                 skip_canvas_deselect_once: false,
                 canvas_rename: None,
                 network_view_id: None,
+                panel_gesture: false,
             },
             perform_shell: PerformShell {
                 perform: false,

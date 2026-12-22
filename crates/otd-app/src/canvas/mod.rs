@@ -15,7 +15,7 @@ mod chop;
 pub(crate) mod comp_display;
 mod viewer_active;
 pub(crate) use chop::{node_world_size, paint_channel_drag_ghost};
-pub(crate) use viewer_active::apply_panel_edits;
+pub(crate) use viewer_active::{apply_panel_edits, finish_panel_gesture};
 mod empty;
 mod flags;
 pub mod grid;
@@ -119,6 +119,7 @@ pub fn show(app: &mut OtdApp, ui: &mut egui::Ui) {
             for (id, node_rect) in &on_screen {
                 draw_node(app, ui, *id, *node_rect, origin);
             }
+            finish_panel_gesture(app, ui.input(|i| i.pointer.any_down()));
             draw_pending_wire(app, ui, origin, &node_rects);
             draw_param_drop_highlight(app, ui, &node_rects);
             draw_marquee(app, ui);

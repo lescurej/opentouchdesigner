@@ -28,4 +28,5 @@ pub struct CanvasState {
     pub(crate) skip_canvas_deselect_once: bool,
     pub canvas_rename: Option<(NodeId, String)>,
     pub network_view_id: Option<egui::Id>,
+    pub(crate) panel_gesture: bool,
 }
