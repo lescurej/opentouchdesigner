@@ -2,12 +2,33 @@ use super::scene::triangle_edges;
 use super::types::{DEPTH_FORMAT, SceneDescription, SceneUniforms};
 use crate::scene;
 use otd_core::NodeId;
+use std::hash::{Hash, Hasher};
 use wgpu::util::DeviceExt;
+
+fn mesh_key(vertices: &[f32], indices: Option<&[u32]>, vertex_count: usize) -> u64 {
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    vertex_count.hash(&mut hasher);
+    vertices.len().hash(&mut hasher);
+    for v in vertices {
+        v.to_bits().hash(&mut hasher);
+    }
+    if let Some(indices) = indices {
+        indices.hash(&mut hasher);
+    }
+    hasher.finish()
+}
 
 // ------------------------------------------------------------- the pass
 
+struct CachedMesh {
+    vertices: wgpu::Buffer,
+    indices: Option<(wgpu::Buffer, u32)>,
+    vertex_count: u32,
+}
+
 pub struct Renderer {
     pipelines: std::collections::HashMap<(bool, u8, wgpu::TextureFormat), wgpu::RenderPipeline>,
+    meshes: std::collections::HashMap<u64, CachedMesh>,
     layout: wgpu::BindGroupLayout,
     pipeline_layout: wgpu::PipelineLayout,
     module: wgpu::ShaderModule,
@@ -72,6 +93,7 @@ impl Renderer {
 
         Renderer {
             pipelines: std::collections::HashMap::new(),
+            meshes: std::collections::HashMap::new(),
             layout,
             pipeline_layout,
             module,
@@ -182,6 +204,7 @@ impl Renderer {
         }
 
         let mut prepared = Vec::with_capacity(description.items.len());
+        let mut live_meshes = std::collections::HashSet::new();
         for item in &description.items {
             if item.instances.is_empty() {
                 continue;
@@ -190,11 +213,6 @@ impl Renderer {
             if vertex_data.is_empty() {
                 continue;
             }
-            let vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some("otd geometry"),
-                contents: bytemuck::cast_slice(&vertex_data),
-                usage: wgpu::BufferUsages::VERTEX,
-            });
             // Drawing a triangle index list as a line list would pair the
             // indices up as they come — a-b, c-a, c-d — which silently loses
             // one edge of every triangle. Expanding to real edge pairs is the
@@ -218,16 +236,33 @@ impl Renderer {
                 (None, false) => Some(&item.geometry.indices),
                 (None, true) => None,
             };
-            let indices = index_data.map(|data| {
-                (
-                    device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                        label: Some("otd geometry indices"),
-                        contents: bytemuck::cast_slice(data),
-                        usage: wgpu::BufferUsages::INDEX,
-                    }),
-                    data.len() as u32,
-                )
+            let mesh_key = mesh_key(&vertex_data, index_data, item.geometry.num_vertices());
+            live_meshes.insert(mesh_key);
+            let mesh = self.meshes.entry(mesh_key).or_insert_with(|| {
+                let vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                    label: Some("otd geometry"),
+                    contents: bytemuck::cast_slice(&vertex_data),
+                    usage: wgpu::BufferUsages::VERTEX,
+                });
+                let indices = index_data.map(|data| {
+                    (
+                        device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                            label: Some("otd geometry indices"),
+                            contents: bytemuck::cast_slice(data),
+                            usage: wgpu::BufferUsages::INDEX,
+                        }),
+                        data.len() as u32,
+                    )
+                });
+                CachedMesh {
+                    vertices,
+                    indices,
+                    vertex_count: item.geometry.num_vertices() as u32,
+                }
             });
+            let vertices = mesh.vertices.clone();
+            let indices = mesh.indices.clone();
+            let vertex_count = mesh.vertex_count;
             let instances = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some("otd instances"),
                 contents: bytemuck::cast_slice(&item.instances),
@@ -299,13 +334,14 @@ impl Renderer {
                 vertices,
                 indices,
                 instances,
-                vertex_count: item.geometry.num_vertices() as u32,
+                vertex_count,
                 instance_count: item.instances.len() as u32,
                 bind,
                 lines,
                 cull,
             });
         }
+        self.meshes.retain(|key, _| live_meshes.contains(key));
 
         // Pipelines are created up front for the same borrow reason.
         let pipelines: Vec<wgpu::RenderPipeline> = prepared
