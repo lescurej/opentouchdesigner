@@ -254,9 +254,9 @@ impl Cooker for Engines {
                     };
                     let path = graph.path(id);
                     let eval = ctx.eval_for_node(graph, id, &net, &path);
-                    sop.cook_node(graph, id, ctx, &eval, geometry)?
+                    sop.cook_node_arc(graph, id, ctx, &eval, geometry)?
                 };
-                geometry.insert(id, data);
+                geometry.insert_arc(id, data);
                 Ok(otd_core::CookOutput::Updated)
             }
             Family::Top => {

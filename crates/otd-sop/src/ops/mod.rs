@@ -14,6 +14,7 @@ mod helpers;
 pub mod btog;
 mod table;
 
+pub(crate) use helpers::cached_geometry_arc;
 pub(crate) use helpers::try_locked_sidecar_geometry;
 
 pub struct SopCtx<'a> {
@@ -68,7 +69,7 @@ impl SopCtx<'_> {
     }
 
     /// TouchDesigner `*.data` sidecar next to a SOP (e.g. expanded `.tox` tree).
-    fn resolve_data_sidecar(&self) -> std::path::PathBuf {
+    pub(crate) fn resolve_data_sidecar(&self) -> std::path::PathBuf {
         if let Some(path) = self.eval.path {
             let rel = path.trim_start_matches('/');
             if !rel.is_empty() {

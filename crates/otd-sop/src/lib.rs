@@ -230,6 +230,9 @@ impl GeometryStore {
     pub fn insert(&mut self, id: NodeId, geo: Geometry) {
         self.data.insert(id, Arc::new(geo));
     }
+    pub fn insert_arc(&mut self, id: NodeId, geo: Arc<Geometry>) {
+        self.data.insert(id, geo);
+    }
     pub fn remove(&mut self, id: NodeId) {
         self.data.remove(id);
     }
@@ -257,15 +260,28 @@ impl SopEngine {
         eval: &EvalContext,
         store: &GeometryStore,
     ) -> Result<Geometry, CookError> {
+        Ok(self
+            .cook_node_arc(graph, id, _ctx, eval, store)?
+            .as_ref()
+            .clone())
+    }
+
+    pub fn cook_node_arc(
+        &mut self,
+        graph: &Graph,
+        id: NodeId,
+        _ctx: &CookContext,
+        eval: &EvalContext,
+        store: &GeometryStore,
+    ) -> Result<Arc<Geometry>, CookError> {
         let node = graph.get(id).ok_or(CookError::NoSuchNode)?;
         let path = graph.path(id);
 
         if node.connector == otd_core::Connector::In {
             return Ok(graph
                 .connector_source(id)
-                .and_then(|src| store.get(src))
-                .cloned()
-                .unwrap_or_default());
+                .and_then(|src| store.get_arc(src))
+                .unwrap_or_else(|| Arc::new(Geometry::default())));
         }
 
         let spec = ops::spec_for(&node.op_type)
@@ -290,11 +306,15 @@ impl SopEngine {
             eval,
             inputs,
         };
-        if let Some(geo) = ops::try_locked_sidecar_geometry(&cx) {
-            return Ok(geo);
+        if node.flags.lock {
+            let sidecar = cx.resolve_data_sidecar();
+            let geo = ops::cached_geometry_arc(&sidecar);
+            if !geo.is_empty() {
+                return Ok(geo);
+            }
         }
         let mut cx = cx;
-        Ok((spec.cook)(&mut cx))
+        Ok(Arc::new((spec.cook)(&mut cx)))
     }
 }
 
@@ -326,8 +346,8 @@ impl Cooker for SopHost {
         }
         let SopHost { engine, store } = self;
         let eval = ctx.eval_ctx();
-        let geo = engine.cook_node(graph, id, ctx, &eval, store)?;
-        store.insert(id, geo);
+        let geo = engine.cook_node_arc(graph, id, ctx, &eval, store)?;
+        store.insert_arc(id, geo);
         Ok(otd_core::CookOutput::Updated)
     }
 }

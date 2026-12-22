@@ -83,10 +83,15 @@ pub(crate) fn try_locked_sidecar_geometry(c: &SopCtx) -> Option<Geometry> {
 }
 
 pub(crate) fn cached_geometry_path(path: &std::path::Path) -> Geometry {
+    cached_geometry_arc(path).as_ref().clone()
+}
+
+pub fn cached_geometry_arc(path: &std::path::Path) -> std::sync::Arc<Geometry> {
     use std::sync::{Mutex, OnceLock};
     use std::time::SystemTime;
-    static CACHE: OnceLock<Mutex<std::collections::HashMap<std::path::PathBuf, (SystemTime, Geometry)>>> =
-        OnceLock::new();
+    static CACHE: OnceLock<
+        Mutex<std::collections::HashMap<std::path::PathBuf, (SystemTime, std::sync::Arc<Geometry>)>>,
+    > = OnceLock::new();
     let stamp = std::fs::metadata(path)
         .and_then(|m| m.modified())
         .unwrap_or(SystemTime::UNIX_EPOCH);
@@ -98,7 +103,7 @@ pub(crate) fn cached_geometry_path(path: &std::path::Path) -> Geometry {
             }
         }
     }
-    let geo = load_geometry_path(path);
+    let geo = std::sync::Arc::new(load_geometry_path(path));
     if let Ok(mut guard) = cache.lock() {
         guard.insert(path.to_path_buf(), (stamp, geo.clone()));
     }
