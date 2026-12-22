@@ -1,6 +1,6 @@
 //! When keyboard focus is on a text field, a settings window, or the assistant,
-//! network shortcuts must not run. Only the central panel canvas background owns
-//! graph-editing keys (V/D/L/B, delete, select-all ops, zoom wheel on canvas).
+//! network shortcuts must not run. The canvas background and widgets drawn on
+//! the network own graph-editing keys (V/D/L/B, delete, select-all ops).
 
 use egui::{Context, Pos2};
 
@@ -40,7 +40,15 @@ pub fn network_owns_keyboard_focus(app: &OtdApp, ctx: &Context) -> bool {
             app.canvas.canvas_rect.contains(p) && !pointer_over_floating_ui(app, p)
         });
     };
-    app.canvas.network_view_id == Some(focused)
+    if app.canvas.network_view_id == Some(focused) {
+        return true;
+    }
+    ctx.read_response(focused).is_some_and(|r| {
+        let center = r.rect.center();
+        app.canvas.canvas_rect.contains(center)
+            && !app.params_panel_rect.contains(center)
+            && !pointer_over_floating_ui(app, center)
+    })
 }
 
 /// **P** — hide/show parameter panel: network or inspector, not a text field elsewhere.
@@ -71,7 +79,7 @@ pub fn canvas_accepts_wheel_zoom(app: &OtdApp, ctx: &Context) -> bool {
     }
     match ctx.memory(|m| m.focused()) {
         None => true,
-        Some(focused) if app.canvas.network_view_id == Some(focused) => true,
+        Some(_) if network_owns_keyboard_focus(app, ctx) => true,
         Some(focused) => ctx
             .read_response(focused)
             .is_some_and(|r| app.params_panel_rect.contains(r.rect.center())),
