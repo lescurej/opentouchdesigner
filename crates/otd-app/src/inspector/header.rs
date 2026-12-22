@@ -33,15 +33,16 @@ pub fn header_bar(app: &mut OtdApp, ui: &mut Ui, id: NodeId) {
                     .fill(name_bg)
                     .inner_margin(egui::Margin::symmetric(6, 2))
                     .show(ui, |ui| {
-                        if ui
-                            .add(
-                                egui::TextEdit::singleline(&mut name)
-                                    .desired_width(ui.available_width().max(80.0))
-                                    .frame(egui::Frame::NONE),
-                            )
-                            .changed()
-                        {
+                        let rename = ui.add(
+                            egui::TextEdit::singleline(&mut name)
+                                .desired_width(ui.available_width().max(80.0))
+                                .frame(egui::Frame::NONE),
+                        );
+                        if rename.changed() {
                             app.try_set_node_name(id, &name);
+                        }
+                        if rename.lost_focus() {
+                            app.document.history.end_gesture();
                         }
                     });
             });

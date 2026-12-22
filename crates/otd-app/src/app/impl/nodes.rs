@@ -6,6 +6,7 @@ impl OtdApp {
             return;
         };
         self.try_set_node_name(id, &name);
+        self.document.history.end_gesture();
     }
 
     pub fn create_node(&mut self, type_name: &str, world_pos: egui::Vec2) -> Option<NodeId> {
@@ -110,8 +111,7 @@ impl OtdApp {
             self.document.status = format!("name `{name}` already used here");
             return;
         }
-        self.edit("rename");
+        self.edit(&format!("rename:{}", self.graph.path(id)));
         self.graph.node_mut_quiet(id).name = name.to_string();
-        self.document.history.end_gesture();
     }
 }
