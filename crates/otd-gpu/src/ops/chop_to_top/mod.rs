@@ -9,7 +9,6 @@ use super::helpers::*;
 use super::{NULL_SHADER, PackedParams, Sizing, TopCook, TopSpec};
 
 pub const TYPE_NAME: &str = "choptotopTOP";
-pub const CHOP_TO_TOP: &str = TYPE_NAME;
 
 fn params() -> IndexMap<String, Param> {
     merge_common(params! {

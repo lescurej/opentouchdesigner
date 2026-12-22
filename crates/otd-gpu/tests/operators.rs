@@ -6,7 +6,7 @@
 //! file and one table entry (see the module docs in `ops.rs`) — this is the
 //! test that keeps that cheap without letting it get sloppy.
 
-use otd_core::{CookContext, CookEngine, Graph, NodeId};
+use otd_core::{Connector, CookContext, CookEngine, Graph, NodeId};
 use otd_gpu::gpu_or_skip;
 use otd_gpu::{TopEngine, ops};
 
@@ -22,13 +22,17 @@ fn every_top_compiles_its_shader_and_produces_a_texture() {
         // graph, so a shared one would see the second operator's node as the
         // first operator's node, already cooked and clean, and skip it.
         let mut cook = CookEngine::new();
-        // Operators the engine intercepts before any shader runs, each for a
-        // reason the rest of this suite covers: a decoder thread, a 3D
-        // pipeline, a wire of another family, a component boundary.
-        if matches!(
-            spec.def.type_name,
-            ops::RENDER | ops::MOVIE_IN | ops::VIDEO_DEVICE_IN | ops::CHOP_TO_TOP | ops::IN
-        ) {
+        // Cooks that never reach this operator's shader: a component input,
+        // a 3D pass, a movie decoder, a capture device, a CHOP picture.
+        if spec.def.connector == Connector::In
+            || matches!(
+                spec.cook,
+                ops::TopCook::Render
+                    | ops::TopCook::MovieIn
+                    | ops::TopCook::VideoIn
+                    | ops::TopCook::ChopToTop
+            )
+        {
             continue;
         }
 

@@ -4,7 +4,6 @@ use super::helpers::{pack_none, params_none};
 use super::{NULL_SHADER, Sizing, TopCook, TopSpec};
 
 pub const TYPE_NAME: &str = "inTOP";
-pub const IN: &str = TYPE_NAME;
 
 pub fn spec() -> TopSpec {
     TopSpec {

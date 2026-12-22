@@ -1,14 +1,15 @@
 //! The TOP operator table.
 //!
-//! Adding an operator is: one `.wgsl` file, one `params` function, one `pack`
-//! function, one `TopSpec` entry in `ops/<slug>/mod.rs`. That ratio is deliberate — PLAN.md
-//! §6 names operator breadth as the main treadmill risk, so the per-operator
-//! cost has to stay near zero.
+//! Adding an operator is a folder `ops/<slug>/`: its `.wgsl` (when it has one),
+//! `params`, `pack`, and one `TopSpec`. Anything only that TOP calls lives in
+//! the same folder. `shaders/` keeps what several TOPs share (`common.wgsl`,
+//! `render3d.wgsl`). PLAN.md §6 names operator breadth as the treadmill risk;
+//! the folder is how that stays cheap without hiding the algorithm.
 //!
 //! Layout:
 //! - `helpers` — parameter evaluation helpers
 //! - `blend` — named blend operators (shared composite shader)
-//! - `ops/<slug>/mod.rs` — `build.rs` registry
+//! - `ops/<slug>/` — the operator, registered by `build.rs`
 
 use std::sync::OnceLock;
 
@@ -17,51 +18,44 @@ use otd_core::{Connector, EvalContext, Family, Node, OpDef, OpRegistry};
 #[macro_use]
 mod helpers;
 mod blend;
-mod video_source;
 mod window;
 include!(concat!(env!("OUT_DIR"), "/registry_generated.rs"));
 
-pub(crate) use analyze::{AnalyzePlan, plan as analyze_plan};
-pub use cache::CACHE;
-pub(crate) use cache::holds as cache_holds;
-pub use chop_to_top::CHOP_TO_TOP;
-pub(crate) use chop_to_top::{ChopPicture, picture as chop_picture};
 pub use feedback::FEEDBACK;
+pub use glsl::GLSL;
+pub use movie_in::MOVIE_IN;
+pub use movie_out::MOVIE_OUT;
+pub use null::NULL;
+pub use ramp::dat as ramp_dat;
+pub use select::SELECT;
+pub use text::TEXT;
+pub use video_device_in::VIDEO_DEVICE_IN;
+
+pub(crate) use analyze::{AnalyzePlan, plan as analyze_plan};
+pub(crate) use cache::holds as cache_holds;
+pub(crate) use chop_to_top::{ChopPicture, picture as chop_picture};
 pub(crate) use feedback::target as feedback_target;
-pub use glsl::{GLSL, shader_source};
-pub use helpers::{
+pub(crate) use glsl::shader_source;
+pub(crate) use helpers::{
     filter_output_dimensions, generator_size, movie_fit_mode, movie_output_dimensions,
     movie_sampler_nearest,
 };
-pub use in_top::IN;
-pub use movie_in::MOVIE_IN;
 pub(crate) use movie_in::{MovieCook, MovieRead, MovieUiEdge, StatusWrite};
 pub(crate) use movie_out::encode as movie_encode;
-pub use movie_out::{MOVIE_OUT, length_limit_frames as movie_out_length_limit_frames};
 pub(crate) use movie_out::{
     Note as MovieNote, Recording as MovieRecording, frame_fit as movie_frame_fit,
     record as movie_record,
 };
-pub use null::NULL;
-pub use out_top::OUT;
-pub use ramp::dat as ramp_dat;
 pub(crate) use ramp::lut as ramp_lut;
-pub use render::RENDER;
 pub(crate) use render::dependencies as render_dependencies;
-pub use screen_grab::SCREEN_GRAB;
-pub(crate) use screen_grab::{endpoint as screen_endpoint, open as screen_open};
-pub use select::SELECT;
+pub(crate) use screen_grab::{SCREEN_GRAB, endpoint as screen_endpoint, open as screen_open};
 pub(crate) use select::target as select_target;
 pub(crate) use switch::{input_index as switch_input_index, output_size as switch_output_size};
-pub use text::TEXT;
 pub(crate) use text::raster as text_raster;
 pub(crate) use text::{TextDraw, draw as text_draw};
-pub use video_device_in::VIDEO_DEVICE_IN;
 pub(crate) use video_device_in::{endpoint as camera_endpoint, open as camera_open};
-pub use video_source::nothing_to_open;
-pub use videostream_in::VIDEO_STREAM_IN;
 pub(crate) use videostream_in::{
-    endpoint as stream_endpoint, idle as stream_idle, open as stream_open,
+    VIDEO_STREAM_IN, endpoint as stream_endpoint, idle as stream_idle, open as stream_open,
 };
 
 pub const COMMON_WGSL: &str = include_str!("../shaders/common.wgsl");
@@ -168,10 +162,6 @@ pub fn registry() -> OpRegistry {
     register_all(&mut r);
     r
 }
-
-#[cfg(test)]
-#[path = "../tests/ops_mod__video_source_tests.rs"]
-mod video_source_tests;
 
 #[cfg(test)]
 #[path = "../tests/ops_mod__blend_alias_tests.rs"]

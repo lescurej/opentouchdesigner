@@ -446,7 +446,7 @@ fn a_cache_top_freezes_its_input() {
         .create(root, reg.get("constantTOP").unwrap(), None)
         .unwrap();
     let cache = graph
-        .create(root, reg.get(ops::CACHE).unwrap(), None)
+        .create(root, reg.get("cacheTOP").unwrap(), None)
         .unwrap();
     graph.set_param(src, "resw", Value::Int(16)).unwrap();
     graph.set_param(src, "resh", Value::Int(16)).unwrap();

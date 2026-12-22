@@ -5,7 +5,6 @@ use super::helpers::*;
 use super::{NULL_SHADER, PackedParams, Sizing, TopCook, TopSpec};
 
 pub const TYPE_NAME: &str = "cacheTOP";
-pub const CACHE: &str = TYPE_NAME;
 
 fn params() -> IndexMap<String, Param> {
     merge_common(params! {

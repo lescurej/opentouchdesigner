@@ -5,7 +5,6 @@ use super::helpers::*;
 use super::{NULL_SHADER, Sizing, TopCook, TopSpec};
 
 pub const TYPE_NAME: &str = "renderTOP";
-pub const RENDER: &str = TYPE_NAME;
 
 pub(crate) fn dependencies(graph: &Graph, node: &Node) -> Vec<NodeId> {
     let root = node
