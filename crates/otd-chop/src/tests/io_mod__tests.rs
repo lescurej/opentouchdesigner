@@ -1,5 +1,25 @@
 use super::*;
 
+fn wait_clip(io: &mut Io, path: &str, file: &str) {
+    for _ in 0..100 {
+        io.prepare_audio_file(path, file, 48_000.0);
+        if io.audio_clip(path).is_some() {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+}
+
+fn wait_error(io: &mut Io, path: &str, file: &str) {
+    for _ in 0..100 {
+        io.prepare_audio_file(path, file, 48_000.0);
+        if io.audio_clip_error(path).is_some() {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+}
+
 #[test]
 fn a_prepared_audio_file_is_kept_after_the_file_disappears() {
     let dir = std::env::temp_dir().join(format!("otd-clip-{}", std::process::id()));
@@ -8,7 +28,7 @@ fn a_prepared_audio_file_is_kept_after_the_file_disappears() {
     crate::wav::write_file(&path, 48_000.0, 1, &[0.25, -0.25, 0.5, -0.5]).unwrap();
     let file = path.to_str().unwrap();
     let mut io = Io::new();
-    io.prepare_audio_file("file1", file, 48_000.0);
+    wait_clip(&mut io, "file1", file);
     assert!(io.audio_clip("file1").is_some());
     std::fs::remove_file(&path).unwrap();
     io.prepare_audio_file("file1", file, 48_000.0);
@@ -21,7 +41,7 @@ fn a_prepared_audio_file_is_kept_after_the_file_disappears() {
 fn a_missing_audio_file_is_not_reloaded_on_every_prepare() {
     let mut io = Io::new();
     let file = "definitely-missing-otd-clip.wav";
-    io.prepare_audio_file("node1", file, 48_000.0);
+    wait_error(&mut io, "node1", file);
     let first = io.audio_clip_errors.get("node1").cloned();
     assert!(first.is_some());
     io.prepare_audio_file("node1", file, 48_000.0);
@@ -35,13 +55,13 @@ fn a_failed_audio_file_is_retried_after_a_second() {
     let path = dir.join("late.wav");
     let file = path.to_str().unwrap();
     let mut io = Io::new();
-    io.prepare_audio_file("node1", file, 48_000.0);
+    wait_error(&mut io, "node1", file);
     assert!(io.audio_clip("node1").is_none());
     crate::wav::write_file(&path, 48_000.0, 1, &[0.5, -0.5]).unwrap();
     io.prepare_audio_file("node1", file, 48_000.0);
     assert!(io.audio_clip("node1").is_none());
     std::thread::sleep(std::time::Duration::from_millis(1_100));
-    io.prepare_audio_file("node1", file, 48_000.0);
+    wait_clip(&mut io, "node1", file);
     assert!(io.audio_clip("node1").is_some());
     io.forget_audio_files_except(&std::collections::HashSet::new());
     assert!(io.audio_clip("node1").is_none());

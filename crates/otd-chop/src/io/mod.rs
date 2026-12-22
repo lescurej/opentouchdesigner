@@ -169,6 +169,7 @@ impl Io {
     pub fn forget_audio_files_except(&mut self, live: &std::collections::HashSet<String>) {
         self.audio_clips.retain(|path, _| live.contains(path));
         self.audio_clip_errors.retain(|path, _| live.contains(path));
+        self.audio_clip_jobs.retain(|path, _| live.contains(path));
     }
 
     pub fn prepare_audio_file(&mut self, path: &str, file: &str, rate: f64) {

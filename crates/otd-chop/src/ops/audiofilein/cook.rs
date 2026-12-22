@@ -62,29 +62,49 @@ pub(crate) fn prepare_audio_file(io: &mut crate::io::Io, path: &str, file: &str,
         io.audio_clip_errors.remove(path);
         return;
     }
+    if let Some(rx) = io.audio_clip_jobs.get(path) {
+        match rx.recv_timeout(std::time::Duration::from_millis(0)) {
+            Ok(Ok(clip)) => {
+                io.audio_clip_jobs.remove(path);
+                io.audio_clip_errors.remove(path);
+                io.audio_clips
+                    .insert(path.to_string(), std::sync::Arc::new(clip));
+            }
+            Ok(Err(error)) => {
+                io.audio_clip_jobs.remove(path);
+                io.audio_clips.remove(path);
+                io.audio_clip_errors.insert(
+                    path.to_string(),
+                    (file.to_string(), error, Instant::now()),
+                );
+            }
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
+                io.audio_clip_jobs.remove(path);
+            }
+        }
+        return;
+    }
+    if !stale {
+        io.audio_clip_errors.remove(path);
+        return;
+    }
     io.audio_clip_errors.remove(path);
     let resolved = match &io.base_dir {
         Some(dir) if !std::path::Path::new(file).is_absolute() => dir.join(file),
         _ => std::path::PathBuf::from(file),
     };
-    match crate::wav::load_for_rate(&resolved, project_rate) {
-        Ok(prepared) => {
-            io.audio_clip_errors.remove(path);
-            io.audio_clips.insert(
-                path.to_string(),
-                std::sync::Arc::new(AudioClip {
-                    file: file.to_string(),
-                    wav: prepared.wav,
-                    decoded_at: prepared.decoded_at,
-                }),
-            );
-        }
-        Err(error) => {
-            io.audio_clips.remove(path);
-            io.audio_clip_errors
-                .insert(path.to_string(), (file.to_string(), error, Instant::now()));
-        }
-    }
+    let file_name = file.to_string();
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let result = crate::wav::load_for_rate(&resolved, project_rate).map(|prepared| AudioClip {
+            file: file_name,
+            wav: prepared.wav,
+            decoded_at: prepared.decoded_at,
+        });
+        let _ = tx.send(result);
+    });
+    io.audio_clip_jobs.insert(path.to_string(), rx);
 }
 
 pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
