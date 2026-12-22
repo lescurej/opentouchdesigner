@@ -98,7 +98,7 @@ impl OtdApp {
     }
 
     pub(crate) fn history_keys(&mut self, ctx: &egui::Context) {
-        if ctx.text_edit_focused() {
+        if self.perform_preview_only() || ctx.text_edit_focused() {
             return;
         }
         let (undo, redo) = ctx.input(|i| {

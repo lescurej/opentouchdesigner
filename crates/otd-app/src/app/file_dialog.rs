@@ -60,6 +60,7 @@ pub(crate) enum Action {
     ExportBundle { name: String },
     ImportIsf { id: NodeId },
     SettingsStartupFile,
+    RecordMovie,
 }
 
 /// Remember the root window so the sheet is parented to it. Without a parent,
@@ -166,6 +167,7 @@ fn finish(app: &mut OtdApp, ctx: &egui::Context, action: Action, path: Option<Pa
                 draft.startup_custom_path = path;
             }
         }
+        Action::RecordMovie => app.start_record_to(&path),
     }
 }
 

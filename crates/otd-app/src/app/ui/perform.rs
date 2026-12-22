@@ -5,7 +5,7 @@ impl OtdApp {
         let rect = ui.max_rect();
         let pad = egui::vec2(12.0, 10.0);
         let pos = rect.left_bottom() + pad;
-        let text = "Esc or E — edit Perform UI    F1 — preview";
+        let text = "Esc or E — edit Perform UI    F1 — editor";
         ui.painter().text(
             pos,
             egui::Align2::LEFT_BOTTOM,

@@ -59,10 +59,26 @@ impl OtdApp {
             self.document.status = "Perform COMP has no Out TOP to record".into();
             return;
         };
-        let Some(path) = rfd::FileDialog::new()
+        let dialog = rfd::AsyncFileDialog::new()
             .add_filter("Movie", &["mp4", "mov"])
-            .set_file_name("out.mp4")
-            .save_file()
+            .set_file_name("out.mp4");
+        crate::app::file_dialog::request(
+            self,
+            dialog,
+            crate::app::file_dialog::Kind::SaveFile,
+            crate::app::file_dialog::Action::RecordMovie,
+        );
+    }
+
+    pub fn start_record_to(&mut self, path: &std::path::Path) {
+        let Some(comp) = self.perform_ui() else {
+            return;
+        };
+        let Some(out_top) = self
+            .graph
+            .connector_ops(comp, otd_core::graph::Connector::Out)
+            .first()
+            .copied()
         else {
             return;
         };
@@ -93,6 +109,7 @@ impl OtdApp {
         let _ = self
             .graph
             .set_param(id, "file", Value::Str(path.display().to_string()));
+
         let _ = self.graph.set_param(id, "record", Value::Bool(true));
         self.document.status = format!("Recording to {}", path.display());
     }
