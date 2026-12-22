@@ -24,6 +24,8 @@ pub struct TcpClient {
     stop: Arc<AtomicBool>,
     _thread: Option<JoinHandle<()>>,
     pub key: String,
+    writer: Arc<Mutex<TcpStream>>,
+    pub last_sent: String,
 }
 
 impl Drop for TcpClient {
@@ -69,7 +71,10 @@ impl TcpClient {
         let stop = Arc::new(AtomicBool::new(false));
         let stop_flag = stop.clone();
         let peer = addr.to_string();
-        let mut reader = stream.try_clone().map_err(|e| format!("TCP clone: {e}"))?;
+        let writer = Arc::new(Mutex::new(
+            stream.try_clone().map_err(|e| format!("TCP clone: {e}"))?,
+        ));
+        let mut reader = stream;
         let thread = std::thread::Builder::new()
             .name(format!("otd-tcp-client-{port}"))
             .spawn(move || {
@@ -100,12 +105,19 @@ impl TcpClient {
             stop,
             _thread: Some(thread),
             key: client_key(host, port),
+            writer,
+            last_sent: String::new(),
         })
     }
 
     pub fn send(&self, payload: &[u8]) -> Result<(), String> {
-        let _ = payload;
-        Err("TCP client send is not wired in this build".into())
+        let mut stream = self
+            .writer
+            .lock()
+            .map_err(|_| "TCP writer lock poisoned".to_string())?;
+        stream
+            .write_all(payload)
+            .map_err(|e| format!("TCP write: {e}"))
     }
 }
 

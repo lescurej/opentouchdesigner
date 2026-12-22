@@ -113,11 +113,32 @@ pub(crate) fn cook(c: &mut DatCtx) -> DatData {
     }
     if c.b("sendonchange") {
         let text = c.input(0).as_text();
-        if !text.is_empty() {
-            if let Err(e) = crate::tcp::send_line(&host, port, &text) {
-                c.error = Some(e);
-            } else {
-                c.net.monitor.push(c.eval.frame, &path, "tcp-out", &text);
+        let changed = c
+            .net
+            .tcp_client
+            .get(&path)
+            .is_some_and(|client| text != client.last_sent);
+        if changed {
+            if !text.is_empty() {
+                let mut payload = text.as_bytes().to_vec();
+                if !payload.ends_with(b"\n") {
+                    payload.push(b'\n');
+                }
+                let result = c
+                    .net
+                    .tcp_client
+                    .get(&path)
+                    .map(|client| client.send(&payload));
+                match result {
+                    Some(Ok(())) => {
+                        c.net.monitor.push(c.eval.frame, &path, "tcp-out", &text);
+                    }
+                    Some(Err(e)) => c.error = Some(e),
+                    None => {}
+                }
+            }
+            if let Some(client) = c.net.tcp_client.get_mut(&path) {
+                client.last_sent = text;
             }
         }
     }
