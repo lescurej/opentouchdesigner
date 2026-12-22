@@ -25,7 +25,7 @@ pub(crate) const NOTES: &[(&str, &str)] = &[
          itself stays on its own buffer, so a long buffer does not stutter. \
          On the default driver `inputs` chooses the channels: `*` is every \
          one the device opened (`chan1` … `chan64`), and `1-8` is that range. \
-         `format` is the DirectSound layout and is not applied to CoreAudio. \
+         `format` chooses each, mono, stereo or multichannel on the default driver. \
          An Info CHOP reads `queue_speed` (the opened rate), \
          `queue_read_pos`, `queue_write_pos`, `queue_length` and \
          `queue_recovers`.",
