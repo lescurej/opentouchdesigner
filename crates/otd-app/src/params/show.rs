@@ -20,6 +20,7 @@ pub fn show(app: &mut OtdApp, ui: &mut egui::Ui) {
     }
     crate::ui_palette::fill_editors(ui);
     let Some(id) = app.canvas.selected.filter(|s| app.graph.contains(*s)) else {
+        ui.label(egui::RichText::new("Select a node to edit its parameters.").weak());
         return;
     };
 

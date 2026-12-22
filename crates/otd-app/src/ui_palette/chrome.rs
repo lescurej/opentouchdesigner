@@ -46,8 +46,8 @@ pub fn apply(ctx: &Context, palette: UiPalette, theme: UiTheme, _system_theme: O
 pub(crate) fn fill_editors(ui: &mut egui::Ui) {
     let w = ui.available_width();
     if w.is_finite() && w > 1.0 {
-        ui.spacing_mut().slider_width = w;
-        ui.spacing_mut().text_edit_width = w;
+        ui.spacing_mut().slider_width = (w - 180.0).max(80.0);
+        ui.spacing_mut().text_edit_width = (w - 180.0).max(80.0);
     }
 }
 
