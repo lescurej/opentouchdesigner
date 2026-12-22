@@ -89,7 +89,9 @@ impl OtdApp {
         if !cmd_a {
             return;
         }
-        if ctx.text_edit_focused() {
+        if ctx.text_edit_focused()
+            || !crate::shortcut_routing::network_owns_keyboard_focus(self, ctx)
+        {
             return;
         }
         if !ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::A)) {
