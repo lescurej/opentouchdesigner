@@ -61,6 +61,19 @@ pub(crate) fn cook(c: &mut DatCtx) -> DatData {
         let client = c.net.ws_client.get_mut(&path).expect("ws");
         otd_core::cook_drain(&client.inbox, &mut client.display, crate::ws::KEEP_CAP)
     };
+    for send in otd_core::take_queued_ws_sends_for(&path) {
+        if let Some(client) = c.net.ws_client.get(&path) {
+            match send {
+                otd_core::WebSocketSend::Text { data, .. } => {
+                    let _ = client.send_text(&data);
+                }
+                otd_core::WebSocketSend::Binary { data, .. } => {
+                    let _ = client.send_text(&String::from_utf8_lossy(&data));
+                }
+                otd_core::WebSocketSend::Pong { .. } => {}
+            }
+        }
+    }
     let table = {
         let client = c.net.ws_client.get(&path).expect("ws");
         crate::ws::build_table(&client.display, maxlines)

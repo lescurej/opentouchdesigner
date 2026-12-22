@@ -22,6 +22,7 @@ pub struct WsClient {
     _thread: Option<JoinHandle<()>>,
     pub url: String,
     pub connected: Arc<AtomicBool>,
+    outbound: Arc<Mutex<Vec<String>>>,
 }
 
 impl Drop for WsClient {
@@ -42,6 +43,8 @@ impl WsClient {
         let stop_flag = stop.clone();
         let connected = Arc::new(AtomicBool::new(false));
         let connected_flag = connected.clone();
+        let outbound: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+        let outbound_flag = outbound.clone();
         let url_thread = url.clone();
         let thread = std::thread::Builder::new()
             .name("otd-ws-client".into())
@@ -52,9 +55,18 @@ impl WsClient {
                     return;
                 };
                 connected_flag.store(true, Ordering::Relaxed);
+                if let tungstenite::stream::MaybeTlsStream::Plain(tcp) = socket.get_mut() {
+                    let _ = tcp.set_nonblocking(true);
+                }
                 while !stop_flag.load(Ordering::Relaxed) {
+                    if let Ok(mut pending) = outbound_flag.lock() {
+                        for text in pending.drain(..) {
+                            let _ = socket.send(Message::Text(text.into()));
+                        }
+                    }
                     let Ok(msg) = socket.read() else {
-                        break;
+                        std::thread::sleep(std::time::Duration::from_millis(5));
+                        continue;
                     };
                     let text = match msg {
                         Message::Text(s) => s.to_string(),
@@ -82,11 +94,17 @@ impl WsClient {
             _thread: Some(thread),
             url,
             connected,
+            outbound,
         })
     }
 
-    pub fn send_text(&self, _text: &str) -> Result<(), String> {
-        Err("WebSocket client send is not wired in this build".into())
+    pub fn send_text(&self, text: &str) -> Result<(), String> {
+        let mut pending = self
+            .outbound
+            .lock()
+            .map_err(|_| "websocket outbound lock poisoned".to_string())?;
+        pending.push(text.to_string());
+        Ok(())
     }
 }
 
