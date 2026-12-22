@@ -114,12 +114,7 @@ impl UiEngine {
         if let Some(cached) = rt.engines.top.cached_rgba8(id) {
             return Ok(cached);
         }
-        let tex = rt
-            .engines
-            .top
-            .output(graph, id)
-            .ok_or_else(|| format!("{} produced no texture", graph.path(id)))?;
-        otd_gpu::read_pixels_rgba8(&rt.gpu, tex).map_err(|e| e.to_string())
+        Err("TOP readback is not ready".into())
     }
 
     pub fn poll_code_lint(
