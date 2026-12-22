@@ -41,13 +41,13 @@ impl otd_gpu::scene::Scene for SceneView<'_> {
         self.geometry.get_arc(id)
     }
 
-    fn channels(&self, path: &str) -> Option<Vec<(String, Vec<f32>)>> {
+    fn channels(&self, path: &str) -> Option<Vec<(String, std::sync::Arc<Vec<f32>>)>> {
         let id = self.graph.resolve_output(self.graph.find(path)?)?;
         let data = self.channels.get(id)?;
         Some(
             data.channels
                 .iter()
-                .map(|c| (c.name.clone(), c.copy_samples()))
+                .map(|c| (c.name.clone(), c.samples.clone()))
                 .collect(),
         )
     }

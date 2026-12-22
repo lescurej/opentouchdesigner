@@ -8,8 +8,13 @@ use super::*;
         fn geometry(&self, _path: &str) -> Option<&Geometry> {
             None
         }
-        fn channels(&self, path: &str) -> Option<Vec<(String, Vec<f32>)>> {
-            (path == "/pos").then(|| self.0.clone())
+        fn channels(&self, path: &str) -> Option<Vec<(String, std::sync::Arc<Vec<f32>>)>> {
+            (path == "/pos").then(|| {
+                self.0
+                    .iter()
+                    .map(|(n, v)| (n.clone(), std::sync::Arc::new(v.clone())))
+                    .collect()
+            })
         }
     }
 

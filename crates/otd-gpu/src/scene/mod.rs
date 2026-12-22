@@ -26,7 +26,7 @@ pub trait Scene {
         self.geometry(path).map(|g| std::sync::Arc::new(g.clone()))
     }
     /// A CHOP's channels, by name, with all their samples.
-    fn channels(&self, path: &str) -> Option<Vec<(String, Vec<f32>)>>;
+    fn channels(&self, path: &str) -> Option<Vec<(String, std::sync::Arc<Vec<f32>>)>>;
     fn top_pixels(&self, _path: &str) -> Option<(u32, u32, std::sync::Arc<Vec<f32>>)> {
         None
     }

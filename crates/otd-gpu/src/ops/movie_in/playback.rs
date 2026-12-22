@@ -188,7 +188,11 @@ pub(in crate::ops::movie_in) fn movie_timecode_index(
     let mode = get("timecodemode")
         .map(|v| v.as_str())
         .unwrap_or_else(|| "absolute".into());
-    let Some(idx) = movie_timecode_frame_index(&chans, fps, &mode) else {
+    let view: Vec<(String, &[f32])> = chans
+        .iter()
+        .map(|(n, s)| (n.clone(), s.as_slice()))
+        .collect();
+    let Some(idx) = movie_timecode_frame_index(&view, fps, &mode) else {
         return fallback;
     };
     idx.clamp(0, length.saturating_sub(1).max(0))

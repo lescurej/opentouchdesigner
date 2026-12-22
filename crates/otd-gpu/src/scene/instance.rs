@@ -52,14 +52,14 @@ pub fn instances(node: &Node, ctx: &EvalContext, scene: &dyn Scene) -> Vec<Insta
         return instances_from_top(node, ctx, scene);
     };
 
-    let pick = |name: &str| -> Option<&Vec<f32>> {
+    let pick = |name: &str| -> Option<&[f32]> {
         if name.trim().is_empty() {
             return None;
         }
         channels
             .iter()
             .find(|(n, _)| n == name.trim())
-            .map(|(_, v)| v)
+            .map(|(_, v)| v.as_slice())
     };
 
     // Each sample is an instance, so the count is the longest channel that is
@@ -89,7 +89,7 @@ pub fn instances(node: &Node, ctx: &EvalContext, scene: &dyn Scene) -> Vec<Insta
         return vec![Instance::default()];
     }
 
-    let sample = |channel: Option<&Vec<f32>>, i: usize, default: f32| -> f32 {
+    let sample = |channel: Option<&[f32]>, i: usize, default: f32| -> f32 {
         match channel {
             // A single-sample channel broadcasts to every instance, which is
             // what makes "one LFO scales all of them" work.
@@ -97,7 +97,7 @@ pub fn instances(node: &Node, ctx: &EvalContext, scene: &dyn Scene) -> Vec<Insta
             _ => default,
         }
     };
-    let chans: Vec<Option<&Vec<f32>>> = names.iter().map(|n| pick(n)).collect();
+    let chans: Vec<Option<&[f32]>> = names.iter().map(|n| pick(n)).collect();
     let uniform_scale = f(node, ctx, "instancescale");
 
     (0..count.min(1 << 20))

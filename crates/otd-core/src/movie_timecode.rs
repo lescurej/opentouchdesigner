@@ -1,15 +1,15 @@
-fn channel_last(chans: &[(String, Vec<f32>)], key: &str) -> Option<f32> {
+fn channel_last<S: AsRef<[f32]>>(chans: &[(String, S)], key: &str) -> Option<f32> {
     chans
         .iter()
         .find(|(n, _)| n == key)
-        .and_then(|(_, s)| s.last().copied())
+        .and_then(|(_, s)| s.as_ref().last().copied())
 }
 
 fn movie_drop_from_fps(fps: f64) -> bool {
     (fps - 30000.0 / 1001.0).abs() < 0.05 || (fps - 29.97).abs() < 0.01
 }
 
-fn has_smpte_fields(chans: &[(String, Vec<f32>)]) -> bool {
+fn has_smpte_fields<S: AsRef<[f32]>>(chans: &[(String, S)]) -> bool {
     channel_last(chans, "hour").is_some()
         && channel_last(chans, "frame").is_some()
         && (channel_last(chans, "min").is_some() || channel_last(chans, "minute").is_some())
@@ -27,8 +27,8 @@ fn labels_to_total(hour: u32, min: u32, sec: u32, frame: u32, fps: f64, drop: bo
     }
 }
 
-pub fn movie_timecode_frame_index(
-    chans: &[(String, Vec<f32>)],
+pub fn movie_timecode_frame_index<S: AsRef<[f32]>>(
+    chans: &[(String, S)],
     movie_fps: f64,
     timecode_mode: &str,
 ) -> Option<i64> {
@@ -48,7 +48,7 @@ pub fn movie_timecode_frame_index(
         return Some(tf.floor() as i64);
     }
 
-    let v = chans.iter().find_map(|(_, s)| s.last()).copied()?;
+    let v = chans.iter().find_map(|(_, s)| s.as_ref().last().copied())?;
     Some(if timecode_mode == "usefiletimecode" {
         v.floor() as i64
     } else {
