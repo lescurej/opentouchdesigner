@@ -36,7 +36,7 @@ pub fn spec() -> TopSpec {
             family: Family::Top,
             inputs: &["in"],
             summary: "Reduces the input to one pixel: average, minimum or maximum.",
-            time_dependent: true,
+            time_dependent: false,
             params,
             connector: Connector::None,
         },
