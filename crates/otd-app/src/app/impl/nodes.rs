@@ -104,6 +104,27 @@ impl OtdApp {
         }
     }
 
+    pub fn reset_node_params(&mut self, id: NodeId) {
+        if !self.graph.contains(id) || self.graph.node(id).flags.lock {
+            return;
+        }
+        let op = self.graph.node(id).op_type.clone();
+        let Some(def) = self.registry.get(&op) else {
+            return;
+        };
+        let defaults = (def.params)();
+        self.edit("reset params");
+        for (key, param) in defaults {
+            if let Some(slot) = self.graph.node_mut(id).params.get_mut(&key) {
+                slot.value = param.value;
+                slot.mode = otd_core::ParamMode::Constant;
+                slot.expression.clear();
+                slot.source.clear();
+            }
+        }
+        self.document.history.end_gesture();
+    }
+
     pub fn try_set_node_name(&mut self, id: NodeId, name: &str) {
         let name = name.trim();
         if name.is_empty() {

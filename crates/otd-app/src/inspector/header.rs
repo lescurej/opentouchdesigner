@@ -45,6 +45,9 @@ pub fn header_bar(app: &mut OtdApp, ui: &mut Ui, id: NodeId) {
                             app.document.history.end_gesture();
                         }
                     });
+                if ui.small_button("Reset").clicked() {
+                    app.reset_node_params(id);
+                }
             });
         });
 
