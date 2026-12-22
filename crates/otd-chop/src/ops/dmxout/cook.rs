@@ -8,8 +8,6 @@ use crate::data::{Channel, ChopData};
 use crate::ops::ChopCtx;
 
 const INTERFACES: &[&str] = &["artnet", "sacn"];
-const ARTNET: usize = 0;
-const SACN: usize = 1;
 
 pub(crate) struct DmxOut {
     socket: UdpSocket,
@@ -121,11 +119,15 @@ pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
         return input;
     }
 
-    let interface = c.menu("interface");
-    let sacn = interface == SACN;
-    if interface != ARTNET && !sacn {
+    let interface = c.s("interface");
+    let sacn = interface == "sacn";
+    if interface != "artnet" && !sacn {
         c.io.dmx.remove(&path);
-        let name = INTERFACES.get(interface).copied().unwrap_or("interface");
+        let name = if interface.trim().is_empty() {
+            "interface"
+        } else {
+            interface.as_str()
+        };
         c.io.note(
             &path,
             format!("{name} is not implemented; Art-Net and sACN are"),
