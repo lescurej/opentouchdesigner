@@ -235,6 +235,11 @@ fn parse(argv: Vec<String>) -> Result<Args, Fail> {
             "`bundle` needs --out <dir>, the folder to write the bundle into".into(),
         ));
     }
+    if args.command == "audio-render" && !args.out_given {
+        return Err(Fail::Err(
+            "`audio-render` needs --out <file.wav>".into(),
+        ));
+    }
     Ok(args)
 }
 
@@ -356,7 +361,14 @@ fn audio_render(rt: &mut Runtime, args: &Args, dt: f64) -> Result<(), String> {
             rt.graph.node(id).op_type.as_str(),
             "audiodeviceoutCHOP" | "audiodevoutCHOP"
         )
+    }).or_else(|| {
+        rt.graph.walk().into_iter().rev().find(|&id| {
+            rt.graph.node(id).family == otd_core::Family::Chop
+        })
     });
+    if sink.is_none() {
+        return Err("audio-render found no CHOP to capture".into());
+    }
     let mut captured = Vec::new();
     let mut channels = 1usize;
     let mut rate = rt.time.sample_rate;
