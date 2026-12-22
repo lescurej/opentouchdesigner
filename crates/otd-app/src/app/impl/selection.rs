@@ -71,6 +71,8 @@ impl OtdApp {
                 Some(crate::canvas::input::SelectionFlag::Lock)
             } else if i.consume_key(egui::Modifiers::NONE, egui::Key::B) {
                 Some(crate::canvas::input::SelectionFlag::Bypass)
+            } else if i.consume_key(egui::Modifiers::NONE, egui::Key::A) {
+                Some(crate::canvas::input::SelectionFlag::ViewerActive)
             } else {
                 None
             }

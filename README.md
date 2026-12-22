@@ -212,19 +212,21 @@ budget  16.67 ms   1 frame(s) over
 | `Tab` | add an operator (auto-wires from the selection) |
 | click · `Shift`/`Cmd`-click | select a node · add it to the selection |
 | `Cmd/Ctrl+A` | select every node in the network on screen |
-| double-click | set a node as the output viewer |
+| double-click a COMP | step inside a component |
+| double-click empty canvas | open the operator create dialog |
 | `B` | bypass the selected node |
+| `A` | toggle Viewer Active on the selection |
 | `Space` | play / pause time |
-| `H` | reset the view |
+| `H` | frame all nodes in the current network |
 | `Delete` | delete the selection, however many nodes (reconnecting the chains around them) |
 | `I` / double-click a COMP | step inside a component |
 | `U` | step back out (or click the breadcrumb) |
 | `Cmd/Ctrl+Z` · `Cmd/Ctrl+Shift+Z` | undo · redo |
 | `Cmd/Ctrl+K` | the assistant bar — describe a patch, Enter builds it. `/clear` empties the network, `/help` lists the commands |
-| `F1` | perform mode — the editor disappears and the window is the output. `F1` or `Escape` to come back |
+| `F1` | perform mode — the editor disappears and the window is the output. `F1` returns to the editor. In preview, `Escape` or `E` edits the Perform UI |
 | drag background | pan · scroll to zoom |
 | drag output port → input port | wire · click an input port to unwire |
-| right-click a node | view · replace its file · save CHOP to `.och` · add an effect after it · bypass · delete |
+| right-click a node | viewer · replace its file · add an operator after it · bypass · delete |
 | drop a file on the network | the operator that plays it, already viewing |
 
 **Your own material.** Drag a movie, an image, a WAV, a `.fs` ISF shader, a
