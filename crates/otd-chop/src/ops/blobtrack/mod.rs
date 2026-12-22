@@ -18,7 +18,7 @@ pub(crate) fn params() -> IndexMap<String, Param> {
 pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
     let blob = match c.foreign(0) {
         Some(Crossing::Pixels { width, height, rgba }) => track::largest(
-            *width as usize, *height as usize, rgba, c.f("threshold"), c.f("minarea")),
+            *width as usize, *height as usize, rgba.as_slice(), c.f("threshold"), c.f("minarea")),
         _ => track::Blob::default(),
     };
     let present = blob.count > 0;

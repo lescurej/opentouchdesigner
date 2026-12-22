@@ -195,7 +195,7 @@ impl TopEngine {
     pub fn want_chop_pixel_readback(&mut self, id: NodeId) {
         self.chop_pixel_wanted.insert(id);
     }
-    pub fn chop_pixel_cache(&self, id: NodeId) -> Option<(u32, u32, Vec<f32>)> {
+    pub fn chop_pixel_cache(&self, id: NodeId) -> Option<(u32, u32, std::sync::Arc<Vec<f32>>)> {
         self.chop_pixel_cache.get(&id).cloned()
     }
     pub fn poll_chop_pixel_readbacks(&mut self) {
@@ -218,7 +218,8 @@ impl TopEngine {
                 };
                 match crate::poll_pixel_readback(&self.ctx, &mut pending) {
                     Ok(Some((w, h, rgba))) => {
-                        self.chop_pixel_cache.insert(id, (w, h, rgba));
+                        self.chop_pixel_cache
+                            .insert(id, (w, h, std::sync::Arc::new(rgba)));
                     }
                     Ok(None) => {
                         self.chop_pixel_pending.insert(id, pending);

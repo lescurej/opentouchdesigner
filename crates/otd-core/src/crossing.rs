@@ -153,7 +153,7 @@ pub enum Crossing {
     Pixels {
         width: u32,
         height: u32,
-        rgba: Vec<f32>,
+        rgba: std::sync::Arc<Vec<f32>>,
     },
     Info {
         channels: Vec<(String, f32)>,

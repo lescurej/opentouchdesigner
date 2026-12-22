@@ -132,7 +132,7 @@ pub struct TopEngine {
     /// at the start of frame *n+1* so reads after `end_frame` still lag one frame.
     feedback_snapshot: SecondaryMap<NodeId, TopTexture>,
     /// Last completed TOP→CHOP readbacks (one frame late — see operator docs).
-    chop_pixel_cache: HashMap<NodeId, (u32, u32, Vec<f32>)>,
+    chop_pixel_cache: HashMap<NodeId, (u32, u32, std::sync::Arc<Vec<f32>>)>,
     chop_pixel_wanted: HashSet<NodeId>,
     chop_pixel_pending: HashMap<NodeId, crate::PendingPixelReadback>,
     /// Parsed font faces, shared by every Text TOP.
