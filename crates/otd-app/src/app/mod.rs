@@ -204,7 +204,6 @@ fn canvas_from_network(view: otd_core::NetworkView) -> CanvasView {
     }
 }
 
-#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn capture_editor_camera(
     graph: &Graph,
     current: NodeId,
@@ -237,7 +236,6 @@ pub(crate) fn capture_editor_camera(
     editor
 }
 
-#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn restore_editor_camera(
     graph: &Graph,
     editor: &otd_core::ProjectEditor,

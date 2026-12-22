@@ -193,6 +193,12 @@ impl OtdApp {
         let mut project = Project::from_graph(&self.graph, &self.registry, self.time.fps);
         project.sample_rate = otd_core::canonical_project_sample_rate(self.time.sample_rate);
         project.settings = self.project_settings();
+        project.editor = crate::app::capture_editor_camera(
+            &self.graph,
+            self.canvas.current,
+            self.canvas.view,
+            &self.canvas.network_views,
+        );
         match project.save(path) {
             Ok(()) => {
                 self.document.status = format!("Saved {}", path.display());
@@ -238,9 +244,11 @@ impl OtdApp {
                         rt.graph.clone_from(&self.graph);
                         rt.time.clone_from(&self.time);
                     }
-                    self.canvas.current = self.graph.root();
-                    self.canvas.view = crate::canvas::CanvasView::default();
-                    self.canvas.network_views.clear();
+                    let (current, view, views) =
+                        crate::app::restore_editor_camera(&self.graph, &project.editor);
+                    self.canvas.current = current;
+                    self.canvas.view = view;
+                    self.canvas.network_views = views;
                     self.document.document_dirty = false;
                     self.document.status = format!("Opened {}", path.display());
                     self.document.project_path = Some(path.clone());
@@ -267,11 +275,22 @@ impl OtdApp {
     }
 
     pub fn export_bundle_into(&mut self, dir: &Path, name: &str) {
-        match otd_core::bundle::export(
+        let settings = self.project_settings();
+        let editor = crate::app::capture_editor_camera(
+            &self.graph,
+            self.canvas.current,
+            self.canvas.view,
+            &self.canvas.network_views,
+        );
+        match otd_core::bundle::export_with(
             &self.graph,
             &self.registry,
-            self.time.fps,
-            self.time.sample_rate,
+            &otd_core::bundle::ExportOptions {
+                fps: self.time.fps,
+                sample_rate: self.time.sample_rate,
+                settings: &settings,
+                editor: &editor,
+            },
             dir,
             name,
         ) {
