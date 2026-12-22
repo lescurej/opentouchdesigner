@@ -50,15 +50,14 @@ impl OtdApp {
                 "Nothing to record: designate a Perform UI container in Window Placement".into();
             return;
         };
-        let Some(out_top) = self
+        if self
             .graph
             .connector_ops(comp, otd_core::graph::Connector::Out)
-            .first()
-            .copied()
-        else {
+            .is_empty()
+        {
             self.document.status = "Perform COMP has no Out TOP to record".into();
             return;
-        };
+        }
         let dialog = rfd::AsyncFileDialog::new()
             .add_filter("Movie", &["mp4", "mov"])
             .set_file_name("out.mp4");
