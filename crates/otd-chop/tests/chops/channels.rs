@@ -338,6 +338,79 @@ fn rename_from_matches_numbered_pattern() {
 }
 
 #[test]
+fn angle_converts_degrees_to_radians_and_a_quaternion() {
+    let mut p = Patch::new();
+    let c = p.add("constantCHOP", "src");
+    let a = p.add("angleCHOP", "angle1");
+    p.graph.connect(c, a, 0).unwrap();
+    p.set(c, "value0", Value::Float(180.0));
+    p.set(a, "outunit", Value::Str("radians".into()));
+    p.run(a, 1);
+    assert_eq!(p.data(a).names(), ["chan1"]);
+    assert!((p.value(a, "chan1") - std::f32::consts::PI).abs() < 1e-5);
+
+    p.set(c, "rows", Value::Int(3));
+    p.set(c, "name0", Value::Str("rx".into()));
+    p.set(c, "name1", Value::Str("ry".into()));
+    p.set(c, "name2", Value::Str("rz".into()));
+    p.set(c, "value0", Value::Float(0.0));
+    p.set(c, "value2", Value::Float(90.0));
+    p.set(a, "outunit", Value::Str("quaternions".into()));
+    p.run(a, 1);
+    assert_eq!(p.data(a).names(), ["qx", "qy", "qz", "qw"]);
+    let h = std::f32::consts::FRAC_1_SQRT_2;
+    assert!(p.value(a, "qx").abs() < 1e-4);
+    assert!(p.value(a, "qy").abs() < 1e-4);
+    assert!((p.value(a, "qz") - h).abs() < 1e-4);
+    assert!((p.value(a, "qw") - h).abs() < 1e-4);
+}
+
+#[test]
+fn analyze_indexes_peaks_and_lists_duplicates() {
+    let mut p = Patch::new();
+    let pat = p.add("patternCHOP", "wave");
+    let a = p.add("analyzeCHOP", "peak");
+    p.graph.connect(pat, a, 0).unwrap();
+    p.set(pat, "length", Value::Int(10));
+
+    p.set(a, "function", Value::Str("maximumindex".into()));
+    p.run(a, 1);
+    assert_eq!(p.value(a, "chan1"), 9.0);
+
+    p.set(a, "function", Value::Str("firstpeakindex".into()));
+    p.run(a, 1);
+    assert_eq!(p.value(a, "chan1"), -1.0);
+
+    p.set(a, "allowend", Value::Bool(true));
+    p.run(a, 1);
+    assert_eq!(p.value(a, "chan1"), 9.0);
+
+    p.set(a, "function", Value::Str("sum".into()));
+    p.set(a, "allowend", Value::Bool(false));
+    p.run(a, 1);
+    assert!((p.value(a, "chan1") - 4.5).abs() < 1e-5);
+
+    let expr = p.add("expressionCHOP", "expr1");
+    p.graph.disconnect(a, 0).unwrap();
+    p.graph.connect(pat, expr, 0).unwrap();
+    p.graph.connect(expr, a, 0).unwrap();
+    p.set(pat, "length", Value::Int(4));
+    p.set(expr, "expr", Value::Str("i % 2".into()));
+    p.set(a, "function", Value::Str("duplicates".into()));
+    p.run(a, 1);
+    assert_eq!(p.data(a).names(), ["chan1", "chan1_count", "chan1_index"]);
+    assert_eq!(p.data(a).channel("chan1").unwrap().as_slice(), &[0.0, 1.0]);
+    assert_eq!(
+        p.data(a).channel("chan1_count").unwrap().as_slice(),
+        &[2.0, 2.0]
+    );
+    assert_eq!(
+        p.data(a).channel("chan1_index").unwrap().as_slice(),
+        &[0.0, 1.0]
+    );
+}
+
+#[test]
 fn analyze_reduces_a_waveform_to_one_number() {
     let mut p = Patch::new();
     let pat = p.add("patternCHOP", "wave");
