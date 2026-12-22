@@ -148,6 +148,7 @@ impl TopEngine {
             renderer: None,
             recorders: SecondaryMap::new(),
             pending_records: Vec::new(),
+            pending_captures: Vec::new(),
             pending_feedback: Vec::new(),
             feedback_snapshot: SecondaryMap::new(),
             chop_pixel_cache: HashMap::new(),

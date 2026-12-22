@@ -267,6 +267,7 @@ impl TopEngine {
         }
         self.videos.clear();
         self.pending_records.clear();
+        self.pending_captures.clear();
     }
     pub fn pooled_bytes(&self) -> u64 {
         self.pool.pooled_bytes()

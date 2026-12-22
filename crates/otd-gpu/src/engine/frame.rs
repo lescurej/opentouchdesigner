@@ -42,6 +42,7 @@ impl TopEngine {
     }
 
     pub fn begin_frame(&mut self) {
+        self.finish_ready_captures();
         self.passes_this_frame = 0;
         if let Some(r) = self.renderer.as_mut() {
             r.begin_frame();
@@ -92,6 +93,20 @@ impl TopEngine {
         let Some(tex) = self.nodes.get(id).and_then(|n| n.output.as_ref()) else {
             return;
         };
+        if matches!(job, PendingRecord::Stream(_)) {
+            match crate::start_read_pixels_rgba_f32(&self.ctx, tex) {
+                Ok(readback) => self.pending_captures.push(super::PendingCapture {
+                    job,
+                    readback,
+                    width: tex.key.width,
+                    height: tex.key.height,
+                }),
+                Err(e) => {
+                    self.set_node_status(id, Some(format!("could not read the frame back: {e}")));
+                }
+            }
+            return;
+        }
         let pixels = match crate::read_pixels_rgba8(&self.ctx, tex) {
             Ok((_, _, px)) => px,
             Err(e) => {
@@ -100,15 +115,7 @@ impl TopEngine {
             }
         };
         match job {
-            PendingRecord::Stream(id) => {
-                let Some(recorder) = self.recorders.get(id) else {
-                    return;
-                };
-                if tex.key.width != recorder.width || tex.key.height != recorder.height {
-                    return;
-                }
-                recorder.push(pixels);
-            }
+            PendingRecord::Stream(_) => {}
             PendingRecord::Still {
                 id,
                 path,
@@ -130,6 +137,33 @@ impl TopEngine {
                     }
                     Err(e) => {
                         self.set_node_status(id, Some(e));
+                    }
+                }
+            }
+        }
+    }
+
+    fn finish_ready_captures(&mut self) {
+        let pending = std::mem::take(&mut self.pending_captures);
+        for mut cap in pending {
+            match crate::poll_pixel_readback(&self.ctx, &mut cap.readback) {
+                Ok(Some((_, _, floats))) => {
+                    let pixels: Vec<u8> = floats
+                        .into_iter()
+                        .map(|v| (v.clamp(0.0, 1.0) * 255.0 + 0.5) as u8)
+                        .collect();
+                    if let PendingRecord::Stream(id) = cap.job {
+                        if let Some(recorder) = self.recorders.get(id) {
+                            if cap.width == recorder.width && cap.height == recorder.height {
+                                recorder.push(pixels);
+                            }
+                        }
+                    }
+                }
+                Ok(None) => self.pending_captures.push(cap),
+                Err(e) => {
+                    if let PendingRecord::Stream(id) = cap.job {
+                        self.set_node_status(id, Some(format!("could not read the frame back: {e}")));
                     }
                 }
             }

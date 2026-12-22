@@ -120,6 +120,7 @@ pub struct TopEngine {
     /// Nodes that asked to be recorded this frame, drained in `end_frame`
     /// once the encoder has been submitted and the pixels are real.
     pending_records: Vec<PendingRecord>,
+    pending_captures: Vec<PendingCapture>,
     movie_out_edge: SecondaryMap<NodeId, MovieOutEdge>,
     movie_out_seq: SecondaryMap<NodeId, u32>,
     movie_out_stills: SecondaryMap<NodeId, u64>,
@@ -176,6 +177,13 @@ pub(crate) enum PendingRecord {
         path: String,
         image_type: String,
     },
+}
+
+pub(crate) struct PendingCapture {
+    job: PendingRecord,
+    readback: crate::PendingPixelReadback,
+    width: u32,
+    height: u32,
 }
 
 #[cfg(test)]
