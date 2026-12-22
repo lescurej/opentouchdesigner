@@ -22,6 +22,7 @@ pub struct SerialLink {
     _thread: Option<JoinHandle<()>>,
     pub key: String,
     outbound: Arc<Mutex<Vec<u8>>>,
+    pub last_sent: String,
 }
 
 impl Drop for SerialLink {
@@ -91,6 +92,7 @@ impl SerialLink {
             _thread: Some(thread),
             key: link_key(port_name, baud),
             outbound,
+            last_sent: String::new(),
         })
     }
 

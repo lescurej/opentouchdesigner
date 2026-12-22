@@ -51,9 +51,12 @@ pub(crate) fn cook(c: &mut DatCtx) -> DatData {
         }
     }
     let send = c.s("send");
-    if !send.is_empty() {
-        if let Some(link) = c.net.serial.get(&path) {
-            let _ = link.write(send.as_bytes());
+    if let Some(link) = c.net.serial.get_mut(&path) {
+        if send != link.last_sent {
+            if !send.is_empty() {
+                let _ = link.write(send.as_bytes());
+            }
+            link.last_sent = send;
         }
     }
     let maxlines = c.val("maxlines").as_i64().clamp(1, 1000) as usize;
