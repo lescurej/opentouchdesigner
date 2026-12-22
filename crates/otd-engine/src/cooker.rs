@@ -212,7 +212,15 @@ impl Cooker for Engines {
                     let eval = ctx.eval_for_node(graph, id, &net, &path);
                     if graph.get(id).is_some_and(|n| n.op_type == INFO) {
                         if let Some(cross) = info::operator_info_crossing(
-                            top, info_cook, graph, channels, dats, geometry, id, &eval,
+                            top,
+                            info_cook,
+                            graph,
+                            channels,
+                            dats,
+                            geometry,
+                            id,
+                            &eval,
+                            chop.device_info_table(),
                         ) {
                             foreign.push(Some(cross));
                         }

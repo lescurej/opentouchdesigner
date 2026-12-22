@@ -1,6 +1,15 @@
-use super::super::*;
+use std::net::{Ipv4Addr, SocketAddr, UdpSocket};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::thread::JoinHandle;
 
+use otd_core::indexmap::IndexMap;
+use otd_core::stop_io;
+use otd_core::Param;
+
+use crate::data::{CONTROL_RATE, Channel, ChopData, slice_len};
 use crate::ops::ChopCtx;
+
 pub(crate) struct OscIn {
     values: Arc<Mutex<Vec<(String, f32)>>>,
     stop: Arc<AtomicBool>,
@@ -160,7 +169,7 @@ fn channel_passes_osc_scope(scope: &str, name: &str) -> bool {
     !has_include_rule || include_any
 }
 
-pub(crate) fn params_osc_in() -> IndexMap<String, Param> {
+pub(crate) fn params() -> IndexMap<String, Param> {
     let mut m = IndexMap::new();
     m.insert("active".into(), Param::bool(true).with_label("Active"));
     m.insert(
@@ -199,7 +208,7 @@ pub(crate) fn params_osc_in() -> IndexMap<String, Param> {
     m
 }
 
-pub(crate) fn cook_osc_in(c: &mut ChopCtx) -> ChopData {
+pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
     let rate = if c.b("useglobalrate") {
         c.eval.fps
     } else {
@@ -253,4 +262,65 @@ pub(crate) fn cook_osc_in(c: &mut ChopCtx) -> ChopData {
         channels.push(Channel::constant("chan1", 0.0, n));
     }
     ChopData::new(channels, rate, true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn osc_addresses_become_channel_names() {
+        let mut out = Vec::new();
+        collect_osc(
+            &rosc::OscPacket::Message(rosc::OscMessage {
+                addr: "/live/track/2".into(),
+                args: vec![rosc::OscType::Float(0.5)],
+            }),
+            &mut out,
+        );
+        assert_eq!(out, vec![("live/track/2".to_string(), 0.5)]);
+
+        collect_osc(
+            &rosc::OscPacket::Message(rosc::OscMessage {
+                addr: "/xy".into(),
+                args: vec![rosc::OscType::Float(0.1), rosc::OscType::Int(2)],
+            }),
+            &mut out,
+        );
+        assert_eq!(out.len(), 3);
+        collect_osc(
+            &rosc::OscPacket::Message(rosc::OscMessage {
+                addr: "/xy".into(),
+                args: vec![rosc::OscType::Float(0.9), rosc::OscType::Int(3)],
+            }),
+            &mut out,
+        );
+        assert_eq!(out.len(), 3);
+        assert_eq!(out[1], ("xy_1".to_string(), 0.9));
+    }
+
+    #[test]
+    fn touchdesigner_samplerate_is_not_a_channel() {
+        let mut out = Vec::new();
+        collect_osc(
+            &rosc::OscPacket::Bundle(rosc::OscBundle {
+                timetag: rosc::OscTime {
+                    seconds: 0,
+                    fractional: 0,
+                },
+                content: vec![
+                    rosc::OscPacket::Message(rosc::OscMessage {
+                        addr: "/chan1".into(),
+                        args: vec![rosc::OscType::Float(0.25)],
+                    }),
+                    rosc::OscPacket::Message(rosc::OscMessage {
+                        addr: "/_samplerate".into(),
+                        args: vec![rosc::OscType::Int(60), rosc::OscType::Float(60.0)],
+                    }),
+                ],
+            }),
+            &mut out,
+        );
+        assert_eq!(out, vec![("chan1".to_string(), 0.25)]);
+    }
 }

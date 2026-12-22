@@ -1,3 +1,6 @@
+mod cook;
+pub(crate) use cook::OscOut;
+
 pub const TYPE_NAME: &str = "oscoutCHOP";
 
 use super::{spec_animated, ChopSpec};
@@ -8,7 +11,7 @@ pub fn spec() -> ChopSpec {
         "OSC Out",
         &["in"],
         "Sends each channel as an OSC message to the network address and port.",
-        crate::io::params_osc_out,
-        crate::io::cook_osc_out,
+        cook::params,
+        cook::cook,
     ))
 }

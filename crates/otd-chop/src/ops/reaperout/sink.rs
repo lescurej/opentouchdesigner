@@ -2,7 +2,7 @@ use std::sync::{Arc, Mutex};
 
 use otd_audio::{AudioKernel, BlockCtx};
 
-use crate::reastream::{MAX_CHANNELS, ReaStreamLink};
+use super::protocol::{MAX_AUDIO_BYTES, MAX_CHANNELS, ReaStreamLink};
 
 pub const MAX_REASTREAM_CHANNELS: usize = MAX_CHANNELS;
 
@@ -85,7 +85,7 @@ impl ReaperSinkKernel {
 impl AudioKernel for ReaperSinkKernel {
     fn prepare(&mut self, _: f64, max_block: usize) {
         self.planar = (0..self.channels).map(|_| vec![0.0; max_block]).collect();
-        self.packet = Vec::with_capacity(crate::reastream::MAX_AUDIO_BYTES + 64);
+        self.packet = Vec::with_capacity(MAX_AUDIO_BYTES + 64);
     }
 
     fn process(&mut self, ctx: &BlockCtx, inputs: &[&[f32]], output: &mut [f32]) {

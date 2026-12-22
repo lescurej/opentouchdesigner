@@ -618,11 +618,10 @@ notes live beside the generator and the editor shows the same text under
 
 ## Adding an operator
 
-One `.wgsl` file in `crates/otd-gpu/src/shaders/`, one parameter function, one
-uniform-packing function, one entry in the table in `crates/otd-gpu/src/ops.rs`.
-Operator breadth is the main long-term risk, so the per-operator cost is kept
-near zero deliberately. Or skip Rust entirely and paste a shader into a GLSL
-TOP.
+One folder `crates/<family>/src/ops/<slug>/`. It holds everything only that
+operator uses: parameters, cook, shader, protocol. `spec()` registers it.
+Shared engine code stays outside the folder. See `docs/RUST_OPS.md`. Or skip
+Rust entirely and paste a shader into a GLSL TOP.
 
 ## License
 

@@ -290,6 +290,10 @@ impl ChopEngine {
         self.io.status_of(path)
     }
 
+    pub fn device_info_table(&self) -> &std::collections::HashMap<String, Vec<(String, f32)>> {
+        self.io.device_info_table()
+    }
+
     pub fn release_state(&mut self, id: NodeId) {
         if let Some(state) = self.state.get_mut(id) {
             state.f.clear();

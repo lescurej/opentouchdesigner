@@ -1,6 +1,12 @@
-use super::super::*;
+use std::collections::HashMap;
+use std::net::{Ipv4Addr, SocketAddr, UdpSocket};
 
+use otd_core::indexmap::IndexMap;
+use otd_core::Param;
+
+use crate::data::ChopData;
 use crate::ops::ChopCtx;
+
 pub(crate) struct OscOut {
     socket: UdpSocket,
     target: SocketAddr,
@@ -39,7 +45,7 @@ fn osc_out_socket(local: &str) -> Result<UdpSocket, String> {
     UdpSocket::bind(addr).map_err(|e| format!("OSC out bind: {e}"))
 }
 
-pub(crate) fn params_osc_out() -> IndexMap<String, Param> {
+pub(crate) fn params() -> IndexMap<String, Param> {
     let mut m = IndexMap::new();
     m.insert("active".into(), Param::bool(true).with_label("Active"));
     m.insert(
@@ -142,7 +148,7 @@ fn osc_send(
     }
 }
 
-pub(crate) fn cook_osc_out(c: &mut ChopCtx) -> ChopData {
+pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
     let input = c.input(0).clone();
     let path = c.path.to_string();
 

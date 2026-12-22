@@ -28,7 +28,8 @@ fn main() {
     for slug in &slugs {
         let vis = match slug.as_str() {
             "constant" => "pub ",
-            "audiomovie" | "audiofilter" | "serial" => "pub(crate) ",
+            "audiomovie" | "audiofilter" | "audiofilein" | "audiofileout" | "dmxin" | "dmxout"
+            | "midiin" | "midiout" | "oscin" | "oscout" | "reaperout" | "serial" => "pub(crate) ",
             _ => "",
         };
         let mod_path = ops_dir.join(slug).join("mod.rs");

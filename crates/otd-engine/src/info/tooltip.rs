@@ -83,6 +83,7 @@ pub fn operator_info_crossing(
     geometry: &GeometryStore,
     info_id: NodeId,
     eval: &EvalContext,
+    device_info: &std::collections::HashMap<String, Vec<(String, f32)>>,
 ) -> Option<Crossing> {
     let info = graph.get(info_id)?;
     let watch_path = info.param("op")?.eval(eval).as_str();
@@ -128,6 +129,9 @@ pub fn operator_info_crossing(
 
     if !ch.iter().any(|(n, _)| n == "open") {
         push(&mut ch, "open", if open { 1.0 } else { 0.0 });
+    }
+    if let Some(extra) = device_info.get(&graph.path(watch)) {
+        ch.extend(extra.iter().cloned());
     }
 
     Some(Crossing::Info { channels: ch })

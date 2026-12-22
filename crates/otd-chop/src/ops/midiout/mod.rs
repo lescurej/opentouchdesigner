@@ -1,3 +1,6 @@
+mod cook;
+pub(crate) use cook::MidiOut;
+
 pub const TYPE_NAME: &str = "midioutCHOP";
 
 use super::{spec_animated, ChopSpec};
@@ -8,7 +11,7 @@ pub fn spec() -> ChopSpec {
         "MIDI Out",
         &["in"],
         "Sends `nNN` channels as notes and `ccNN` channels as controls.",
-        crate::io::params_midi_out,
-        crate::io::cook_midi_out,
+        cook::params,
+        cook::cook,
     ))
 }

@@ -1,3 +1,5 @@
+mod track;
+
 use otd_core::indexmap::IndexMap;
 use otd_core::{Crossing, Param};
 
@@ -15,9 +17,9 @@ pub(crate) fn params() -> IndexMap<String, Param> {
 
 pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
     let blob = match c.foreign(0) {
-        Some(Crossing::Pixels { width, height, rgba }) => crate::tracking::largest(
+        Some(Crossing::Pixels { width, height, rgba }) => track::largest(
             *width as usize, *height as usize, rgba, c.f("threshold"), c.f("minarea")),
-        _ => crate::tracking::Blob::default(),
+        _ => track::Blob::default(),
     };
     let present = blob.count > 0;
     let previous = c.state.prev.as_slice();

@@ -1,49 +1,17 @@
-//! Device and network CHOPs: audio in, spectrum, MIDI in, OSC in and out,
-//! DMX in and out, mouse and keyboard.
-//!
-//! PLAN.md §4 is explicit that device work does not happen on the cook thread.
-//! Audio runs on cpal's callback thread, MIDI on midir's, OSC on its own
-//! socket thread; each writes into a small shared buffer, and the cook simply
-//! takes whatever is there. Nothing here can block a frame, and a missing
-//! device degrades to silence with a message on the node rather than to a
-//! failed cook — losing an interface mid-show must not stop the render.
+//! Long-lived device state the cook context owns: sockets, threads, clips.
+//! The cook that fills an entry lives in that operator's folder.
 
 use std::collections::HashMap;
-use std::net::{Ipv4Addr, SocketAddr, UdpSocket};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
-use std::thread::JoinHandle;
+use std::sync::Arc;
 
-use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use otd_core::indexmap::IndexMap;
-use otd_core::stop_io;
-use otd_core::{AudioDeviceList, NodeId, Param};
+use otd_core::{AudioDeviceList, NodeId};
 
-use crate::data::{CONTROL_RATE, Channel, ChopData, slice_len, slice_times};
+use crate::data::Channel;
 
 mod audio;
-mod devices;
-mod dmx;
-mod midi;
-mod osc;
-mod panel;
 
-pub use audio::{
-    AUDIO_MOVIE, AUDIO_RING_DEFAULT, AUDIO_RING_MAX, AUDIO_RING_MIN, clamp_audio_ring_buffers,
-};
-pub(crate) use audio::{
-    cook_audio_file, cook_audio_file_out, cook_audio_in, cook_audio_sink, cook_spectrum,
-    params_audio_file, params_audio_file_out, params_audio_in, params_audio_out, params_reaper_out,
-    params_spectrum,
-};
-pub(crate) use devices::device_name;
-pub(crate) use dmx::{cook_dmx_in, cook_dmx_out, params_dmx_in, params_dmx_out};
-pub(crate) use midi::{cook_midi_in, cook_midi_out, params_midi_in, params_midi_out};
-pub(crate) use osc::{cook_osc_in, cook_osc_out, params_osc_in, params_osc_out};
-pub(crate) use panel::{
-    cook_keyboard_in, cook_mouse_in, cook_perform_in, params_keyboard_in, params_mouse_in,
-    params_perform_in,
-};
+pub use crate::ops::audiomovie::TYPE_NAME as AUDIO_MOVIE;
+pub use audio::{AUDIO_RING_DEFAULT, AUDIO_RING_MAX, AUDIO_RING_MIN, clamp_audio_ring_buffers};
 
 /// Mouse and keyboard state, pushed in by the editor each frame. The CHOPs
 /// read it; `otd-chop` never touches a window system itself.
@@ -80,17 +48,17 @@ pub struct Io {
     pub input: InputState,
     pub perform_panel: PerformPanelInput,
     pub base_dir: Option<std::path::PathBuf>,
-    pub(crate) audio_file_out: HashMap<String, audio::AudioFileRec>,
+    pub(crate) audio_file_out: HashMap<String, crate::ops::audiofileout::AudioFileRec>,
     pub(crate) audiomovie: HashMap<String, crate::ops::audiomovie::AudioMovieState>,
-    pub(crate) midi: HashMap<String, midi::MidiIn>,
-    pub(crate) midi_out: HashMap<String, midi::MidiOut>,
-    pub(crate) osc_in: HashMap<String, osc::OscIn>,
-    pub(crate) osc_out: HashMap<String, osc::OscOut>,
-    pub(crate) dmx_in: HashMap<String, dmx::DmxIn>,
-    pub(crate) dmx: HashMap<String, dmx::DmxOut>,
+    pub(crate) midi: HashMap<String, crate::ops::midiin::MidiIn>,
+    pub(crate) midi_out: HashMap<String, crate::ops::midiout::MidiOut>,
+    pub(crate) osc_in: HashMap<String, crate::ops::oscin::OscIn>,
+    pub(crate) osc_out: HashMap<String, crate::ops::oscout::OscOut>,
+    pub(crate) dmx_in: HashMap<String, crate::ops::dmxin::DmxIn>,
+    pub(crate) dmx: HashMap<String, crate::ops::dmxout::DmxOut>,
     audio_ring_buffers: u32,
-    audio_clips: HashMap<String, std::sync::Arc<audio::AudioClip>>,
-    audio_clip_errors: HashMap<String, (String, String, std::time::Instant)>,
+    pub(crate) audio_clips: HashMap<String, Arc<crate::ops::audiofilein::AudioClip>>,
+    pub(crate) audio_clip_errors: HashMap<String, (String, String, std::time::Instant)>,
     rt_snapshot: bool,
     pub perform: crate::perform::PerformFrameStats,
     rt_audio_armed: bool,
@@ -100,6 +68,7 @@ pub struct Io {
     ltc_ring: HashMap<String, LtcRing>,
     pub(crate) serial: HashMap<String, crate::ops::serial::SerialLink>,
     pub status: HashMap<String, String>,
+    device_info: HashMap<String, Vec<(String, f32)>>,
 }
 
 impl Io {
@@ -113,6 +82,14 @@ impl Io {
 
     pub fn clear_note(&mut self, path: &str) {
         self.status.remove(path);
+    }
+
+    pub fn set_device_info(&mut self, path: &str, channels: Vec<(String, f32)>) {
+        self.device_info.insert(path.to_string(), channels);
+    }
+
+    pub fn device_info_table(&self) -> &HashMap<String, Vec<(String, f32)>> {
+        &self.device_info
     }
 
     pub(crate) fn push_ltc_audio(&mut self, path: &str, samples: &[f32], cap: usize, rate: f64) {
@@ -175,7 +152,7 @@ impl Io {
         self.rt_snapshot
     }
 
-    pub(crate) fn audio_clip(&self, path: &str) -> Option<std::sync::Arc<audio::AudioClip>> {
+    pub(crate) fn audio_clip(&self, path: &str) -> Option<Arc<crate::ops::audiofilein::AudioClip>> {
         self.audio_clips.get(path).cloned()
     }
 
@@ -191,7 +168,7 @@ impl Io {
     }
 
     pub fn prepare_audio_file(&mut self, path: &str, file: &str, rate: f64) {
-        audio::prepare_audio_file(self, path, file, rate);
+        crate::ops::audiofilein::prepare_audio_file(self, path, file, rate);
     }
 
     /// Release every device. Called when a project is closed.
@@ -212,6 +189,7 @@ impl Io {
         self.ltc_ring.clear();
         self.serial.clear();
         self.status.clear();
+        self.device_info.clear();
     }
 }
 

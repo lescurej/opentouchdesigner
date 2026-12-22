@@ -1,3 +1,6 @@
+mod cook;
+pub(crate) use cook::MidiIn;
+
 pub const TYPE_NAME: &str = "midiinCHOP";
 
 use super::{spec_animated, ChopSpec};
@@ -8,7 +11,7 @@ pub fn spec() -> ChopSpec {
         "MIDI In",
         &[],
         "Notes, velocity, pitch bend and the controls you have moved.",
-        crate::io::params_midi_in,
-        crate::io::cook_midi_in,
+        cook::params,
+        cook::cook,
     ))
 }

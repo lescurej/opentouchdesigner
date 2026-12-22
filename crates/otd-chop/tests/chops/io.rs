@@ -160,6 +160,12 @@ fn dmx_goes_out_over_the_wire() {
 
     // A DMX Out passes its input through, so it can sit mid-chain.
     assert_eq!(p.data(dmx).num_channels(), 3);
+
+    p.run(dmx, 1);
+    assert!(
+        listener.recv_from(&mut buf).is_err(),
+        "rate limits a second packet in the same instant"
+    );
 }
 
 #[test]
@@ -196,6 +202,18 @@ fn dmx_arrives_as_channels() {
     assert_eq!(p.value(dmx, "chan1"), 255.0);
     assert_eq!(p.value(dmx, "chan2"), 128.0);
     assert_eq!(p.value(dmx, "chan3"), 0.0);
+}
+
+#[test]
+fn an_unimplemented_dmx_interface_is_reported() {
+    let mut p = Patch::new();
+    let levels = p.add("constantCHOP", "levels");
+    let dmx = p.add("dmxoutCHOP", "dmxout1");
+    p.graph.connect(levels, dmx, 0).unwrap();
+    p.set(dmx, "interface", Value::Str("kinet".into()));
+    p.run(dmx, 1);
+    let status = p.host.engine.status("/dmxout1").unwrap_or("");
+    assert!(status.contains("kinet"), "{status}");
 }
 
 #[test]

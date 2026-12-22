@@ -1,38 +1,21 @@
 # CHOP device I/O operators
 
-TouchDesigner routes MIDI, OSC, DMX, audio devices, and similar inputs through dedicated CHOPs. In OTD the **registry entry** lives under `crates/otd-chop/src/ops/<slug>/`, but the **cook and device state** live in `crates/otd-chop/src/io/`.
+MIDI, OSC, DMX, and audio-device CHOPs keep a socket or a thread across cooks. That state lives on `Io` (`crates/otd-chop/src/io/mod.rs`), which the cook context owns. The operator does not.
 
-## Layout
+## What goes where
 
 | Piece | Location |
 |-------|----------|
-| `TYPE_NAME`, `spec()` | `ops/<slug>/mod.rs` — thin wrapper |
-| `params_*`, `cook_*` | `io/audio/`, `io/osc/`, `io/dmx.rs`, … |
-| Shared `Io` state | `io/mod.rs` (`audiodeviceinCHOP` reads/writes here) |
+| `TYPE_NAME`, `spec()`, `params`, `cook` | `ops/<slug>/` |
+| Protocol and device policy used only by this node | `ops/<slug>/` |
+| Sockets, threads, buffers that outlive a cook | `Io` in `io/mod.rs` |
 
-Example stub (`dmxout`):
+`ops/<slug>/mod.rs` is not a stub that points at `crate::io`. The cook in the operator folder is what opens, reads, and writes the `Io` entry for that node.
 
-```rust
-pub fn spec() -> ChopSpec {
-    spec_animated(
-        TYPE_NAME,
-        "DMX Out",
-        &["in"],
-        "…",
-        crate::io::params_dmx_out,
-        crate::io::cook_dmx_out,
-    )
-}
-```
+Code that several device operators call stays shared (`dmx` packet layout, `wav`, the audio-sink pass-through). Code that only one operator calls stays in that operator's folder.
 
 ## Adding a device CHOP
 
-1. Implement `params_*` and `cook_*` next to the transport code in `crate::io`.
-2. Add `ops/<slug>/mod.rs` that only calls `spec` / `spec_animated` with those functions.
+1. Add `ops/<slug>/` with `TYPE_NAME`, `params`, `cook`, and `spec()` (`spec_animated` when it must cook every frame).
+2. Keep the long-lived socket or thread in an `Io` field. The cook in the operator folder inserts, updates, and removes it.
 3. Run `cargo test -p otd-chop`.
-
-Logic-only CHOPs (fan, select, limit, …) keep **params + cook in the op folder** — see [RUST_OPS.md](RUST_OPS.md).
-
-## Why not put cook in the op folder?
-
-Device ops share threads, sockets, and buffers on `Io`. One module owns that state so cooks stay deterministic and the op folders stay registry-sized.

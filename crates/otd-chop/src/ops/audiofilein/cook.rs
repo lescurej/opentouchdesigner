@@ -1,7 +1,10 @@
-use std::time::{Duration, Instant};
+use otd_core::indexmap::IndexMap;
+use otd_core::Param;
 
-use super::super::*;
+use crate::data::{Channel, ChopData, slice_len, slice_times};
 use crate::ops::ChopCtx;
+
+use std::time::{Duration, Instant};
 
 const FILE_RETRY: Duration = Duration::from_secs(1);
 
@@ -13,7 +16,7 @@ pub(crate) struct AudioClip {
 
 type AudioFile = AudioClip;
 
-pub(crate) fn params_audio_file() -> IndexMap<String, Param> {
+pub(crate) fn params() -> IndexMap<String, Param> {
     let mut m = IndexMap::new();
     m.insert(
         "file".into(),
@@ -38,7 +41,7 @@ pub(crate) fn params_audio_file() -> IndexMap<String, Param> {
 /// sample at time `t` is always `wav[t * speed * rate]`. That is what makes
 /// scrubbing the timeline scrub the audio, a loop range loop it, and a
 /// headless render read the same samples the editor played.
-pub(crate) fn prepare_audio_file(io: &mut super::super::Io, path: &str, file: &str, rate: f64) {
+pub(crate) fn prepare_audio_file(io: &mut crate::io::Io, path: &str, file: &str, rate: f64) {
     let file = file.trim();
     if file.is_empty() {
         io.audio_clips.remove(path);
@@ -84,7 +87,7 @@ pub(crate) fn prepare_audio_file(io: &mut super::super::Io, path: &str, file: &s
     }
 }
 
-pub(crate) fn cook_audio_file(c: &mut ChopCtx) -> ChopData {
+pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
     let get = |k: &str| c.node.param(k).map(|p| p.eval(c.eval));
     let file = c
         .node

@@ -67,6 +67,22 @@ fn a_missing_audio_device_is_reported_not_fatal() {
     );
     // And still produce a channel, so downstream operators keep working.
     assert_eq!(p.value(audio, "chan1"), 0.0);
+
+    p.set(audio, "active", Value::Bool(false));
+    p.run(audio, 1);
+    assert_eq!(p.host.engine.status("/audio1"), None);
+
+    p.set(audio, "active", Value::Bool(true));
+    p.set(audio, "driver", Value::Str("asio".into()));
+    p.run(audio, 1);
+    let status = p.host.engine.status("/audio1").unwrap_or("");
+    assert!(status.contains("ASIO"), "{status}");
+    assert_eq!(p.value(audio, "chan1"), 0.0);
+
+    p.set(audio, "driver", Value::Str("default".into()));
+    p.set(audio, "format", Value::Str("stereo".into()));
+    p.run(audio, 1);
+    assert_eq!(p.data(audio).names(), ["chan1", "chan2"]);
 }
 
 #[test]

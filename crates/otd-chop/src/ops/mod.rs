@@ -3,8 +3,10 @@
 //! Same shape as the TOP table in `otd-gpu`: one cook function and one entry
 //! per operator, so breadth stays cheap (PLAN.md §6).
 //!
-//! Layout: `helpers`, `ops/<slug>/mod.rs` (build.rs registry).
-//! Device I/O operators live in `crate::io`; `ops/<slug>/mod.rs` wires `spec()` to `crate::io`.
+//! Layout: `helpers`, `ops/<slug>/` (build.rs registry).
+//! The folder owns everything only that operator uses: params, cook, and
+//! device policy. `Io` holds sockets and threads that outlive a cook.
+//! See `docs/RUST_OPS.md`.
 
 use std::sync::{Arc, OnceLock};
 

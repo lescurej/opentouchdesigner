@@ -1,4 +1,7 @@
-use super::super::*;
+use otd_core::indexmap::IndexMap;
+use otd_core::Param;
+
+use crate::data::ChopData;
 use crate::ops::ChopCtx;
 
 pub(crate) struct AudioFileRec {
@@ -9,7 +12,7 @@ pub(crate) struct AudioFileRec {
     writer: crate::wav::WavOut,
 }
 
-pub(crate) fn params_audio_file_out() -> IndexMap<String, Param> {
+pub(crate) fn params() -> IndexMap<String, Param> {
     let mut m = IndexMap::new();
     m.insert(
         "file".into(),
@@ -32,7 +35,7 @@ fn interleave_channels(data: &ChopData) -> Vec<f32> {
     out
 }
 
-fn finish_audio_file(io: &mut Io, path: &str) {
+fn finish_audio_file(io: &mut crate::io::Io, path: &str) {
     io.audio_file_out.remove(path);
 }
 
@@ -40,7 +43,7 @@ fn finish_audio_file(io: &mut Io, path: &str) {
 ///
 /// A time-sliced input is appended once per cook. A whole buffer is the file:
 /// writing it again each frame would repeat the same waveform.
-pub(crate) fn cook_audio_file_out(c: &mut ChopCtx) -> ChopData {
+pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
     let input = c.input(0).clone();
     let record = c.b("record");
     let file = c.s("file");

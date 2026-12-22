@@ -121,5 +121,5 @@ impl ReaStreamLink {
 }
 
 #[cfg(test)]
-#[path = "tests/reastream__tests.rs"]
+#[path = "../../tests/reastream__tests.rs"]
 mod tests;

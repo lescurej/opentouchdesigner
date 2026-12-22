@@ -5,6 +5,47 @@
 /// discover by being surprised by it.
 pub(crate) const NOTES: &[(&str, &str)] = &[
     (
+        "angleCHOP",
+        "Converts a rotation between degrees, radians, quaternions and two \
+         vectors. Euler channels are `rx`, `ry`, `rz`, in that order. `xyz` \
+         applies the X rotation first, then Y, then Z. Degrees and radians \
+         with the same order scale every channel and keep its name.\n\n\
+         Quaternions are `qx qy qz qw`. Two vectors are the rotated X axis \
+         (`ax ay az`) followed by the rotated Y axis (`bx by bz`). Each \
+         complete group is converted, and a second group is numbered \
+         `qx1`, `rx1`, `ax1`.",
+    ),
+    (
+        "audiodeviceinCHOP",
+        "Always time sliced. The `default` driver is CoreAudio. ASIO, \
+         DataPath, Blackmagic and AJA are named so a TouchDesigner project \
+         loads, and the node says they are not implemented.\n\n\
+         `rate` at 0 uses the project sample rate. `bufferlength` is seconds of \
+         audio kept before a late cook skips ahead, default 0.1. The device \
+         itself stays on its own buffer, so a long buffer does not stutter. \
+         On the default driver `inputs` chooses the channels: `*` is every \
+         one the device opened (`chan1` … `chan64`), and `1-8` is that range. \
+         `format` is the DirectSound layout and is not applied to CoreAudio. \
+         An Info CHOP reads `queue_speed` (the opened rate), \
+         `queue_read_pos`, `queue_write_pos`, `queue_length` and \
+         `queue_recovers`.",
+    ),
+    (
+        "analyzeCHOP",
+        "Every function except Duplicates writes one sample per channel. \
+         Duplicates writes one sample per distinct value, in the order each \
+         value first appeared: the value on the original channel, \
+         `{name}_count` for how many times it appeared, and `{name}_index` \
+         for the first sample index (the first sample is 0).\n\n\
+         A peak is a sample strictly above both neighbours. The first sample \
+         counts only when Allow Start Peaks is on and it is above the second \
+         sample; the last sample counts only when Allow End Peaks is on and \
+         it is above the sample before it. Valleys uses the same tests with \
+         the comparison flipped. When a peak function finds nothing, it \
+         outputs No Peak Value. Total Peaks outputs 0. If several peaks share \
+         the highest or lowest value, the index is the last of them.",
+    ),
+    (
         "feedbackCHOP",
         "Reads the target CHOP's channels from the **previous** frame. That is what \
          lets a feedback loop exist without a cycle in the cook graph — a Select \
@@ -249,10 +290,17 @@ pub(crate) const NOTES: &[(&str, &str)] = &[
     ),
     (
         "dmxoutCHOP",
-        "Sends each channel as a DMX slot over Art-Net or sACN (E1.31). Channel \
-         values are 0..255 (TouchDesigner-style) and clamp rather than wrap.\n\n\
-         DMX is a state protocol, so each frame sends the current value of each \
-         channel, which is the last sample of the slice.",
+        "TouchDesigner DMX page: Active connects while on, Interface picks the \
+         transport, Format is Packet Per Sample (one slot per channel, last \
+         sample) or Packet Per Channel (one universe per channel, samples are \
+         the slots), Rate is sends per second.\n\n\
+         Net (0–127), subnet (0–15) and universe (0–15) combine as \
+         `(net << 8) | (subnet << 4) | universe`. Packet Per Channel steps that \
+         address by one per channel.\n\n\
+         Art-Net and sACN are the interfaces that send. Enttec serial, USB Pro, \
+         USB Pro Mk2 and KiNET are named so a TouchDesigner project loads, and \
+         the node reports that they are not implemented. Channel values are \
+         0..255 and clamp rather than wrap.",
     ),
     (
         "replicatorCOMP",

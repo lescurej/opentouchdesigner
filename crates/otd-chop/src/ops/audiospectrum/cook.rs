@@ -1,4 +1,7 @@
-use super::super::*;
+use otd_core::indexmap::IndexMap;
+use otd_core::Param;
+
+use crate::data::{Channel, ChopData, slice_len};
 use crate::ops::ChopCtx;
 
 pub(crate) struct Spectrum {
@@ -8,7 +11,7 @@ pub(crate) struct Spectrum {
     planner: rustfft::FftPlanner<f32>,
 }
 
-pub(crate) fn params_spectrum() -> IndexMap<String, Param> {
+pub(crate) fn params() -> IndexMap<String, Param> {
     let mut m = IndexMap::new();
     m.insert(
         "mode".into(),
@@ -117,7 +120,7 @@ pub(crate) fn cook_spectrum_visual(
     ChopData::new(channels, c.rate(), true)
 }
 
-pub(crate) fn cook_spectrum(c: &mut ChopCtx) -> ChopData {
+pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
     let input = c.input(0).clone();
     let input_rate = input.sample_rate.max(c.rate());
     let visual = c.menu("mode") == 1;

@@ -2,13 +2,14 @@
 
 Generated from the operator registry — the same table the editor builds its menus and parameter pages from, so this cannot drift from what the operators actually do.
 
-229 operators.
+230 operators.
 
-**CHOP** (77)
+**CHOP** (78)
 
 - [analyzeCHOP](#analyze--analyzechop) — Reduce each channel to one number.
+- [angleCHOP](#angle--anglechop) — Convert between degrees, radians, quaternions and vectors.
 - [animationCHOP](#animation--animationchop) — Keyframed curves over time.
-- [audiodeviceinCHOP](#audio-device-in--audiodeviceinchop) — Samples from an audio input, downmixed to mono.
+- [audiodeviceinCHOP](#audio-device-in--audiodeviceinchop) — Samples from an audio input. Every selected channel is its own output.
 - [audiodeviceoutCHOP](#audio-device-out--audiodeviceoutchop) — Plays its input on an audio output; each CHOP channel maps to the matching device channel.
 - [audiofileinCHOP](#audio-file-in--audiofileinchop) — Plays an audio file, following the timeline.
 - [audiofileoutCHOP](#audio-file-out--audiofileoutchop) — Records its input to a WAV file while Record is on. Passes the audio through.
@@ -259,11 +260,40 @@ Generated from the operator registry — the same table the editor builds its me
 
 Reduce each channel to one number.
 
+Every function except Duplicates writes one sample per channel. Duplicates writes one sample per distinct value, in the order each value first appeared: the value on the original channel, `{name}_count` for how many times it appeared, and `{name}_index` for the first sample index (the first sample is 0).
+
+A peak is a sample strictly above both neighbours. The first sample counts only when Allow Start Peaks is on and it is above the second sample; the last sample counts only when Allow End Peaks is on and it is above the sample before it. Valleys uses the same tests with the comparison flipped. When a peak function finds nothing, it outputs No Peak Value. Total Peaks outputs 0. If several peaks share the highest or lowest value, the index is the last of them.
+
 **Inputs:** in
 
 | Parameter | Name | Default | Range |
 |---|---|---|---|
-| Function | `function` | `average` | `average` · `maximum` · `minimum` · `rms` · `sum` · `length` · `median` |
+| Function | `function` | `average` | `average` · `maximum` · `minimum` · `maximumindex` · `minimumindex` · `sum` · `rmspower` · `firstpeakvalue` · `firstpeakindex` · `lastpeakvalue` · `lastpeakindex` · `highestpeakvalue` · `highestpeakindex` · `lowestpeakvalue` · `lowestpeakindex` · `totalpeaks` · `duplicates` · `length` · `median` · `rms` |
+| Allow Start Peaks | `allowstart` | `false` |  |
+| Allow End Peaks | `allowend` | `false` |  |
+| No Peak Value | `nopeakvalue` | `-1` |  |
+| Valleys | `valleys` | `false` |  |
+| Time Slice | `timeslice` | `false` |  |
+| Scope | `scope` | `*` |  |
+
+### Angle — `angleCHOP`
+
+Convert between degrees, radians, quaternions and vectors.
+
+Converts a rotation between degrees, radians, quaternions and two vectors. Euler channels are `rx`, `ry`, `rz`, in that order. `xyz` applies the X rotation first, then Y, then Z. Degrees and radians with the same order scale every channel and keep its name.
+
+Quaternions are `qx qy qz qw`. Two vectors are the rotated X axis (`ax ay az`) followed by the rotated Y axis (`bx by bz`). Each complete group is converted, and a second group is numbered `qx1`, `rx1`, `ax1`.
+
+**Inputs:** in
+
+| Parameter | Name | Default | Range |
+|---|---|---|---|
+| Input Units | `inunit` | `degrees` | `degrees` · `radians` · `quaternions` · `twovectors` |
+| Input Order | `inorder` | `xyz` | `xyz` · `xzy` · `yxz` · `yzx` · `zxy` · `zyx` |
+| Output Units | `outunit` | `degrees` | `degrees` · `radians` · `quaternions` · `twovectors` |
+| Output Order | `outorder` | `xyz` | `xyz` · `xzy` · `yxz` · `yzx` · `zxy` · `zyx` |
+| Time Slice | `timeslice` | `false` |  |
+| Scope | `scope` | `*` |  |
 
 ### Animation — `animationCHOP`
 
@@ -287,7 +317,11 @@ Interpolation is `constant` (hold, then jump), `linear`, `smooth` (ease in and o
 
 ### Audio Device In — `audiodeviceinCHOP`
 
-Samples from an audio input, downmixed to mono.
+Samples from an audio input. Every selected channel is its own output.
+
+Always time sliced. The `default` driver is CoreAudio. ASIO, DataPath, Blackmagic and AJA are named so a TouchDesigner project loads, and the node says they are not implemented.
+
+`rate` at 0 uses the project sample rate. `bufferlength` is seconds of audio kept before a late cook skips ahead, default 0.1. The device itself stays on its own buffer, so a long buffer does not stutter. On the default driver `inputs` chooses the channels: `*` is every one the device opened (`chan1` … `chan64`), and `1-8` is that range. `format` is the DirectSound layout and is not applied to CoreAudio. An Info CHOP reads `queue_speed` (the opened rate), `queue_read_pos`, `queue_write_pos`, `queue_length` and `queue_recovers`.
 
 *No inputs — this is a generator.*
 
@@ -295,8 +329,34 @@ Samples from an audio input, downmixed to mono.
 
 | Parameter | Name | Default | Range |
 |---|---|---|---|
+| Active | `active` | `true` |  |
+| Driver | `driver` | `default` | `default` · `asio` · `datapath` · `blackmagic` · `aja` |
 | Device | `device` | first device | input devices |
+| Error if Missing | `errormissing` | `true` |  |
+| Inputs | `inputs` | `*` |  |
+| Format | `format` | `mono` | `mono` · `stereo` · `multichannel` |
+| Rate | `rate` | `0` | 0 … 192000 |
+| Buffer Length | `bufferlength` | `0.1` | 0 … 1 |
+| Number of Channels | `numchan` | `2` | 1 … 64 |
 | Volume | `volume` | `1` | 0 … 8 |
+| Front Left | `frontleft` | `true` |  |
+| Front Right | `frontright` | `true` |  |
+| Front Center | `frontcenter` | `false` |  |
+| Low Frequency | `lowfrequency` | `false` |  |
+| Back Left | `backleft` | `false` |  |
+| Back Right | `backright` | `false` |  |
+| Front Left of Center | `frontleftcenter` | `false` |  |
+| Front Right of Center | `frontrightcenter` | `false` |  |
+| Back Center | `backcenter` | `false` |  |
+| Side Left | `sideleft` | `false` |  |
+| Side Right | `sideright` | `false` |  |
+| Top Center | `topcenter` | `false` |  |
+| Top Front Left | `topfrontleft` | `false` |  |
+| Top Front Center | `topfrontcenter` | `false` |  |
+| Top Front Right | `topfrontright` | `false` |  |
+| Top Back Left | `topbackleft` | `false` |  |
+| Top Back Center | `topbackcenter` | `false` |  |
+| Top Back Right | `topbackright` | `false` |  |
 
 ### Audio Device Out — `audiodeviceoutCHOP`
 
@@ -697,9 +757,11 @@ Incoming DMX over Art-Net or sACN, one channel per slot.
 
 Sends its channels as DMX over Art-Net or sACN.
 
-Sends each channel as a DMX slot over Art-Net or sACN (E1.31). Channel values are 0..255 (TouchDesigner-style) and clamp rather than wrap.
+TouchDesigner DMX page: Active connects while on, Interface picks the transport, Format is Packet Per Sample (one slot per channel, last sample) or Packet Per Channel (one universe per channel, samples are the slots), Rate is sends per second.
 
-DMX is a state protocol, so each frame sends the current value of each channel, which is the last sample of the slice.
+Net (0–127), subnet (0–15) and universe (0–15) combine as `(net << 8) | (subnet << 4) | universe`. Packet Per Channel steps that address by one per channel.
+
+Art-Net and sACN are the interfaces that send. Enttec serial, USB Pro, USB Pro Mk2 and KiNET are named so a TouchDesigner project loads, and the node reports that they are not implemented. Channel values are 0..255 and clamp rather than wrap.
 
 **Inputs:** in
 
@@ -707,11 +769,14 @@ DMX is a state protocol, so each frame sends the current value of each channel, 
 
 | Parameter | Name | Default | Range |
 |---|---|---|---|
-| Protocol | `protocol` | `artnet` | `artnet` · `sacn` |
-| Address (blank = broadcast / multicast) | `address` | *(empty)* |  |
-| Universe | `universe` | `0` | 0 … 32767 |
-| Start Channel | `start` | `1` | 1 … 512 |
 | Active | `active` | `true` |  |
+| Interface | `interface` | `artnet` | `serial` · `enttecusbpro` · `enttecusbpromk2` · `artnet` · `sacn` · `kinet` |
+| Format | `format` | `packetpersample` | `packetpersample` · `packetperchan` |
+| Rate | `rate` | `40` | 1 … 120 |
+| Net | `net` | `0` | 0 … 127 |
+| Subnet | `subnet` | `0` | 0 … 15 |
+| Universe | `universe` | `0` | 0 … 15 |
+| Address (blank = broadcast / multicast) | `address` | *(empty)* |  |
 
 ### Expression — `expressionCHOP`
 

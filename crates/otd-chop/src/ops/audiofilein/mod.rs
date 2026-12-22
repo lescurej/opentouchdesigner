@@ -1,3 +1,6 @@
+mod cook;
+pub(crate) use cook::{AudioClip, prepare_audio_file};
+
 pub const TYPE_NAME: &str = "audiofileinCHOP";
 
 use super::{spec_animated, ChopSpec};
@@ -8,7 +11,7 @@ pub fn spec() -> ChopSpec {
         "Audio File In",
         &[],
         "Plays an audio file, following the timeline.",
-        crate::io::params_audio_file,
-        crate::io::cook_audio_file,
+        cook::params,
+        cook::cook,
     )
 }

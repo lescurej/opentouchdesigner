@@ -15,9 +15,9 @@ use super::bridge::{BridgeFeed, BridgeLink, bridge};
 use super::channel_names::ChannelNames;
 use super::cook_kernel::{CookWrapKernel, KernelInput, SinkGainKernel};
 use super::frame_share::FrameShare;
-use super::reaper_sink::{ReaperFeed, ReaperSinkKernel};
 use super::tap::NodeTap;
 use super::wiring::{rt_inputs, rt_source};
+use crate::ops::reaperout::{ReaperFeed, ReaperSinkKernel};
 
 const BRIDGE_CAPACITY_FRAMES: usize = BLOCK_FRAMES * 64;
 const TAP_CAPACITY_FRAMES: usize = BLOCK_FRAMES * 256;
