@@ -1,8 +1,7 @@
-use otd_core::{CookContext, CookOutput, EvalContext, Graph, NodeId};
+use otd_core::{CookOutput, EvalContext, Graph, NodeId};
 
 use crate::ops;
 
-use super::super::dispatch::{Pass, PipelineRef};
 use super::super::{FALLBACK_SIZE, TopEngine};
 use crate::texture::TopTexture;
 
@@ -33,7 +32,7 @@ impl TopEngine {
     }
 
     pub(crate) fn apply_feedback_snapshots(&mut self) {
-        let jobs: Vec<(NodeId, TopTexture, wgpu::TextureView, wgpu::TextureFormat)> = self
+        let jobs: Vec<(TopTexture, TopTexture)> = self
             .feedback_snapshot
             .iter()
             .filter_map(|(id, snap)| {
@@ -41,28 +40,11 @@ impl TopEngine {
                 if snap.key.width != out.key.width || snap.key.height != out.key.height {
                     return None;
                 }
-                Some((id, snap.clone(), out.view.clone(), out.key.format))
+                Some((snap.clone(), out.clone()))
             })
             .collect();
-        for (id, snap, out_view, format) in jobs {
-            let uniforms = self.uniforms(
-                snap.key.width,
-                snap.key.height,
-                &CookContext::default(),
-                ops::NO_PARAMS,
-            );
-            let buf = self.write_uniform(id, 0, uniforms);
-            let dummy = self.dummy.clone();
-            let _ = self.run_pass(Pass {
-                label: "feedback apply",
-                pipeline: PipelineRef::Builtin(ops::NULL),
-                target: &out_view,
-                uniform: &buf,
-                in0: &snap.view,
-                in1: &dummy,
-                nearest: false,
-                format,
-            });
+        for (snap, out) in jobs {
+            self.copy_texture(&snap, &out);
         }
     }
 
@@ -91,24 +73,32 @@ impl TopEngine {
                 self.pool
                     .acquire(&self.ctx.device, src.key.width, src.key.height, snap_format)
             });
-        let uniforms = self.uniforms(
-            src.key.width,
-            src.key.height,
-            &CookContext::default(),
-            ops::NO_PARAMS,
-        );
-        let buf = self.write_uniform(id, 0, uniforms);
-        let dummy = self.dummy.clone();
-        let _ = self.run_pass(Pass {
-            label: "feedback hold",
-            pipeline: PipelineRef::Builtin(ops::NULL),
-            target: &snap.view,
-            uniform: &buf,
-            in0: &src.view,
-            in1: &dummy,
-            nearest: false,
-            format: snap_format,
-        });
+        self.copy_texture(&src, &snap);
         self.feedback_snapshot.insert(id, snap);
+    }
+
+    fn copy_texture(&mut self, src: &TopTexture, dst: &TopTexture) {
+        let Some(encoder) = self.encoder.as_mut() else {
+            return;
+        };
+        encoder.copy_texture_to_texture(
+            wgpu::TexelCopyTextureInfo {
+                texture: &src.texture,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            wgpu::TexelCopyTextureInfo {
+                texture: &dst.texture,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            wgpu::Extent3d {
+                width: src.key.width,
+                height: src.key.height,
+                depth_or_array_layers: 1,
+            },
+        );
     }
 }
