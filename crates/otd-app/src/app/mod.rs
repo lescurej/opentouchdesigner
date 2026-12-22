@@ -109,6 +109,7 @@ pub(crate) struct FramePerfProbe {
 pub enum WireDrop {
     FromOutput { from: NodeId, output: usize },
     ToInput { dst: NodeId, input: usize },
+    Insert { dst: NodeId, input: usize },
 }
 
 #[derive(Clone, Debug)]

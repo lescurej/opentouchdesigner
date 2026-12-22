@@ -47,6 +47,14 @@ impl OtdApp {
                 WireDrop::ToInput { dst, input } => {
                     self.graph.connect_from_output(new_id, 0, dst, input)
                 }
+                WireDrop::Insert { dst, input } => {
+                    let src = self.graph.node(dst).inputs.get(input).copied().flatten();
+                    let _ = self.graph.disconnect(dst, input);
+                    if let Some(src) = src {
+                        let _ = self.graph.connect_from_output(src, 0, new_id, 0);
+                    }
+                    self.graph.connect_from_output(new_id, 0, dst, input)
+                }
             };
             match result {
                 Ok(()) => self.document.status.clear(),

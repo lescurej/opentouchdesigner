@@ -77,7 +77,7 @@ impl OtdApp {
 
         let family = match wire {
             WireDrop::FromOutput { from, output } => output_port_family(&self.graph, from, output),
-            WireDrop::ToInput { dst, input } => self
+            WireDrop::ToInput { dst, input } | WireDrop::Insert { dst, input } => self
                 .graph
                 .node(dst)
                 .input_families

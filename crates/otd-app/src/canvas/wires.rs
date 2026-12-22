@@ -239,6 +239,19 @@ pub(crate) fn show_wire_menu(app: &mut OtdApp, ui: &egui::Ui) {
             .selected_wire
             .is_some_and(|(dst, _)| app.graph.contains(dst) && app.graph.node(dst).flags.lock);
         if ui
+            .add_enabled(!locked, egui::Button::new("Insert Operator"))
+            .clicked()
+        {
+            if let Some((dst, input)) = app.canvas.selected_wire {
+                let world = app.canvas.view.to_world(app.canvas.canvas_rect.min, pos);
+                app.open_create_operator_dialog_for_wire(
+                    world,
+                    crate::app::WireDrop::Insert { dst, input },
+                );
+            }
+            ui.close();
+        }
+        if ui
             .add_enabled(!locked, egui::Button::new("Disconnect"))
             .on_hover_text("Delete")
             .clicked()
