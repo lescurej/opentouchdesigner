@@ -46,7 +46,7 @@ pub fn spec() -> ChopSpec {
         "Blob Track",
         "Largest connected bright region. Channels: present, count, x, y, area, width, height, vx, vy. \
          Coordinates and sizes are 0..1, origin top-left; velocity is frame-fractions/second. \
-         CPU readback of last frame; downsample to 160x90 first. \
+         CPU readback of last frame, downsampled to 160x90. \
          Not person recognition or persistent identity: switching largest regions can jump. \
          A missing/empty input returns zero channels values.",
         params,

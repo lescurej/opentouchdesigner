@@ -9,6 +9,29 @@ pub(crate) struct Blob {
     pub height: f32,
 }
 
+const TRACK_W: usize = 160;
+const TRACK_H: usize = 90;
+
+fn downsample(width: usize, height: usize, rgba: &[f32]) -> (usize, usize, Vec<f32>) {
+    if width <= TRACK_W && height <= TRACK_H {
+        return (width, height, rgba.to_vec());
+    }
+    let scale = (TRACK_W as f32 / width as f32).min(TRACK_H as f32 / height as f32);
+    let dw = ((width as f32 * scale).round() as usize).max(1);
+    let dh = ((height as f32 * scale).round() as usize).max(1);
+    let mut out = vec![0.0; dw * dh * 4];
+    for y in 0..dh {
+        let sy = y * height / dh;
+        for x in 0..dw {
+            let sx = x * width / dw;
+            let src = (sy * width + sx) * 4;
+            let dst = (y * dw + x) * 4;
+            out[dst..dst + 4].copy_from_slice(&rgba[src..src + 4]);
+        }
+    }
+    (dw, dh, out)
+}
+
 pub(crate) fn largest(
     width: usize,
     height: usize,
@@ -19,10 +42,12 @@ pub(crate) fn largest(
     let Some(size) = width.checked_mul(height) else {
         return Blob::default();
     };
-    if size == 0 || size > 4_194_304 || rgba.len() / 4 != size {
+    if size == 0 || rgba.len() / 4 != size {
         return Blob::default();
     }
-    let mut bright: Vec<bool> = rgba
+    let (width, height, sampled) = downsample(width, height, rgba);
+    let size = width * height;
+    let mut bright: Vec<bool> = sampled
         .chunks_exact(4)
         .map(|p| (0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2]) * p[3] > threshold)
         .collect();

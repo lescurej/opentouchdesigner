@@ -18,7 +18,7 @@ Generated from the operator registry — the same table the editor builds its me
 - [audiooscillatorCHOP](#audio-oscillator--audiooscillatorchop) — Sine, triangle, ramp, square or pulse. Pitch, reset and playback inputs override the parameters.
 - [audiospectrumCHOP](#audio-spectrum--audiospectrumchop) — FFT magnitude (amplitude) and phase (degrees); linear frequency in hertz via sample index.
 - [beatCHOP](#beat--beatchop) — A tempo clock: ramp, pulse, count and bar.
-- [blobtrackCHOP](#blob-track--blobtrackchop) — Largest connected bright region. Channels: present, count, x, y, area, width, height, vx, vy. Coordinates and sizes are 0..1, origin top-left; velocity is frame-fractions/second. CPU readback of last frame; downsample to 160x90 first. Not person recognition or persistent identity: switching largest regions can jump. A missing/empty input returns zero channels values.
+- [blobtrackCHOP](#blob-track--blobtrackchop) — Largest connected bright region. Channels: present, count, x, y, area, width, height, vx, vy. Coordinates and sizes are 0..1, origin top-left; velocity is frame-fractions/second. CPU readback of last frame, downsampled to 160x90. Not person recognition or persistent identity: switching largest regions can jump. A missing/empty input returns zero channels values.
 - [clockCHOP](#clock--clockchop) — Wall-clock time, which keeps running when the timeline is paused.
 - [constantCHOP](#constant--constantchop) — Fixed values as channels.
 - [countCHOP](#count--countchop) — Count threshold crossings.
@@ -493,7 +493,7 @@ A tempo clock: ramp, pulse, count and bar.
 
 ### Blob Track — `blobtrackCHOP`
 
-Largest connected bright region. Channels: present, count, x, y, area, width, height, vx, vy. Coordinates and sizes are 0..1, origin top-left; velocity is frame-fractions/second. CPU readback of last frame; downsample to 160x90 first. Not person recognition or persistent identity: switching largest regions can jump. A missing/empty input returns zero channels values.
+Largest connected bright region. Channels: present, count, x, y, area, width, height, vx, vy. Coordinates and sizes are 0..1, origin top-left; velocity is frame-fractions/second. CPU readback of last frame, downsampled to 160x90. Not person recognition or persistent identity: switching largest regions can jump. A missing/empty input returns zero channels values.
 
 *No inputs — this is a generator.*
 
