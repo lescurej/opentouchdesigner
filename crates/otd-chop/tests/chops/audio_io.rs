@@ -122,6 +122,13 @@ fn an_audio_file_follows_the_timeline() {
 
     // Half a second in, the player must be reading the half-second sample:
     // playback is a function of the timeline, not of a private play head.
+    for _ in 0..100 {
+        p.run(f, 1);
+        if p.host.engine.status("/file1").is_none() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
     p.run(f, 30);
     assert!(
         p.host.engine.status("/file1").is_none(),

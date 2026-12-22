@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 const FILE_RETRY: Duration = Duration::from_secs(1);
 
 pub(crate) struct AudioClip {
-    file: String,
+    pub(crate) file: String,
     wav: crate::wav::Wav,
     decoded_at: f64,
 }
@@ -133,25 +133,48 @@ pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
             f.file != file || (f.decoded_at > 0.0 && (f.decoded_at - project_rate).abs() > 1.0)
         })
         .unwrap_or(true);
-    if stale {
+    if let Some(rx) = c.io.audio_clip_jobs.get(&path) {
+        match rx.recv_timeout(std::time::Duration::from_millis(0)) {
+            Ok(Ok(clip)) => {
+                c.io.audio_clip_jobs.remove(&path);
+                c.io.clear_note(&path);
+                c.state.insert_slot(clip);
+            }
+            Ok(Err(e)) => {
+                c.io.audio_clip_jobs.remove(&path);
+                c.io.note(&path, e);
+                c.state.clear_slot();
+            }
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+                c.io.note(&path, "reading the audio file");
+                return silent(c);
+            }
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
+                c.io.audio_clip_jobs.remove(&path);
+                c.io.note(&path, "audio file load stopped");
+                return silent(c);
+            }
+        }
+    } else if stale {
         let resolved = match &c.io.base_dir {
             Some(dir) if !std::path::Path::new(&file).is_absolute() => dir.join(&file),
             _ => std::path::PathBuf::from(&file),
         };
-        match crate::wav::load_for_rate(&resolved, project_rate) {
-            Ok(prepared) => {
-                c.io.clear_note(&path);
-                c.state.insert_slot(AudioFile {
-                    file: file.clone(),
+        let file_name = file.clone();
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let result = crate::wav::load_for_rate(&resolved, project_rate).map(|prepared| {
+                AudioClip {
+                    file: file_name,
                     wav: prepared.wav,
                     decoded_at: prepared.decoded_at,
-                });
-            }
-            Err(e) => {
-                c.io.note(&path, e);
-                c.state.clear_slot();
-            }
-        }
+                }
+            });
+            let _ = tx.send(result);
+        });
+        c.io.audio_clip_jobs.insert(path.clone(), rx);
+        c.io.note(&path, "reading the audio file");
+        return silent(c);
     }
 
     let time = c.time;

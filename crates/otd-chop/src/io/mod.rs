@@ -59,6 +59,10 @@ pub struct Io {
     audio_ring_buffers: u32,
     pub(crate) audio_clips: HashMap<String, Arc<crate::ops::audiofilein::AudioClip>>,
     pub(crate) audio_clip_errors: HashMap<String, (String, String, std::time::Instant)>,
+    pub(crate) audio_clip_jobs: HashMap<
+        String,
+        std::sync::mpsc::Receiver<Result<crate::ops::audiofilein::AudioClip, String>>,
+    >,
     rt_snapshot: bool,
     pub perform: crate::perform::PerformFrameStats,
     rt_audio_armed: bool,
@@ -183,6 +187,7 @@ impl Io {
         self.dmx.clear();
         self.audio_clips.clear();
         self.audio_clip_errors.clear();
+        self.audio_clip_jobs.clear();
         self.chop_files.clear();
         self.record_buffers.clear();
         self.ltc_decode.clear();
