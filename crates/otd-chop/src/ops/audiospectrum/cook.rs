@@ -9,6 +9,7 @@ pub(crate) struct Spectrum {
     fft_size: usize,
     fft: Option<std::sync::Arc<dyn rustfft::Fft<f32>>>,
     planner: rustfft::FftPlanner<f32>,
+    scratch: Vec<rustfft::num_complex::Complex<f32>>,
 }
 
 pub(crate) fn params() -> IndexMap<String, Param> {
@@ -49,17 +50,14 @@ fn spectrum_fft_window(
     samples: &[f32],
     size: usize,
     fft: &dyn rustfft::Fft<f32>,
-) -> Vec<rustfft::num_complex::Complex<f32>> {
-    let mut buffer: Vec<rustfft::num_complex::Complex<f32>> = samples
-        .iter()
-        .enumerate()
-        .map(|(i, s)| {
-            let w = 0.5 - 0.5 * (std::f32::consts::TAU * i as f32 / (size - 1).max(1) as f32).cos();
-            rustfft::num_complex::Complex::new(s * w, 0.0)
-        })
-        .collect();
-    fft.process(&mut buffer);
-    buffer
+    buffer: &mut Vec<rustfft::num_complex::Complex<f32>>,
+) {
+    buffer.clear();
+    buffer.extend(samples.iter().enumerate().map(|(i, s)| {
+        let w = 0.5 - 0.5 * (std::f32::consts::TAU * i as f32 / (size - 1).max(1) as f32).cos();
+        rustfft::num_complex::Complex::new(s * w, 0.0)
+    }));
+    fft.process(buffer);
 }
 
 fn spectrum_mag_phase_channels(
@@ -160,6 +158,7 @@ pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
             fft_size: 0,
             fft: None,
             planner: rustfft::FftPlanner::new(),
+            scratch: Vec::new(),
         });
     }
     let entry = c.state.slot_mut::<Spectrum>().unwrap();
@@ -210,9 +209,9 @@ pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
     }
 
     if visual {
-        let buffer = spectrum_fft_window(&entry.windows[0], size, fft.as_ref());
+        spectrum_fft_window(&entry.windows[0], size, fft.as_ref(), &mut entry.scratch);
         let half = size / 2;
-        let magnitudes: Vec<f32> = buffer[..half]
+        let magnitudes: Vec<f32> = entry.scratch[..half]
             .iter()
             .enumerate()
             .map(|(k, c)| {
@@ -228,8 +227,8 @@ pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
 
     let mut channels = Vec::with_capacity(ch_count * 2);
     for (i, name) in names.iter().enumerate() {
-        let buffer = spectrum_fft_window(&entry.windows[i], size, fft.as_ref());
-        let (m, p) = spectrum_mag_phase_channels(&buffer, size, gain, decibels, name);
+        spectrum_fft_window(&entry.windows[i], size, fft.as_ref(), &mut entry.scratch);
+        let (m, p) = spectrum_mag_phase_channels(&entry.scratch, size, gain, decibels, name);
         channels.push(m);
         channels.push(p);
     }
