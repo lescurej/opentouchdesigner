@@ -67,12 +67,8 @@ pub fn start_read_pixels_rgba_f32(
     let unpadded = w as u64 * bpp;
     let padded = unpadded.div_ceil(256) * 256;
 
-    let buffer = ctx.device.create_buffer(&wgpu::BufferDescriptor {
-        label: Some("otd readback"),
-        size: padded * h as u64,
-        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-        mapped_at_creation: false,
-    });
+    let size = padded * h as u64;
+    let buffer = take_readback_buffer(&ctx.device, size);
 
     let mut encoder = ctx
         .device
@@ -137,7 +133,36 @@ fn decode_readback_rgba_f32(pending: &PendingPixelReadback) -> Result<Vec<f32>, 
     }
     drop(data);
     pending.buffer.unmap();
+    give_readback_buffer(pending.padded * pending.height as u64, pending.buffer.clone());
     Ok(out)
+}
+
+fn take_readback_buffer(device: &wgpu::Device, size: u64) -> wgpu::Buffer {
+    use std::sync::{Mutex, OnceLock};
+    static POOL: OnceLock<Mutex<Vec<(u64, wgpu::Buffer)>>> = OnceLock::new();
+    let pool = POOL.get_or_init(|| Mutex::new(Vec::new()));
+    if let Ok(mut guard) = pool.lock() {
+        if let Some(i) = guard.iter().position(|(s, _)| *s == size) {
+            return guard.swap_remove(i).1;
+        }
+    }
+    device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("otd readback"),
+        size,
+        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+        mapped_at_creation: false,
+    })
+}
+
+fn give_readback_buffer(size: u64, buffer: wgpu::Buffer) {
+    use std::sync::{Mutex, OnceLock};
+    static POOL: OnceLock<Mutex<Vec<(u64, wgpu::Buffer)>>> = OnceLock::new();
+    let pool = POOL.get_or_init(|| Mutex::new(Vec::new()));
+    if let Ok(mut guard) = pool.lock() {
+        if guard.len() < 16 {
+            guard.push((size, buffer));
+        }
+    }
 }
 
 pub fn poll_pixel_readback(
