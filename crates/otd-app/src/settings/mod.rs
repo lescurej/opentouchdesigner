@@ -128,7 +128,7 @@ impl Default for AppSettings {
             network_canvas_bg_gamma: 1.0,
             audio_ring_buffers: otd_chop::AUDIO_RING_DEFAULT,
             default_project_sample_rate: 44_100.0,
-            max_time_slice_ms: 0.0_f64,
+            max_time_slice_ms: otd_core::project::DEFAULT_MAX_TIME_SLICE_MS,
             chop_viewer_max_samples_scan: CHOP_VIEWER_MAX_SAMPLES_SCAN_DEFAULT,
             chop_viewer_max_waveform_px: CHOP_VIEWER_MAX_WAVEFORM_PX_DEFAULT,
         }

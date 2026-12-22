@@ -54,7 +54,12 @@ impl Default for FrameConfig {
 }
 
 pub fn clip_frame_dt(dt: f64, max_time_slice_ms: f64) -> f64 {
-    let cap = max_time_slice_ms.max(1.0) / 1000.0;
+    let ms = if max_time_slice_ms > 0.0 {
+        max_time_slice_ms
+    } else {
+        otd_core::project::DEFAULT_MAX_TIME_SLICE_MS
+    };
+    let cap = ms.max(1.0) / 1000.0;
     dt.max(1e-6).min(cap)
 }
 
