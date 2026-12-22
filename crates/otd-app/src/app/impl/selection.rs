@@ -56,7 +56,9 @@ impl OtdApp {
         if count == 0 && self.canvas.selected.is_none() {
             return;
         }
-        if ctx.text_edit_focused() {
+        if ctx.text_edit_focused()
+            || !crate::shortcut_routing::network_owns_keyboard_focus(self, ctx)
+        {
             return;
         }
         let flag = ctx.input_mut(|i| {
@@ -87,11 +89,7 @@ impl OtdApp {
         if !cmd_a {
             return;
         }
-        let over_network = ctx
-            .pointer_latest_pos()
-            .map(|p| self.canvas.canvas_rect.contains(p))
-            .unwrap_or(true);
-        if ctx.text_edit_focused() && !over_network {
+        if ctx.text_edit_focused() {
             return;
         }
         if !ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::A)) {
