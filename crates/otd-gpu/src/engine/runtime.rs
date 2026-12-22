@@ -268,6 +268,7 @@ impl TopEngine {
             self.clear_sop_preview(id);
         }
         self.pool.clear();
+        self.bind_cache.clear();
     }
     pub fn shutdown(&mut self) {
         let recorder_ids: Vec<NodeId> = self.recorders.keys().collect();
@@ -414,6 +415,63 @@ impl TopEngine {
             .write_buffer(&buf, 0, bytemuck::bytes_of(&data));
         buf
     }
+    pub(crate) fn cached_bind(
+        &mut self,
+        label: &str,
+        uniform: &wgpu::Buffer,
+        sampler: &wgpu::Sampler,
+        in0: &wgpu::TextureView,
+        in1: &wgpu::TextureView,
+        table: &wgpu::TextureView,
+        nearest: bool,
+    ) -> wgpu::BindGroup {
+        use std::hash::{Hash, Hasher};
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        uniform.hash(&mut hasher);
+        in0.hash(&mut hasher);
+        in1.hash(&mut hasher);
+        table.hash(&mut hasher);
+        nearest.hash(&mut hasher);
+        let key = hasher.finish();
+        if let Some(bind) = self.bind_cache.get(&key) {
+            return bind.clone();
+        }
+        if self.bind_cache.len() > 4096 {
+            self.bind_cache.clear();
+        }
+        let bind = self
+            .ctx
+            .device
+            .create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some(label),
+                layout: &self.bind_layout,
+                entries: &[
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: uniform.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: wgpu::BindingResource::Sampler(sampler),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 2,
+                        resource: wgpu::BindingResource::TextureView(in0),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 3,
+                        resource: wgpu::BindingResource::TextureView(in1),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 4,
+                        resource: wgpu::BindingResource::TextureView(table),
+                    },
+                ],
+            });
+        self.bind_cache.insert(key, bind.clone());
+        bind
+    }
+
     pub(crate) fn run_pass(&mut self, pass: Pass<'_>) -> Result<(), CookError> {
         // Pipeline lookup borrows self mutably; clone the handle out so the
         // bind group and the encoder can be touched afterwards.
@@ -434,35 +492,15 @@ impl TopEngine {
             .table_override
             .clone()
             .unwrap_or_else(|| self.dummy_table.clone());
-        let bind = self
-            .ctx
-            .device
-            .create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some(pass.label),
-                layout: &self.bind_layout,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: pass.uniform.as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: wgpu::BindingResource::Sampler(&sampler),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 2,
-                        resource: wgpu::BindingResource::TextureView(pass.in0),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 3,
-                        resource: wgpu::BindingResource::TextureView(pass.in1),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 4,
-                        resource: wgpu::BindingResource::TextureView(&table),
-                    },
-                ],
-            });
+        let bind = self.cached_bind(
+            pass.label,
+            pass.uniform,
+            &sampler,
+            pass.in0,
+            pass.in1,
+            &table,
+            pass.nearest,
+        );
 
         let encoder = self
             .encoder

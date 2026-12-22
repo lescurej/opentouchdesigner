@@ -85,6 +85,7 @@ pub struct TopEngine {
     sampler_nearest: wgpu::Sampler,
     dummy: wgpu::TextureView,
     dummy_table: wgpu::TextureView,
+    bind_cache: HashMap<u64, wgpu::BindGroup>,
     const_tables: HashMap<String, wgpu::TextureView>,
     table_override: Option<wgpu::TextureView>,
     pipelines: HashMap<String, wgpu::RenderPipeline>,

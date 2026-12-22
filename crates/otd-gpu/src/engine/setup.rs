@@ -134,6 +134,7 @@ impl TopEngine {
             sampler_nearest,
             dummy,
             dummy_table,
+            bind_cache: HashMap::new(),
             const_tables: HashMap::new(),
             table_override: None,
             pipelines: HashMap::new(),

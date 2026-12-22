@@ -97,35 +97,16 @@ impl TopEngine {
         }
         let pipeline = self.ensure_display_blit_pipeline()?.clone();
         let sampler = self.sampler_linear.clone();
-        let bind = self
-            .ctx
-            .device
-            .create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("egui display blit"),
-                layout: &self.bind_layout,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: buf.as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: wgpu::BindingResource::Sampler(&sampler),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 2,
-                        resource: wgpu::BindingResource::TextureView(&src.view),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 3,
-                        resource: wgpu::BindingResource::TextureView(&dummy),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 4,
-                        resource: wgpu::BindingResource::TextureView(&self.dummy_table),
-                    },
-                ],
-            });
+        let table = self.dummy_table.clone();
+        let bind = self.cached_bind(
+            "egui display blit",
+            &buf,
+            &sampler,
+            &src.view,
+            &dummy,
+            &table,
+            false,
+        );
         let encoder = self
             .encoder
             .as_mut()
