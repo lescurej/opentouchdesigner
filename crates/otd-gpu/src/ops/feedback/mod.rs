@@ -1,6 +1,6 @@
 mod cook;
 
-pub(crate) use cook::target;
+pub(crate) use cook::{target, target_ctx};
 
 use otd_core::indexmap::IndexMap;
 use otd_core::{Connector, Family, OpDef, Param};
@@ -13,7 +13,7 @@ pub const FEEDBACK: &str = TYPE_NAME;
 
 fn params() -> otd_core::indexmap::IndexMap<String, Param> {
     merge_common(params! {
-        "target" => Param::str("").with_label("Target TOP"),
+        "target" => Param::str("").with_label("Target TOP").as_path_ref(),
     })
 }
 

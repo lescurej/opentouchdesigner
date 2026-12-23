@@ -35,6 +35,7 @@ pub(crate) use analyze::{AnalyzePlan, plan as analyze_plan};
 pub(crate) use cache::holds as cache_holds;
 pub(crate) use chop_to_top::{ChopPicture, picture as chop_picture};
 pub(crate) use feedback::target as feedback_target;
+pub(crate) use feedback::target_ctx as feedback_target_ctx;
 pub(crate) use glsl::shader_source;
 pub(crate) use helpers::{
     filter_output_dimensions, generator_size, movie_fit_mode, movie_output_dimensions,
@@ -50,6 +51,7 @@ pub(crate) use ramp::lut as ramp_lut;
 pub(crate) use render::dependencies as render_dependencies;
 pub(crate) use screen_grab::{SCREEN_GRAB, endpoint as screen_endpoint, open as screen_open};
 pub(crate) use select::target as select_target;
+pub(crate) use select::target_ctx as select_target_ctx;
 pub(crate) use switch::{input_index as switch_input_index, output_size as switch_output_size};
 pub(crate) use text::raster as text_raster;
 pub(crate) use text::{TextDraw, draw as text_draw};

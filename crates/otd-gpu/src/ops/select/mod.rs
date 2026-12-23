@@ -9,8 +9,12 @@ pub const TYPE_NAME: &str = "selectTOP";
 pub const SELECT: &str = TYPE_NAME;
 
 pub(crate) fn target(graph: &Graph, id: NodeId) -> Option<NodeId> {
+    target_ctx(graph, id, &EvalContext::default())
+}
+
+pub(crate) fn target_ctx(graph: &Graph, id: NodeId, eval: &EvalContext) -> Option<NodeId> {
     let node = graph.get(id)?;
-    let path = node.param("top")?.eval(&EvalContext::default()).as_str();
+    let path = node.param("top")?.eval(eval).as_str();
     let path = path.trim();
     if path.is_empty() {
         return None;
@@ -20,7 +24,7 @@ pub(crate) fn target(graph: &Graph, id: NodeId) -> Option<NodeId> {
 
 fn params() -> IndexMap<String, Param> {
     merge_common(params! {
-        "top" => Param::str("").with_label("TOP"),
+        "top" => Param::str("").with_label("TOP").as_path_ref(),
     })
 }
 

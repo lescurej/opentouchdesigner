@@ -80,6 +80,7 @@ impl Cooker for TopEngine {
         };
         match ops::spec(&node.op_type).map(|spec| spec.cook) {
             Some(TopCook::Select) => ops::select_target(graph, id).into_iter().collect(),
+            Some(TopCook::Feedback) => ops::feedback_target(graph, id).into_iter().collect(),
             Some(TopCook::Render) => ops::render_dependencies(graph, node),
             _ => Vec::new(),
         }
@@ -140,7 +141,14 @@ impl TopEngine {
             }
             TopCook::Select => {
                 return self
-                    .blit_from(graph, id, ops::select_target(graph, id), ctx, eval, &path)
+                    .blit_from(
+                        graph,
+                        id,
+                        ops::select_target_ctx(graph, id, eval),
+                        ctx,
+                        eval,
+                        &path,
+                    )
                     .map(|_| CookOutput::Updated);
             }
             TopCook::ChopToTop => {

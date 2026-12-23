@@ -13,7 +13,7 @@ impl TopEngine {
         node: &otd_core::Node,
         eval: &EvalContext,
     ) -> Result<CookOutput, otd_core::CookError> {
-        let Some(target) = ops::feedback_target(graph, id) else {
+        let Some(target) = ops::feedback_target_ctx(graph, id, eval) else {
             let format = self.resolve_format(id, node, eval, None);
             self.ensure_output(id, FALLBACK_SIZE.0, FALLBACK_SIZE.1, format);
             return Ok(CookOutput::Updated);
