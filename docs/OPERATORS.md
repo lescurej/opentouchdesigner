@@ -328,7 +328,7 @@ Samples from an audio input. Every selected channel is its own output.
 
 Always time sliced. The `default` driver is CoreAudio. ASIO, DataPath, Blackmagic and AJA are named so a TouchDesigner project loads, and the node says they are not implemented.
 
-`rate` at 0 uses the project sample rate. `bufferlength` is seconds of audio kept before a late cook skips ahead, default 0.1. The device itself stays on its own buffer, so a long buffer does not stutter. On the default driver `inputs` chooses the channels: `*` is every one the device opened (`chan1` … `chan64`), and `1-8` is that range. `format` is the DirectSound layout and is not applied to CoreAudio. An Info CHOP reads `queue_speed` (the opened rate), `queue_read_pos`, `queue_write_pos`, `queue_length` and `queue_recovers`.
+`rate` at 0 uses the project sample rate. `bufferlength` is seconds of audio kept before a late cook skips ahead, default 0.1. The device itself stays on its own buffer, so a long buffer does not stutter. On the default driver `inputs` chooses the channels: `*` is every one the device opened (`chan1` … `chan64`), and `1-8` is that range. `format` chooses each, mono, stereo or multichannel on the default driver. An Info CHOP reads `queue_speed` (the opened rate), `queue_read_pos`, `queue_write_pos`, `queue_length` and `queue_recovers`.
 
 *No inputs — this is a generator.*
 
@@ -1012,7 +1012,7 @@ A repeating waveform over time.
 | Phase | `phase` | `0` | 0 … 1 |
 | Pulse Width | `pulsewidth` | `0.5` | 0 … 1 |
 | Channel Name | `name` | `lfo` |  |
-| Time Slice | `timeslice` | `false` |  |
+| Time Slice | `timeslice` | `true` |  |
 | Sample Rate | `rate` | `60` | 1 … 48000 |
 
 ### Limit — `limitCHOP`
@@ -1301,7 +1301,7 @@ Another operator's parameter values as channels (does not cook that operator).
 |---|---|---|---|
 | Operator | `op` | `..` |  |
 | Operators | `ops` | *(empty)* |  |
-| Parameters | `parameters` | `value` |  |
+| Parameters | `parameters` | `*` |  |
 | Channel Name | `name` | `v` |  |
 | Rename From | `renamefrom` | *(empty)* |  |
 | Rename To | `renameto` | *(empty)* |  |
@@ -1712,6 +1712,7 @@ Add `inTOP` / `outTOP` (or other family In/Out), wire internally, and the parent
 | Pivot Z | `pz` | `0` |  |
 | Rotate Order | `rord` | `xyz` | `xyz` · `xzy` · `yxz` · `yzx` · `zxy` · `zyx` |
 | Enable Cloning | `enablecloning` | `false` |  |
+| Clone | `clone` | *(empty)* |  |
 
 ### Button — `buttonCOMP`
 
@@ -1945,6 +1946,8 @@ Places a SOP in the scene, optionally instanced.
 | Alpha Channel | `ca` | *(empty)* |  |
 | Forward Direction | `forwarddir` | `nz` | `nz` · `pz` · `ny` · `py` · `nx` · `px` |
 | Premultiply Instance Color | `instancecolorpremult` | `false` |  |
+| Enable Cloning | `enablecloning` | `false` |  |
+| Clone | `clone` | *(empty)* |  |
 
 ### Geo Text — `geotextCOMP`
 
@@ -2841,7 +2844,7 @@ The output keeps input A's topology and point count. Blend is a deformation of A
 
 A box with flat-shaded faces.
 
-*No inputs — this is a generator.*
+**Inputs:** in
 
 | Parameter | Name | Default | Range |
 |---|---|---|---|
