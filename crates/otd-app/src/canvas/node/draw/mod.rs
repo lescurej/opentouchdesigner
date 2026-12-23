@@ -105,7 +105,7 @@ pub(crate) fn draw_node(app: &mut OtdApp, ui: &mut egui::Ui, id: NodeId, rect: R
         StrokeKind::Outside,
     );
     painter.rect_filled(body, 0.0, Color32::from_rgb(22, 23, 26));
-    if zoom > 0.3 && family != Family::Chop {
+    if zoom > 0.18 && family != Family::Chop {
         let rail_w = 5.0 * zoom;
         painter.rect_filled(
             Rect::from_min_max(Pos2::new(body.max.x - rail_w, body.min.y), body.max),
