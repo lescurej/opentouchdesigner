@@ -48,12 +48,14 @@ pub(crate) fn handle_node_interaction(
         Sense::click_and_drag(),
     );
     let grip = resize_grip_rect(main_rect, zoom);
-    let grip_resp = {
+    let grip_resp = if locked {
+        None
+    } else {
         let resp = ui
             .interact(grip, egui::Id::new(("node_resize", id)), Sense::drag())
             .on_hover_cursor(egui::CursorIcon::ResizeNwSe)
             .on_hover_text("Resize");
-        if resp.drag_started() && !locked {
+        if resp.drag_started() {
             if let Some(pointer) = ui.ctx().pointer_interact_pos() {
                 let world = app.canvas.view.to_world(origin, pointer);
                 let size = crate::canvas::callback_embed::main_node_world_size(app, id);
@@ -68,7 +70,7 @@ pub(crate) fn handle_node_interaction(
     };
     let grip_hot = grip_resp.as_ref().is_some_and(|r| r.hovered())
         || matches!(app.canvas.drag, Some(DragState::Resize { id: rid, .. }) if rid == id);
-    if zoom > 0.4 {
+    if zoom > 0.4 && !locked {
         paint_resize_grip(ui, grip, zoom, grip_hot);
     }
     let footer_click = handle_footer_flag_clicks(app, ui, id, footer, locked, zoom, family);
