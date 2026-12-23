@@ -481,6 +481,21 @@ pub(crate) fn lane_span(samples: &[f32], columns: usize, max_scan: usize) -> Opt
 
 pub(crate) fn chop_bipolar_peak(data: &ChopData, channels: usize, samples: usize) -> f32 {
     let indices: Vec<usize> = (0..channels.min(data.channels.len())).collect();
+    if samples <= 1 {
+        let mut peak = 1e-6f32;
+        for &ci in &indices {
+            if let Some(v) = data
+                .channels
+                .get(ci)
+                .and_then(|ch| ch.samples.last().copied())
+            {
+                if v.is_finite() {
+                    peak = peak.max(v.abs());
+                }
+            }
+        }
+        return peak;
+    }
     let (lo, hi) = chop_value_bounds_channels(data, &indices, samples);
     lo.abs().max(hi.abs()).max(1e-6)
 }
