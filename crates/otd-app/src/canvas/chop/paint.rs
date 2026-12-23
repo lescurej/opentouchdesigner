@@ -1,8 +1,10 @@
 use egui::{Align2, Color32, Pos2, Rect, Stroke, Vec2};
-use otd_chop::ChopData;
+use otd_chop::{Channel, ChopData};
 use otd_core::NodeId;
 
-use crate::app::OtdApp;
+use crate::app::{ChopTrail, OtdApp};
+
+const TRAIL_CAP: usize = 240;
 
 use super::super::palette::channel_color;
 use super::plot::*;
@@ -13,7 +15,7 @@ pub(crate) fn chop_bar_cell(
     cell: Rect,
     v: f32,
     peak: f32,
-    zoom: f32,
+    _zoom: f32,
     bar_color: Color32,
     show_value: bool,
     show_name: Option<&str>,
@@ -22,16 +24,25 @@ pub(crate) fn chop_bar_cell(
         return;
     }
     painter.rect_filled(cell, 0.0, Color32::from_rgb(36, 38, 44));
-    let font = chop_lane_label_font(zoom);
+    let show_text = cell.height() >= 10.0 && cell.width() >= 56.0;
+    let font = chop_lane_label_font((cell.height() * 0.62).clamp(8.0, 15.0));
     let name_color = Color32::from_rgb(248, 248, 252);
     let value_color = Color32::from_rgb(255, 220, 120);
-    let name_w = (58.0 * zoom).clamp(44.0, 96.0);
-    let val_w = (46.0 * zoom).clamp(36.0, 80.0);
+    let name_w = if show_text && show_name.is_some() {
+        (cell.width() * 0.34).clamp(28.0, 96.0)
+    } else {
+        0.0
+    };
+    let val_w = if show_text && show_value && cell.width() >= 96.0 {
+        (cell.width() * 0.22).clamp(32.0, 72.0)
+    } else {
+        0.0
+    };
     let bar = Rect::from_min_max(
-        Pos2::new(cell.min.x + name_w, cell.min.y + 1.0),
-        Pos2::new(cell.max.x - val_w, cell.max.y - 1.0),
+        Pos2::new(cell.min.x + name_w + 2.0, cell.min.y + 1.0),
+        Pos2::new(cell.max.x - val_w - 2.0, cell.max.y - 1.0),
     );
-    if bar.width() > 4.0 {
+    if bar.width() > 3.0 {
         let mid_x = bar.center().x;
         painter.line_segment(
             [Pos2::new(mid_x, bar.min.y), Pos2::new(mid_x, bar.max.y)],
@@ -49,23 +60,33 @@ pub(crate) fn chop_bar_cell(
             0.0,
             bar_color,
         );
+    } else {
+        let t = ((v / peak).clamp(-1.0, 1.0) + 1.0) * 0.5;
+        painter.rect_filled(
+            Rect::from_min_max(
+                cell.min,
+                Pos2::new(cell.min.x + cell.width() * t, cell.max.y),
+            ),
+            0.0,
+            bar_color,
+        );
     }
-    if cell.height() >= 7.0 {
+    if show_text {
         if let Some(name) = show_name {
             let short: String = name.chars().take(18).collect();
             paint_chop_text(
                 painter,
-                Pos2::new(cell.min.x + 3.0 * zoom, cell.center().y),
+                Pos2::new(cell.min.x + 3.0, cell.center().y),
                 Align2::LEFT_CENTER,
                 short,
                 font.clone(),
                 name_color,
             );
         }
-        if show_value {
+        if val_w > 0.0 {
             paint_chop_text(
                 painter,
-                Pos2::new(cell.max.x - 3.0 * zoom, cell.center().y),
+                Pos2::new(cell.max.x - 3.0, cell.center().y),
                 Align2::RIGHT_CENTER,
                 format_channel_value(v),
                 font,
@@ -75,35 +96,38 @@ pub(crate) fn chop_bar_cell(
     }
 }
 
-fn draw_chop_single_sample(painter: &egui::Painter, data: &ChopData, body: Rect, zoom: f32) {
+fn draw_chop_single_sample(
+    painter: &egui::Painter,
+    data: &ChopData,
+    zoom: f32,
+    layout: &ChopViewLayout,
+) {
     let nc = data.channels.len();
     if nc == 0 {
         return;
     }
     let peak = chop_bipolar_peak(data, nc, 1);
-    let row_h = body.height() / nc as f32;
     let divider = Color32::from_rgb(44, 46, 52);
-
-    for (ci, ch) in data.channels.iter().enumerate() {
-        let row = Rect::from_min_max(
-            Pos2::new(body.min.x, body.min.y + ci as f32 * row_h),
-            Pos2::new(body.max.x, body.min.y + (ci as f32 + 1.0) * row_h),
-        );
+    for (ci, (ch, row)) in data.channels.iter().zip(layout.hit_rows.iter()).enumerate() {
         if ci > 0 {
             painter.line_segment([row.left_top(), row.right_top()], Stroke::new(1.0, divider));
         }
         let v = ch.samples.first().copied().unwrap_or(0.0);
         chop_bar_cell(
             painter,
-            row,
+            *row,
             v,
             peak,
             zoom,
             channel_color(ci),
-            true,
-            Some(&ch.name),
+            layout.show_values,
+            layout.show_labels.then_some(ch.name.as_str()),
         );
     }
+}
+
+fn stroke_width(plot: Rect) -> f32 {
+    (plot.height() * 0.018).clamp(1.15, 2.8)
 }
 
 fn draw_lane_curve(
@@ -113,7 +137,7 @@ fn draw_lane_curve(
     lo: f32,
     hi: f32,
     color: Color32,
-    zoom: f32,
+    fill: bool,
 ) {
     if columns.is_empty() || plot.height() < 1.0 || plot.width() < 1.0 {
         return;
@@ -136,13 +160,29 @@ fn draw_lane_curve(
             plot.min.x + i as f32 * plot.width() / (n - 1) as f32
         }
     };
-    let stroke = Stroke::new((1.1 * zoom).clamp(0.8, 1.6), color);
-    for (i, (mn, mx)) in columns.iter().enumerate() {
-        if (mx - mn).abs() <= span * 0.02 {
-            continue;
+    let stroke = Stroke::new(stroke_width(plot), color);
+    if fill {
+        let fill_color = Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), 70);
+        for (i, (mn, mx)) in columns.iter().enumerate() {
+            let x = x_of(i);
+            let x1 = if i + 1 < n { x_of(i + 1) } else { x + 1.0 };
+            painter.rect_filled(
+                Rect::from_min_max(
+                    Pos2::new(x, y_of(*mx)),
+                    Pos2::new(x1.max(x + 0.6), y_of(*mn)),
+                ),
+                0.0,
+                fill_color,
+            );
         }
-        let x = x_of(i);
-        painter.line_segment([Pos2::new(x, y_of(*mn)), Pos2::new(x, y_of(*mx))], stroke);
+    } else {
+        for (i, (mn, mx)) in columns.iter().enumerate() {
+            if (mx - mn).abs() <= span * 0.02 {
+                continue;
+            }
+            let x = x_of(i);
+            painter.line_segment([Pos2::new(x, y_of(*mn)), Pos2::new(x, y_of(*mx))], stroke);
+        }
     }
     let points: Vec<Pos2> = columns
         .iter()
@@ -152,126 +192,269 @@ fn draw_lane_curve(
     if points.len() >= 2 {
         painter.add(egui::Shape::line(points, stroke));
     } else if let Some(p) = points.first() {
-        painter.circle_filled(*p, (2.2 * zoom).clamp(1.8, 3.2), color);
+        painter.circle_filled(*p, 2.4, color);
     }
 }
 
-fn draw_chop_multisample(painter: &egui::Painter, data: &ChopData, body: Rect, zoom: f32) {
-    let lanes: Vec<_> = data.channels.iter().enumerate().collect();
-    if lanes.is_empty() {
-        return;
-    }
-    let ns = data.num_samples();
-    if ns < 2 {
-        return;
-    }
-    let shared_axis = lanes.len() == 1;
-    let (y_axis, x_axis, plot_area) = chop_plot_layout(body, zoom, shared_axis);
-    painter.rect_filled(plot_area, 0.0, Color32::from_rgb(18, 19, 22));
-    let px = (plot_area.width().ceil().max(2.0) as usize)
-        .min(super::viewer_limits().max_waveform_px.max(2));
+fn channel_spans(data: &ChopData, plot: Rect) -> Vec<Option<LaneSpan>> {
+    let px =
+        (plot.width().ceil().max(2.0) as usize).min(super::viewer_limits().max_waveform_px.max(2));
     let max_scan = super::viewer_limits().max_samples_scan;
-    let spans: Vec<_> = lanes
+    data.channels
         .iter()
-        .map(|(_, ch)| lane_span(&ch.samples, px, max_scan))
-        .collect();
+        .map(|ch| lane_span(&ch.samples, px, max_scan))
+        .collect()
+}
+
+fn draw_chop_lanes(
+    painter: &egui::Painter,
+    data: &ChopData,
+    layout: &ChopViewLayout,
+    spans: &[Option<LaneSpan>],
+) {
+    painter.rect_filled(layout.plot, 0.0, Color32::from_rgb(18, 19, 22));
+    let ns = displayed_sample_count(data);
     let last = ns.saturating_sub(1);
-    let max_x_ticks =
-        ((plot_area.width() / (36.0 * zoom).clamp(28.0, 44.0)).floor() as usize).clamp(3, 8);
-    let x_indices = sample_index_ticks(ns, max_x_ticks);
-    if shared_axis {
+    if layout.show_axes && layout.y_axis.width() > 1.0 {
         if let Some(span) = spans.first().and_then(|s| s.as_ref()) {
             let (lo, hi) = pad_value_bounds(span.lo, span.hi);
             let y_ticks = nice_value_ticks(lo, hi, 5);
-            draw_chop_plot_grid(painter, plot_area, &y_ticks, &x_indices, last, lo, hi);
-            draw_chop_y_axis(painter, y_axis, plot_area, lo, hi, zoom);
+            let max_x_ticks = ((layout.plot.width() / 42.0).floor() as usize).clamp(3, 10);
+            let x_indices = sample_index_ticks(ns, max_x_ticks);
+            draw_chop_plot_grid(painter, layout.plot, &y_ticks, &x_indices, last, lo, hi);
+            draw_chop_y_axis(
+                painter,
+                layout.y_axis,
+                layout.plot,
+                lo,
+                hi,
+                (layout.y_axis.width() * 0.28).clamp(8.0, 12.0),
+            );
         }
-    } else {
-        draw_chop_plot_grid(painter, plot_area, &[], &x_indices, last, 0.0, 1.0);
+    } else if layout.x_axis.height() > 1.0 {
+        let max_x_ticks = ((layout.plot.width() / 42.0).floor() as usize).clamp(3, 10);
+        let x_indices = sample_index_ticks(ns, max_x_ticks);
+        draw_chop_plot_grid(painter, layout.plot, &[], &x_indices, last, 0.0, 1.0);
     }
-    draw_chop_x_axis(painter, x_axis, plot_area, ns, zoom);
+    if layout.x_axis.height() > 1.0 {
+        draw_chop_x_axis(
+            painter,
+            layout.x_axis,
+            layout.plot,
+            ns,
+            (layout.x_axis.height() * 0.62).clamp(8.0, 12.0),
+        );
+    }
 
-    let lane_h = plot_area.height() / lanes.len() as f32;
+    let n = data.channels.len().max(1);
+    let lane_h = layout.plot.height() / n as f32;
     let divider = Color32::from_rgb(44, 46, 52);
-    for (li, ((ci, ch), span)) in lanes.iter().zip(spans.iter()).enumerate() {
+    for (ci, ch) in data.channels.iter().enumerate() {
         let lane = Rect::from_min_max(
-            Pos2::new(plot_area.min.x, plot_area.min.y + li as f32 * lane_h),
+            Pos2::new(layout.plot.min.x, layout.plot.min.y + ci as f32 * lane_h),
             Pos2::new(
-                plot_area.max.x,
-                plot_area.min.y + (li as f32 + 1.0) * lane_h,
+                layout.plot.max.x,
+                layout.plot.min.y + (ci as f32 + 1.0) * lane_h,
             ),
         );
-        if li > 0 {
+        if ci > 0 {
             painter.line_segment(
                 [lane.left_top(), lane.right_top()],
                 Stroke::new(1.0, divider),
             );
         }
-        let label_h = if lane.height() >= 8.0 {
-            (lane.height() * 0.42).clamp(10.0, 18.0)
-        } else {
-            0.0
-        };
-        let wave_rect = if label_h > 0.0 {
-            Rect::from_min_max(Pos2::new(lane.min.x, lane.min.y + label_h), lane.max)
-                .shrink2(Vec2::new(0.0, 1.0))
-        } else {
-            lane.shrink2(Vec2::new(0.0, 1.0))
-        };
-        if let Some(span) = span {
+        if let Some(span) = spans.get(ci).and_then(|s| s.as_ref()) {
             draw_lane_curve(
                 painter,
-                wave_rect,
+                lane.shrink2(Vec2::new(0.0, 1.0)),
                 &span.columns,
                 span.lo,
                 span.hi,
-                channel_color(*ci),
-                zoom,
+                channel_color(ci),
+                lane.height() < 28.0,
             );
         }
-        if label_h > 0.0 {
-            let label_strip =
-                Rect::from_min_max(lane.min, Pos2::new(lane.max.x, lane.min.y + label_h));
-            painter.rect_filled(
-                label_strip,
-                0.0,
-                Color32::from_rgba_unmultiplied(12, 13, 16, 210),
+        if layout.show_labels && layout.gutter.width() > 1.0 {
+            let gutter = Rect::from_min_max(
+                Pos2::new(layout.gutter.min.x, lane.min.y),
+                Pos2::new(layout.gutter.max.x, lane.max.y),
             );
-            let font = chop_lane_label_font(zoom);
+            painter.rect_filled(gutter, 0.0, Color32::from_rgb(16, 17, 20));
+            painter.rect_filled(
+                Rect::from_min_max(gutter.min, Pos2::new(gutter.min.x + 3.0, gutter.max.y)),
+                0.0,
+                channel_color(ci),
+            );
+            let font = chop_lane_label_font((lane_h * 0.48).clamp(8.0, 15.0));
             let name: String = ch.name.chars().take(16).collect();
-            let last_v = ch.samples.last().copied().unwrap_or(0.0);
             paint_chop_text(
                 painter,
-                label_strip.min + Vec2::new(4.0 * zoom, 1.0),
-                Align2::LEFT_TOP,
+                Pos2::new(gutter.min.x + 6.0, gutter.center().y),
+                Align2::LEFT_CENTER,
                 name,
                 font.clone(),
                 Color32::from_rgb(248, 248, 252),
             );
-            paint_chop_text(
-                painter,
-                label_strip.max - Vec2::new(4.0 * zoom, 0.0),
-                Align2::RIGHT_TOP,
-                format_channel_value(last_v),
-                font,
-                Color32::from_rgb(255, 220, 120),
-            );
+            if layout.show_values {
+                let last_v = ch.samples.last().copied().unwrap_or(0.0);
+                paint_chop_text(
+                    painter,
+                    Pos2::new(gutter.max.x - 4.0, gutter.center().y),
+                    Align2::RIGHT_CENTER,
+                    format_channel_value(last_v),
+                    font,
+                    Color32::from_rgb(255, 220, 120),
+                );
+            }
         }
     }
 }
 
-pub(crate) fn draw_chop_body(app: &OtdApp, ui: &egui::Ui, id: NodeId, body: Rect, zoom: f32) {
-    let Some(data) = app.snapshot_chop(id) else {
+fn draw_chop_overlay(
+    painter: &egui::Painter,
+    data: &ChopData,
+    layout: &ChopViewLayout,
+    spans: &[Option<LaneSpan>],
+) {
+    painter.rect_filled(layout.plot, 0.0, Color32::from_rgb(18, 19, 22));
+    let indices: Vec<usize> = (0..data.channels.len()).collect();
+    let ns = displayed_sample_count(data);
+    let (lo, hi) = chop_value_bounds_channels(data, &indices, ns);
+    let fill = data.channels.len() <= 4 && layout.kind != ChopViewKind::Spark;
+    for (ci, span) in spans.iter().enumerate() {
+        if let Some(span) = span {
+            draw_lane_curve(
+                painter,
+                layout.plot,
+                &span.columns,
+                lo,
+                hi,
+                channel_color(ci),
+                fill,
+            );
+        }
+    }
+    if layout.show_labels && layout.gutter.width() > 1.0 {
+        painter.rect_filled(layout.gutter, 0.0, Color32::from_rgb(16, 17, 20));
+        let n = data.channels.len().max(1);
+        let row_h = layout.gutter.height() / n as f32;
+        let font = chop_lane_label_font((row_h * 0.72).clamp(8.0, 13.0));
+        for (ci, ch) in data.channels.iter().enumerate() {
+            let row = Rect::from_min_max(
+                Pos2::new(layout.gutter.min.x, layout.gutter.min.y + ci as f32 * row_h),
+                Pos2::new(
+                    layout.gutter.max.x,
+                    layout.gutter.min.y + (ci as f32 + 1.0) * row_h,
+                ),
+            );
+            painter.rect_filled(
+                Rect::from_min_max(row.min, Pos2::new(row.min.x + 3.0, row.max.y)),
+                0.0,
+                channel_color(ci),
+            );
+            if row_h >= 8.0 {
+                let name: String = ch.name.chars().take(12).collect();
+                paint_chop_text(
+                    painter,
+                    Pos2::new(row.min.x + 6.0, row.center().y),
+                    Align2::LEFT_CENTER,
+                    name,
+                    font.clone(),
+                    Color32::from_rgb(248, 248, 252),
+                );
+                if layout.show_values && row_h >= 13.0 {
+                    let last_v = ch.samples.last().copied().unwrap_or(0.0);
+                    paint_chop_text(
+                        painter,
+                        Pos2::new(row.max.x - 3.0, row.center().y),
+                        Align2::RIGHT_CENTER,
+                        format_channel_value(last_v),
+                        font.clone(),
+                        Color32::from_rgb(255, 220, 120),
+                    );
+                }
+            }
+        }
+    }
+}
+
+fn draw_chop_multisample(painter: &egui::Painter, data: &ChopData, layout: &ChopViewLayout) {
+    if data.channels.is_empty() || data.num_samples() < 2 {
         return;
+    }
+    let spans = channel_spans(data, layout.plot);
+    match layout.kind {
+        ChopViewKind::Lanes => draw_chop_lanes(painter, data, layout, &spans),
+        ChopViewKind::Overlay | ChopViewKind::Spark => {
+            draw_chop_overlay(painter, data, layout, &spans)
+        }
+        ChopViewKind::Bars | ChopViewKind::Meters => {}
+    }
+}
+
+fn trail_chop_data(app: &mut OtdApp, id: NodeId, data: &ChopData) -> ChopData {
+    if !data.time_sliced && data.num_samples() > 1 {
+        return data.clone();
+    }
+    let frame = app.time.frame;
+    let trail = app.canvas.chop_trails.entry(id).or_insert(ChopTrail {
+        frame: i64::MIN,
+        channels: Vec::new(),
+    });
+    let names: Vec<String> = data.channels.iter().map(|ch| ch.name.clone()).collect();
+    let same = trail.channels.len() == names.len()
+        && trail
+            .channels
+            .iter()
+            .zip(names.iter())
+            .all(|(ch, name)| ch.0 == *name);
+    if !same {
+        trail.channels = names.into_iter().map(|name| (name, Vec::new())).collect();
+        trail.frame = i64::MIN;
+    }
+    if trail.frame != frame {
+        trail.frame = frame;
+        for (i, ch) in data.channels.iter().enumerate() {
+            let buf = &mut trail.channels[i].1;
+            buf.extend(ch.samples.iter().copied());
+            if buf.len() > TRAIL_CAP {
+                let drop = buf.len() - TRAIL_CAP;
+                buf.drain(..drop);
+            }
+        }
+    }
+    let channels = trail
+        .channels
+        .iter()
+        .map(|(name, samples)| Channel::new(name.clone(), samples.clone()))
+        .collect();
+    ChopData::new(channels, data.sample_rate, false)
+}
+
+pub(crate) fn draw_chop_body(app: &mut OtdApp, ui: &egui::Ui, id: NodeId, body: Rect, zoom: f32) {
+    let source = if let Some(data) = app.snapshot_chop(id) {
+        data.clone()
+    } else {
+        let rt = app.engine_rt();
+        let Some(data) = rt.engines.chop_data(id).cloned() else {
+            return;
+        };
+        data
     };
+    let data = trail_chop_data(app, id, &source);
+    paint_chop_data(ui, &data, body, zoom);
+}
+
+fn paint_chop_data(ui: &egui::Ui, data: &ChopData, body: Rect, zoom: f32) {
     if data.channels.is_empty() {
         return;
     }
     let painter = ui.painter_at(body);
     let ns = displayed_sample_count(data);
+    let layout = chop_view_layout(body, data.channels.len(), ns);
     if ns <= 1 {
-        draw_chop_single_sample(&painter, data, body, zoom);
+        draw_chop_single_sample(&painter, data, zoom, &layout);
     } else {
-        draw_chop_multisample(&painter, data, body, zoom);
+        draw_chop_multisample(&painter, data, &layout);
     }
 }

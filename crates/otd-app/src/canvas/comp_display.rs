@@ -132,6 +132,9 @@ pub fn append_network_display_roots(
             continue;
         }
         append_panel_comp_cook_roots(graph, id, roots);
+        if otd_gpu::scene::is_geometry_comp(&graph.node(id).op_type) && !roots.contains(&id) {
+            roots.push(id);
+        }
     }
 }
 

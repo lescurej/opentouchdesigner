@@ -1,12 +1,154 @@
 use egui::{Align2, Color32, FontId, Pos2, Rect, Stroke, Vec2};
 use otd_chop::ChopData;
 
-pub(crate) fn chop_axis_font(zoom: f32) -> FontId {
-    FontId::proportional((8.0 * zoom).clamp(7.0, 11.0))
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ChopViewKind {
+    Bars,
+    Meters,
+    Lanes,
+    Overlay,
+    Spark,
 }
 
-pub(crate) fn chop_lane_label_font(zoom: f32) -> FontId {
-    FontId::proportional((11.0 * zoom).clamp(9.0, 16.0))
+pub(crate) struct ChopViewLayout {
+    pub kind: ChopViewKind,
+    pub plot: Rect,
+    pub gutter: Rect,
+    pub y_axis: Rect,
+    pub x_axis: Rect,
+    pub hit_rows: Vec<Rect>,
+    pub show_axes: bool,
+    pub show_labels: bool,
+    pub show_values: bool,
+}
+
+pub(crate) fn chop_ui_font(px: f32) -> FontId {
+    FontId::proportional(px.clamp(8.0, 18.0))
+}
+
+pub(crate) fn chop_axis_font(px: f32) -> FontId {
+    FontId::proportional(px.clamp(8.0, 13.0))
+}
+
+pub(crate) fn chop_lane_label_font(px: f32) -> FontId {
+    chop_ui_font(px)
+}
+
+fn split_rows(area: Rect, n: usize) -> Vec<Rect> {
+    let n = n.max(1);
+    let h = area.height() / n as f32;
+    (0..n)
+        .map(|i| {
+            Rect::from_min_max(
+                Pos2::new(area.min.x, area.min.y + i as f32 * h),
+                Pos2::new(area.max.x, area.min.y + (i as f32 + 1.0) * h),
+            )
+        })
+        .collect()
+}
+
+pub(crate) fn chop_view_layout(body: Rect, n_ch: usize, ns: usize) -> ChopViewLayout {
+    let n_ch = n_ch.max(1);
+    let empty = Rect::NOTHING;
+    if ns <= 1 {
+        let row_h = body.height() / n_ch as f32;
+        let labels = row_h >= 11.0 && body.width() >= 64.0;
+        return ChopViewLayout {
+            kind: if labels {
+                ChopViewKind::Bars
+            } else {
+                ChopViewKind::Meters
+            },
+            plot: body,
+            gutter: empty,
+            y_axis: empty,
+            x_axis: empty,
+            hit_rows: split_rows(body, n_ch),
+            show_axes: false,
+            show_labels: labels,
+            show_values: labels && body.width() >= 96.0,
+        };
+    }
+
+    if body.height() < 16.0 || body.width() < 28.0 {
+        return ChopViewLayout {
+            kind: ChopViewKind::Spark,
+            plot: body.shrink(0.5),
+            gutter: empty,
+            y_axis: empty,
+            x_axis: empty,
+            hit_rows: split_rows(body, n_ch),
+            show_axes: false,
+            show_labels: false,
+            show_values: false,
+        };
+    }
+
+    let lane_h = body.height() / n_ch as f32;
+    let stacked = n_ch == 1 || (lane_h >= 28.0 && body.width() >= 72.0);
+    if stacked {
+        let show_axes = n_ch == 1 && body.height() >= 40.0 && body.width() >= 80.0;
+        let show_x = body.height() >= 52.0 && body.width() >= 64.0;
+        let (y_axis, x_axis, mut plot) = if show_axes {
+            chop_plot_layout(body, true, true)
+        } else if show_x {
+            chop_plot_layout(body, false, true)
+        } else {
+            (empty, empty, body.shrink(1.0))
+        };
+        let show_labels = body.width() >= 88.0 && (n_ch == 1 || lane_h >= 16.0);
+        let gutter_w = if show_labels {
+            (body.width() * 0.30).clamp(36.0, 108.0)
+        } else {
+            0.0
+        };
+        let gutter = if gutter_w > 0.0 {
+            Rect::from_min_max(plot.min, Pos2::new(plot.min.x + gutter_w, plot.max.y))
+        } else {
+            empty
+        };
+        if gutter_w > 0.0 {
+            plot.min.x += gutter_w;
+        }
+        return ChopViewLayout {
+            kind: ChopViewKind::Lanes,
+            plot,
+            gutter,
+            y_axis,
+            x_axis,
+            hit_rows: split_rows(body, n_ch),
+            show_axes: show_axes || show_x,
+            show_labels,
+            show_values: show_labels && gutter_w >= 58.0,
+        };
+    }
+
+    let show_labels = body.height() >= 26.0 && body.width() >= 78.0;
+    let gutter_w = if show_labels {
+        (body.width() * 0.28).clamp(32.0, 84.0)
+    } else {
+        0.0
+    };
+    let gutter = if gutter_w > 0.0 {
+        Rect::from_min_max(body.min, Pos2::new(body.min.x + gutter_w, body.max.y))
+    } else {
+        empty
+    };
+    let plot = Rect::from_min_max(
+        Pos2::new(body.min.x + gutter_w + 1.0, body.min.y + 1.0),
+        Pos2::new(body.max.x - 1.0, body.max.y - 1.0),
+    );
+    ChopViewLayout {
+        kind: ChopViewKind::Overlay,
+        plot,
+        gutter,
+        y_axis: empty,
+        x_axis: empty,
+        hit_rows: split_rows(body, n_ch),
+        show_axes: false,
+        show_labels,
+        show_values: show_labels && gutter_w >= 56.0,
+    }
 }
 
 pub(crate) fn format_channel_value(v: f32) -> String {
@@ -132,20 +274,24 @@ pub(crate) fn x_plot_x(plot: Rect, index: usize, last: usize) -> f32 {
     plot.min.x + t * plot.width()
 }
 
-pub(crate) fn chop_plot_layout(body: Rect, zoom: f32, y_axis: bool) -> (Rect, Rect, Rect) {
+pub(crate) fn chop_plot_layout(body: Rect, y_axis: bool, x_axis: bool) -> (Rect, Rect, Rect) {
     let left = if y_axis {
-        (28.0 * zoom).clamp(22.0, 36.0)
+        (body.width() * 0.16).clamp(24.0, 42.0)
     } else {
-        (4.0 * zoom).clamp(2.0, 6.0)
+        3.0
     };
-    let bottom = (12.0 * zoom).clamp(10.0, 16.0);
-    let y_axis = Rect::from_min_max(body.min, Pos2::new(body.min.x + left, body.max.y - bottom));
-    let x_axis = Rect::from_min_max(Pos2::new(body.min.x + left, body.max.y - bottom), body.max);
+    let bottom = if x_axis {
+        (body.height() * 0.12).clamp(11.0, 18.0)
+    } else {
+        0.0
+    };
+    let y_rect = Rect::from_min_max(body.min, Pos2::new(body.min.x + left, body.max.y - bottom));
+    let x_rect = Rect::from_min_max(Pos2::new(body.min.x + left, body.max.y - bottom), body.max);
     let plot = Rect::from_min_max(
         Pos2::new(body.min.x + left, body.min.y),
         Pos2::new(body.max.x, body.max.y - bottom),
     );
-    (y_axis, x_axis, plot)
+    (y_rect, x_rect, plot)
 }
 
 pub(crate) fn draw_chop_plot_grid(
@@ -182,9 +328,9 @@ pub(crate) fn draw_chop_y_axis(
     plot: Rect,
     lo: f32,
     hi: f32,
-    zoom: f32,
+    font_px: f32,
 ) {
-    let font = chop_axis_font(zoom);
+    let font = chop_axis_font(font_px);
     let color = Color32::from_rgb(130, 132, 140);
     let tick = Color32::from_rgb(58, 60, 66);
     let values = nice_value_ticks(lo, hi, 5);
@@ -211,16 +357,16 @@ pub(crate) fn draw_chop_x_axis(
     axis: Rect,
     plot: Rect,
     ns: usize,
-    zoom: f32,
+    font_px: f32,
 ) {
     if ns == 0 {
         return;
     }
-    let font = chop_axis_font(zoom);
+    let font = chop_axis_font(font_px);
     let color = Color32::from_rgb(130, 132, 140);
     let tick = Color32::from_rgb(58, 60, 66);
     let last = ns.saturating_sub(1);
-    let max_ticks = ((plot.width() / (36.0 * zoom).clamp(28.0, 44.0)).floor() as usize).clamp(3, 8);
+    let max_ticks = ((plot.width() / 42.0).floor() as usize).clamp(3, 10);
     let indices = sample_index_ticks(ns, max_ticks);
     for i in indices {
         if i >= ns {
@@ -356,7 +502,8 @@ pub(crate) fn chop_value_bounds_channels(
 
 #[cfg(test)]
 mod tests {
-    use super::lane_span;
+    use super::{ChopViewKind, chop_view_layout, lane_span};
+    use egui::{Pos2, Rect};
 
     #[test]
     fn lane_span_keeps_each_end_of_a_long_buffer() {
@@ -368,5 +515,46 @@ mod tests {
         assert!((span.hi - 8.0).abs() < 1e-5);
         assert!(span.columns.first().unwrap().0 <= -5.0 + 1e-5);
         assert!(span.columns.last().unwrap().1 >= 8.0 - 1e-5);
+    }
+
+    fn body(w: f32, h: f32) -> Rect {
+        Rect::from_min_size(Pos2::ZERO, egui::vec2(w, h))
+    }
+
+    #[test]
+    fn tiny_chop_viewer_keeps_a_spark_trace() {
+        let layout = chop_view_layout(body(40.0, 12.0), 4, 128);
+        assert_eq!(layout.kind, ChopViewKind::Spark);
+        assert!(!layout.show_labels);
+    }
+
+    #[test]
+    fn crowded_channels_overlay_instead_of_collapsing_lanes() {
+        let layout = chop_view_layout(body(160.0, 90.0), 8, 128);
+        assert_eq!(layout.kind, ChopViewKind::Overlay);
+        assert_eq!(layout.hit_rows.len(), 8);
+    }
+
+    #[test]
+    fn roomy_chop_viewer_uses_labeled_lanes() {
+        let layout = chop_view_layout(body(320.0, 220.0), 3, 128);
+        assert_eq!(layout.kind, ChopViewKind::Lanes);
+        assert!(layout.show_labels);
+        assert!(layout.plot.min.x > layout.gutter.min.x);
+    }
+
+    #[test]
+    fn overlay_keeps_channel_names_in_a_gutter() {
+        let layout = chop_view_layout(body(160.0, 90.0), 8, 128);
+        assert_eq!(layout.kind, ChopViewKind::Overlay);
+        assert!(layout.show_labels);
+        assert!(layout.gutter.width() > 1.0);
+        assert!(layout.plot.min.x >= layout.gutter.max.x);
+    }
+
+    #[test]
+    fn short_single_sample_rows_become_meters() {
+        let layout = chop_view_layout(body(80.0, 24.0), 6, 1);
+        assert_eq!(layout.kind, ChopViewKind::Meters);
     }
 }

@@ -1,4 +1,4 @@
-use egui::{Pos2, Rect};
+use egui::Rect;
 use otd_chop::ChopData;
 use otd_core::NodeId;
 
@@ -8,34 +8,13 @@ use crate::params::{ChannelDrag, channel_expr_snippet, copy_channel_expression};
 use super::drag::channel_drag_grab_id;
 use super::plot::*;
 
-fn chop_tile_row_rects(body: Rect, zoom: f32, data: &ChopData) -> Vec<Rect> {
+fn chop_tile_row_rects(body: Rect, data: &ChopData, trail_samples: usize) -> Vec<Rect> {
     let nc = data.channels.len();
     if nc == 0 {
         return Vec::new();
     }
-    let ns = displayed_sample_count(data);
-    if ns <= 1 {
-        let row_h = body.height() / nc as f32;
-        return (0..nc)
-            .map(|ci| {
-                Rect::from_min_max(
-                    Pos2::new(body.min.x, body.min.y + ci as f32 * row_h),
-                    Pos2::new(body.max.x, body.min.y + (ci as f32 + 1.0) * row_h),
-                )
-            })
-            .collect();
-    }
-    let lanes = nc;
-    let (_, _, plot) = chop_plot_layout(body, zoom, data.channels.len() <= 1);
-    let lane_h = plot.height() / lanes as f32;
-    (0..lanes)
-        .map(|li| {
-            Rect::from_min_max(
-                Pos2::new(plot.min.x, plot.min.y + li as f32 * lane_h),
-                Pos2::new(plot.max.x, plot.min.y + (li as f32 + 1.0) * lane_h),
-            )
-        })
-        .collect()
+    let ns = displayed_sample_count(data).max(trail_samples);
+    chop_view_layout(body, nc, ns).hit_rows
 }
 
 pub(crate) fn chop_tile_channel_handles(
@@ -43,10 +22,10 @@ pub(crate) fn chop_tile_channel_handles(
     ui: &mut egui::Ui,
     id: NodeId,
     body: Rect,
-    zoom: f32,
+    _zoom: f32,
     viewer_operate: bool,
 ) -> (bool, bool) {
-    if zoom < 0.32 {
+    if body.height() < 14.0 || body.width() < 24.0 {
         return (false, false);
     }
     let snapshot = {
@@ -75,7 +54,13 @@ pub(crate) fn chop_tile_channel_handles(
                         .unwrap_or(0.0)
                 })
                 .collect();
-            let row_rects = chop_tile_row_rects(body, zoom, data);
+            let trail_samples = app
+                .canvas
+                .chop_trails
+                .get(&id)
+                .and_then(|trail| trail.channels.first().map(|ch| ch.1.len()))
+                .unwrap_or(0);
+            let row_rects = chop_tile_row_rects(body, data, trail_samples);
             (
                 channel_indices,
                 names,
