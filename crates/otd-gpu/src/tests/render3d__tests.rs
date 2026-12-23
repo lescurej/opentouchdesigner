@@ -13,11 +13,25 @@ fn sop_preview_describes_one_draw_item() {
         topology: Topology::Triangles,
         ..Default::default()
     };
-    let scene = describe_sop_preview(&geo, 1.0, &OrbitCamera::default(), false, false, true);
+    let scene = describe_sop_preview(
+        std::sync::Arc::new(geo.clone()),
+        1.0,
+        &OrbitCamera::default(),
+        false,
+        false,
+        true,
+    );
     assert_eq!(scene.items.len(), 2);
     assert_eq!(scene.items[0].instances.len(), 1);
     assert!(!scene.wireframe);
-    let wire = describe_sop_preview(&geo, 1.0, &OrbitCamera::default(), true, false, false);
+    let wire = describe_sop_preview(
+        std::sync::Arc::new(geo.clone()),
+        1.0,
+        &OrbitCamera::default(),
+        true,
+        false,
+        false,
+    );
     assert_eq!(wire.items.len(), 1);
     assert!(wire.wireframe);
 }
@@ -54,12 +68,26 @@ fn eye_distance(scene: &SceneDescription, target: [f32; 3]) -> f32 {
 #[test]
 fn orbit_dolly_goes_closer_than_fit() {
     let geo = preview_geo();
-    let fit = describe_sop_preview(&geo, 1.0, &OrbitCamera::default(), false, false, false);
+    let fit = describe_sop_preview(
+        std::sync::Arc::new(geo.clone()),
+        1.0,
+        &OrbitCamera::default(),
+        false,
+        false,
+        false,
+    );
     let close = OrbitCamera {
         distance: 0.05,
         ..OrbitCamera::default()
     };
-    let near = describe_sop_preview(&geo, 1.0, &close, false, false, false);
+    let near = describe_sop_preview(
+        std::sync::Arc::new(geo.clone()),
+        1.0,
+        &close,
+        false,
+        false,
+        false,
+    );
     let target = [0.0, 0.0, 0.0];
     assert!(eye_distance(&near, target) < eye_distance(&fit, target) * 0.2);
 }

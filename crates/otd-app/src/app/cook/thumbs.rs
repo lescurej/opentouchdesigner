@@ -254,14 +254,10 @@ impl super::super::OtdApp {
             })
             .collect();
         let orbits: Vec<(NodeId, otd_gpu::OrbitCamera)> = {
-            let rt = self.engine_rt();
+            let mut rt = self.engine_rt();
             staged
                 .into_iter()
-                .filter(|(id, _)| {
-                    rt.engines
-                        .preview_geometry(&self.graph, *id)
-                        .is_some_and(|geo| !geo.points.is_empty())
-                })
+                .filter(|(id, _)| rt.engines.preview_has_points(&self.graph, *id))
                 .collect()
         };
         let keep: Vec<NodeId> = orbits.iter().map(|(id, _)| *id).collect();

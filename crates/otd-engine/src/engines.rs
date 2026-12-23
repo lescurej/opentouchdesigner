@@ -30,6 +30,7 @@ pub struct Engines {
     pub dats: DatStore,
     pub sop: SopEngine,
     pub geometry: GeometryStore,
+    preview_cache: std::collections::HashMap<NodeId, (u64, std::sync::Arc<Geometry>)>,
     /// Cooked channels, owned here — see the module docs.
     pub channels: ChannelStore,
     /// The embedded interpreter. Started once; a machine where it cannot
@@ -52,6 +53,7 @@ impl Engines {
             dats: DatStore::new(),
             sop: SopEngine::new(),
             geometry: GeometryStore::new(),
+            preview_cache: std::collections::HashMap::new(),
             channels: ChannelStore::new(),
             python: RefCell::new(PyEngine::new()),
         }
@@ -291,10 +293,24 @@ impl Engines {
         self.geometry.get(id)
     }
 
-    pub fn preview_geometry(&self, graph: &Graph, id: NodeId) -> Option<Geometry> {
+    pub fn preview_has_points(&mut self, graph: &Graph, id: NodeId) -> bool {
+        self.preview_geometry_arc(graph, id)
+            .is_some_and(|geo| !geo.points.is_empty())
+    }
+
+    pub fn preview_geometry(&mut self, graph: &Graph, id: NodeId) -> Option<Geometry> {
+        self.preview_geometry_arc(graph, id)
+            .map(|geo| geo.as_ref().clone())
+    }
+
+    pub fn preview_geometry_arc(
+        &mut self,
+        graph: &Graph,
+        id: NodeId,
+    ) -> Option<std::sync::Arc<Geometry>> {
         let node = graph.get(id)?;
         if node.family == otd_core::Family::Sop {
-            return self.geometry.get(id).cloned();
+            return self.geometry.get_arc(id);
         }
         if !otd_gpu::scene::is_geometry_comp(&node.op_type) {
             return None;
@@ -313,17 +329,24 @@ impl Engines {
             &view,
         );
         if geo.points.is_empty() {
-            None
-        } else {
-            Some(geo)
+            return None;
         }
+        let stamp = geo.preview_stamp();
+        if let Some((seen, cached)) = self.preview_cache.get(&id) {
+            if *seen == stamp {
+                return Some(cached.clone());
+            }
+        }
+        let arc = std::sync::Arc::new(geo);
+        self.preview_cache.insert(id, (stamp, arc.clone()));
+        Some(arc)
     }
 
     #[allow(clippy::too_many_arguments)]
     pub fn render_sop_preview(
         &mut self,
         id: NodeId,
-        geo: &Geometry,
+        geo: std::sync::Arc<Geometry>,
         orbit: &otd_gpu::OrbitCamera,
         wireframe: bool,
         orthographic: bool,
@@ -350,13 +373,14 @@ impl Engines {
         orbit: &otd_gpu::OrbitCamera,
         size: u32,
     ) -> Result<bool, CookError> {
-        let Some(geo) = self.preview_geometry(graph, id) else {
+        let Some(geo) = self.preview_geometry_arc(graph, id) else {
             self.top.clear_sop_preview(id);
+            self.preview_cache.remove(&id);
             return Ok(false);
         };
         let stamp = geo.preview_stamp();
         self.top
-            .render_sop_preview(id, &geo, orbit, false, false, true, stamp, size)
+            .render_sop_preview(id, geo, orbit, false, false, true, stamp, size)
     }
 
     pub fn drop_sop_previews_except(&mut self, keep: &[NodeId]) {

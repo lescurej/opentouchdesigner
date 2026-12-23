@@ -52,7 +52,7 @@ impl TopEngine {
     pub fn render_sop_preview(
         &mut self,
         id: NodeId,
-        geo: &otd_sop::Geometry,
+        geo: std::sync::Arc<otd_sop::Geometry>,
         orbit: &render3d::OrbitCamera,
         wireframe: bool,
         orthographic: bool,

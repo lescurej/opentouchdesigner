@@ -19,8 +19,8 @@ pub(crate) fn draw_sop_viewer(app: &OtdApp, ui: &egui::Ui, id: NodeId, body: Rec
 }
 
 pub(crate) fn draw_sop_body(app: &OtdApp, ui: &egui::Ui, id: NodeId, body: Rect, zoom: f32) {
-    let rt = app.engine_rt();
-    let Some(geo) = rt.engines.preview_geometry(&app.graph, id) else {
+    let mut rt = app.engine_rt();
+    let Some(geo) = rt.engines.preview_geometry_arc(&app.graph, id) else {
         return;
     };
     if geo.points.is_empty() {

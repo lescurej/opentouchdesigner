@@ -235,14 +235,14 @@ fn axis_helper_geometry(span: f32) -> otd_sop::Geometry {
 
 /// Build a one-mesh scene for the SOP network viewer.
 pub fn describe_sop_preview(
-    geo: &otd_sop::Geometry,
+    geo: std::sync::Arc<otd_sop::Geometry>,
     aspect: f32,
     orbit: &OrbitCamera,
     wireframe: bool,
     orthographic: bool,
     show_axes: bool,
 ) -> SceneDescription {
-    let (center, radius, axis_span) = preview_framing(geo, show_axes);
+    let (center, radius, axis_span) = preview_framing(&geo, show_axes);
     let aspect = aspect.max(1e-3);
     let (eye, cam_dist) = orbit_eye(center, radius, aspect, orbit);
     let target = [
@@ -265,7 +265,7 @@ pub fn describe_sop_preview(
     };
 
     let item = DrawItem {
-        geometry: std::sync::Arc::new(geo.clone()),
+        geometry: geo,
         model: math::IDENTITY,
         instances: vec![scene::Instance::default()],
         base_color: [1.0, 1.0, 1.0, 1.0],

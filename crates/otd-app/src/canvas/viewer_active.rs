@@ -272,9 +272,9 @@ fn node_body_rect(app: &OtdApp, id: NodeId) -> Option<Rect> {
 }
 
 fn sop_orbit_radius(app: &OtdApp, id: NodeId) -> f32 {
-    let rt = app.engine_rt();
+    let mut rt = app.engine_rt();
     rt.engines
-        .preview_geometry(&app.graph, id)
+        .preview_geometry_arc(&app.graph, id)
         .map(|geo| otd_gpu::sop_preview_radius(&geo))
         .unwrap_or(1.0)
 }
