@@ -13,6 +13,10 @@ pub struct OrbitCamera {
 
 const SOP_PREVIEW_FOV_DEG: f32 = 45.0;
 const SOP_PREVIEW_FIT_MARGIN: f32 = 1.18;
+pub const ORBIT_DISTANCE_MIN: f32 = 0.015;
+pub const ORBIT_DISTANCE_MAX: f32 = 64.0;
+const ORBIT_PITCH_LIMIT: f32 = 1.553;
+const ORBIT_TUMBLE_SENS: f32 = 0.008;
 
 impl Default for OrbitCamera {
     fn default() -> Self {
@@ -31,6 +35,74 @@ impl OrbitCamera {
     pub fn reset_view() -> Self {
         Self::default()
     }
+
+    pub fn tumble(&mut self, dx: f32, dy: f32) {
+        self.yaw += dx * ORBIT_TUMBLE_SENS;
+        self.pitch =
+            (self.pitch + dy * ORBIT_TUMBLE_SENS).clamp(-ORBIT_PITCH_LIMIT, ORBIT_PITCH_LIMIT);
+    }
+
+    pub fn track(&mut self, dx: f32, dy: f32, radius: f32, view_h: f32, aspect: f32) {
+        let (right, up) = self.basis();
+        let scale = self.world_per_pixel(radius, view_h, aspect);
+        for i in 0..3 {
+            self.pan[i] += (-right[i] * dx + up[i] * dy) * scale;
+        }
+    }
+
+    pub fn dolly(&mut self, factor: f32, cursor_ndc: [f32; 2], radius: f32, aspect: f32) {
+        let old = self.distance.clamp(ORBIT_DISTANCE_MIN, ORBIT_DISTANCE_MAX);
+        let new = (old * factor).clamp(ORBIT_DISTANCE_MIN, ORBIT_DISTANCE_MAX);
+        if (new - old).abs() <= f32::EPSILON {
+            self.distance = new;
+            return;
+        }
+        let s = new / old;
+        let dist = camera_distance(radius, aspect, old);
+        let (right, up) = self.basis();
+        let half_h = (SOP_PREVIEW_FOV_DEG * 0.5).to_radians().tan() * dist;
+        let half_w = half_h * aspect.max(1e-3);
+        let ox = cursor_ndc[0] * half_w;
+        let oy = cursor_ndc[1] * half_h;
+        for i in 0..3 {
+            self.pan[i] += (right[i] * ox + up[i] * oy) * (1.0 - s);
+        }
+        self.distance = new;
+    }
+
+    fn basis(&self) -> ([f32; 3], [f32; 3]) {
+        let pitch = self.pitch.clamp(-ORBIT_PITCH_LIMIT, ORBIT_PITCH_LIMIT);
+        let cp = pitch.cos();
+        let offset = [cp * self.yaw.sin(), pitch.sin(), cp * self.yaw.cos()];
+        let forward = [-offset[0], -offset[1], -offset[2]];
+        let mut right = [-forward[2], 0.0, forward[0]];
+        let len = (right[0] * right[0] + right[1] * right[1] + right[2] * right[2]).sqrt();
+        if len > 1e-6 {
+            right = [right[0] / len, right[1] / len, right[2] / len];
+        } else {
+            right = [1.0, 0.0, 0.0];
+        }
+        let up = [
+            right[1] * forward[2] - right[2] * forward[1],
+            right[2] * forward[0] - right[0] * forward[2],
+            right[0] * forward[1] - right[1] * forward[0],
+        ];
+        (right, up)
+    }
+
+    fn world_per_pixel(&self, radius: f32, view_h: f32, aspect: f32) -> f32 {
+        let dist = camera_distance(radius, aspect, self.distance);
+        2.0 * (SOP_PREVIEW_FOV_DEG * 0.5).to_radians().tan() * dist / view_h.max(1.0)
+    }
+}
+
+pub fn sop_preview_radius(geo: &otd_sop::Geometry) -> f32 {
+    preview_framing(geo, true).1
+}
+
+fn camera_distance(radius: f32, aspect: f32, distance: f32) -> f32 {
+    let base = fit_distance(radius, aspect, SOP_PREVIEW_FOV_DEG);
+    (base * distance.clamp(ORBIT_DISTANCE_MIN, ORBIT_DISTANCE_MAX)).max(1e-4)
 }
 
 /// Cache key for a SOP preview render.
@@ -115,9 +187,8 @@ pub(crate) fn fit_distance(bounding_radius: f32, aspect: f32, fov_deg: f32) -> f
 }
 
 fn orbit_eye(center: [f32; 3], radius: f32, aspect: f32, orbit: &OrbitCamera) -> ([f32; 3], f32) {
-    let pitch = orbit.pitch.clamp(-1.4, 1.4);
-    let base = fit_distance(radius, aspect, SOP_PREVIEW_FOV_DEG);
-    let d = (base * orbit.distance.max(0.35)).max(0.05);
+    let pitch = orbit.pitch.clamp(-ORBIT_PITCH_LIMIT, ORBIT_PITCH_LIMIT);
+    let d = camera_distance(radius, aspect, orbit.distance);
     let cp = pitch.cos();
     let target = [
         center[0] + orbit.pan[0],
@@ -180,9 +251,12 @@ pub fn describe_sop_preview(
         center[2] + orbit.pan[2],
     ];
     let view = math::look_at(eye, target, [0.0, 1.0, 0.0]);
-    let near = (radius * 0.02).max(1e-3);
-    let far = (cam_dist + radius * 4.0 + 10.0).max(near + 1.0);
-    let zoom = orbit.distance.max(0.35);
+    let near = (cam_dist * 0.002).max(radius * 1e-4).max(1e-5);
+    let pan_len =
+        (orbit.pan[0] * orbit.pan[0] + orbit.pan[1] * orbit.pan[1] + orbit.pan[2] * orbit.pan[2])
+            .sqrt();
+    let far = (cam_dist + radius * 8.0 + pan_len + 10.0).max(near + 1.0);
+    let zoom = orbit.distance.clamp(ORBIT_DISTANCE_MIN, ORBIT_DISTANCE_MAX);
     let projection = if orthographic {
         let height = radius * 2.0 * SOP_PREVIEW_FIT_MARGIN * zoom;
         math::orthographic(height, aspect, near, far)

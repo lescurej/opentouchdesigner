@@ -4,7 +4,7 @@ use otd_core::NodeId;
 use crate::app::OtdApp;
 
 use crate::canvas::chop::node_world_size;
-use crate::canvas::types::{CanvasView, DragState};
+use crate::canvas::types::{CanvasView, DragState, MAX_ZOOM, MIN_ZOOM};
 
 pub(crate) fn frame_all_nodes(app: &mut OtdApp) {
     let canvas = app.canvas.canvas_rect;
@@ -164,7 +164,7 @@ pub(crate) fn handle_canvas_scroll(app: &mut OtdApp, ui: &egui::Ui, origin: Pos2
     let scroll = ui.ctx().input(|i| i.smooth_scroll_delta.y);
     if scroll.abs() > 0.0 {
         let before = app.canvas.view.to_world(origin, pointer);
-        let zoom = (app.canvas.view.zoom * (1.0 + scroll * 0.002)).clamp(0.15, 3.0);
+        let zoom = (app.canvas.view.zoom * (1.0 + scroll * 0.002)).clamp(MIN_ZOOM, MAX_ZOOM);
         if (zoom - app.canvas.view.zoom).abs() > f32::EPSILON {
             app.canvas.view.zoom = zoom;
             let after = app.canvas.view.to_world(origin, pointer);

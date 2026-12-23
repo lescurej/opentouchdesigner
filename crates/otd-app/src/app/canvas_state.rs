@@ -5,6 +5,12 @@ use otd_core::NodeId;
 
 use crate::canvas::{CanvasView, DragState, PendingParamDrop};
 
+#[derive(Clone, Debug)]
+pub struct ChopTrail {
+    pub frame: i64,
+    pub channels: Vec<(String, Vec<f32>)>,
+}
+
 pub struct CanvasState {
     pub selected: Option<NodeId>,
     pub selection: BTreeSet<NodeId>,
@@ -24,6 +30,7 @@ pub struct CanvasState {
     pub viewer_top_zoom: HashMap<NodeId, f32>,
     pub viewer_dat_scroll: HashMap<NodeId, egui::Vec2>,
     pub viewer_sop_orbit: HashMap<NodeId, otd_gpu::OrbitCamera>,
+    pub chop_trails: HashMap<NodeId, ChopTrail>,
     pub visible: Vec<NodeId>,
     pub(crate) skip_canvas_deselect_once: bool,
     pub canvas_rename: Option<(NodeId, String)>,

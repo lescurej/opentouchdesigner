@@ -32,7 +32,7 @@ mod wire_curve;
 mod wires;
 
 pub(crate) use param_drop::PendingParamDrop;
-pub use types::{CanvasView, DragState, NODE_H, NODE_W};
+pub use types::{CanvasView, DragState, MAX_ZOOM, MIN_ZOOM, NODE_H, NODE_W};
 
 use egui::{Pos2, Rect, Sense, Vec2};
 use otd_core::NodeId;

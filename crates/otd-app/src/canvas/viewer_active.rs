@@ -1,7 +1,13 @@
-use egui::{CursorIcon, Rect, Sense, Ui, Vec2};
-use otd_core::NodeId;
+use egui::{CursorIcon, PointerButton, Pos2, Rect, Sense, Ui, Vec2};
+use otd_core::{Family, NodeId};
 
 use crate::app::OtdApp;
+use crate::canvas::callback_embed::main_node_world_height;
+use crate::canvas::chop::node_world_size;
+use crate::canvas::layout::node_layout;
+
+const TOP_ZOOM_MIN: f32 = 0.05;
+const TOP_ZOOM_MAX: f32 = 64.0;
 
 pub(crate) fn viewer_operating(ui: &Ui, viewer_on: bool, viewer_active: bool) -> bool {
     if !viewer_on {
@@ -18,7 +24,7 @@ pub(crate) fn top_viewer_screen_rect(body: Rect, aspect: f32, pan: Vec2, zoom: f
         let w = body.height() * aspect;
         Rect::from_center_size(body.center(), Vec2::new(w, body.height()))
     };
-    let z = zoom.clamp(0.25, 8.0);
+    let z = zoom.clamp(TOP_ZOOM_MIN, TOP_ZOOM_MAX);
     Rect::from_center_size(fit.center() + pan, fit.size() * z)
 }
 
@@ -37,19 +43,37 @@ pub(crate) fn handle_top_viewer_input(
     if resp.hovered() || resp.dragged() {
         ui.ctx().set_cursor_icon(CursorIcon::Grab);
     }
+    if resp.double_clicked() {
+        app.canvas.viewer_top_pan.remove(&id);
+        app.canvas.viewer_top_zoom.remove(&id);
+    }
     if resp.dragged() {
         let entry = app.canvas.viewer_top_pan.entry(id).or_default();
         *entry += resp.drag_delta();
     }
     if resp.hovered() {
-        let scroll = ui.input(|i| i.smooth_scroll_delta.y);
+        let scroll = consume_wheel_y(ui);
         if scroll.abs() > 0.0 {
-            let z = app.canvas.viewer_top_zoom.entry(id).or_insert(1.0);
-            *z *= (1.0 - scroll * 0.002).clamp(0.85, 1.15);
-            *z = z.clamp(0.25, 8.0);
+            let old = app
+                .canvas
+                .viewer_top_zoom
+                .get(&id)
+                .copied()
+                .unwrap_or(1.0)
+                .clamp(TOP_ZOOM_MIN, TOP_ZOOM_MAX);
+            let new =
+                (old * (1.0 - scroll * 0.002).clamp(0.85, 1.15)).clamp(TOP_ZOOM_MIN, TOP_ZOOM_MAX);
+            let pan = app.canvas.viewer_top_pan.entry(id).or_default();
+            if let Some(pointer) = ui.ctx().pointer_hover_pos() {
+                let fit_center = top_fit_center(body, aspect);
+                let old_center = fit_center + *pan;
+                let scale = new / old.max(1e-6);
+                let new_center = pointer + (old_center - pointer) * scale;
+                *pan = new_center - fit_center;
+            }
+            app.canvas.viewer_top_zoom.insert(id, new);
         }
     }
-    let _ = aspect;
 }
 
 pub(crate) fn top_viewer_screen_rect_for(
@@ -112,7 +136,7 @@ pub(crate) fn handle_dat_viewer_input(app: &mut OtdApp, ui: &mut Ui, id: NodeId,
         scroll.y = scroll.y.max(0.0);
     }
     if resp.hovered() {
-        let wheel = ui.input(|i| i.smooth_scroll_delta);
+        let wheel = consume_wheel(ui);
         if wheel != Vec2::ZERO {
             scroll.y -= wheel.y;
             scroll.x -= wheel.x;
@@ -128,37 +152,164 @@ pub(crate) fn handle_sop_viewer_input(app: &mut OtdApp, ui: &mut Ui, id: NodeId,
         egui::Id::new(("viewer_sop", id)),
         Sense::click_and_drag(),
     );
-    if resp.hovered() || resp.dragged() {
-        ui.ctx().set_cursor_icon(CursorIcon::Grab);
-    }
-    let orbit = app.canvas.viewer_sop_orbit.entry(id).or_default();
-    if resp.double_clicked() {
-        *orbit = otd_gpu::OrbitCamera::reset_view();
-    }
-    if resp.dragged() {
-        let delta = resp.drag_delta();
-        let shift = ui.input(|i| i.modifiers.shift);
-        if shift {
-            let scale = 0.01 * orbit.distance.max(0.35);
-            orbit.pan[0] -= delta.x * scale;
-            orbit.pan[1] += delta.y * scale;
+    let tumbling = resp.dragged_by(PointerButton::Primary) && !ui.input(|i| i.modifiers.shift);
+    let tracking = resp.dragged_by(PointerButton::Secondary)
+        || (resp.dragged_by(PointerButton::Primary) && ui.input(|i| i.modifiers.shift));
+    let dollying = resp.dragged_by(PointerButton::Middle);
+    if tumbling || tracking || dollying || resp.hovered() {
+        ui.ctx().set_cursor_icon(if tracking {
+            CursorIcon::AllScroll
+        } else if dollying {
+            CursorIcon::ZoomIn
         } else {
-            orbit.yaw += delta.x * 0.01;
-            orbit.pitch = (orbit.pitch - delta.y * 0.01).clamp(-1.4, 1.4);
-        }
+            CursorIcon::Grab
+        });
+    }
+    if resp.double_clicked() {
+        app.canvas
+            .viewer_sop_orbit
+            .insert(id, otd_gpu::OrbitCamera::reset_view());
+        return;
+    }
+    let radius = sop_orbit_radius(app, id);
+    let view = sop_view_square(body);
+    let aspect = 1.0;
+    let pointer = ui
+        .ctx()
+        .pointer_interact_pos()
+        .or_else(|| ui.ctx().pointer_hover_pos())
+        .unwrap_or(view.center());
+    let ndc = cursor_ndc(view, pointer);
+    if tumbling {
+        let delta = resp.drag_delta();
+        app.canvas
+            .viewer_sop_orbit
+            .entry(id)
+            .or_default()
+            .tumble(delta.x, delta.y);
+    } else if tracking {
+        let delta = resp.drag_delta();
+        app.canvas.viewer_sop_orbit.entry(id).or_default().track(
+            delta.x,
+            delta.y,
+            radius,
+            view.height(),
+            aspect,
+        );
+    } else if dollying {
+        let delta = resp.drag_delta();
+        let factor = (delta.y * 0.01).exp();
+        app.canvas
+            .viewer_sop_orbit
+            .entry(id)
+            .or_default()
+            .dolly(factor, ndc, radius, aspect);
     }
     if resp.hovered() {
-        let scroll = ui.input_mut(|i| {
-            let y = i.smooth_scroll_delta.y;
-            if y.abs() > 0.0 {
-                i.smooth_scroll_delta.y = 0.0;
-            }
-            y
-        });
+        let scroll = consume_wheel_y(ui);
         if scroll.abs() > 0.0 {
-            orbit.distance = (orbit.distance * (1.0 - scroll * 0.002)).clamp(0.35, 8.0);
+            let factor = (-scroll * 0.003).exp();
+            app.canvas
+                .viewer_sop_orbit
+                .entry(id)
+                .or_default()
+                .dolly(factor, ndc, radius, aspect);
         }
     }
+}
+
+pub(crate) fn home_hovered_sop_viewer(app: &mut OtdApp, ui: &Ui) -> bool {
+    let Some(pointer) = ui.ctx().pointer_hover_pos() else {
+        return false;
+    };
+    let Some(id) = hovered_operating_sop(app, ui, pointer) else {
+        return false;
+    };
+    app.canvas
+        .viewer_sop_orbit
+        .insert(id, otd_gpu::OrbitCamera::reset_view());
+    true
+}
+
+fn hovered_operating_sop(app: &OtdApp, ui: &Ui, pointer: Pos2) -> Option<NodeId> {
+    if !app.canvas.canvas_rect.contains(pointer) {
+        return None;
+    }
+    for &id in &app.canvas.visible {
+        if !app.graph.contains(id) {
+            continue;
+        }
+        let node = app.graph.node(id);
+        let sop = node.family == Family::Sop || otd_gpu::scene::is_geometry_comp(&node.op_type);
+        if !sop || !viewer_operating(ui, node.flags.viewer, node.flags.viewer_active) {
+            continue;
+        }
+        if node_body_rect(app, id).is_some_and(|body| body.contains(pointer)) {
+            return Some(id);
+        }
+    }
+    None
+}
+
+fn node_body_rect(app: &OtdApp, id: NodeId) -> Option<Rect> {
+    if !app.graph.contains(id) {
+        return None;
+    }
+    let origin = app.canvas.canvas_rect.min;
+    let p = app.graph.node(id).pos;
+    let zoom = app.canvas.view.zoom;
+    let min = app.canvas.view.to_screen(origin, Vec2::new(p[0], p[1]));
+    let size = node_world_size(app, id) * zoom;
+    let rect = Rect::from_min_size(min, size);
+    let main_h = main_node_world_height(app, id) * zoom;
+    let main_rect = Rect::from_min_max(rect.min, Pos2::new(rect.max.x, rect.min.y + main_h));
+    let body = node_layout(main_rect, zoom).body;
+    Some(if app.graph.node(id).family == Family::Chop {
+        body
+    } else {
+        body.shrink2(Vec2::new(1.0, 1.0))
+    })
+}
+
+fn sop_orbit_radius(app: &OtdApp, id: NodeId) -> f32 {
+    let rt = app.engine_rt();
+    rt.engines
+        .preview_geometry(&app.graph, id)
+        .map(|geo| otd_gpu::sop_preview_radius(&geo))
+        .unwrap_or(1.0)
+}
+
+fn sop_view_square(body: Rect) -> Rect {
+    let side = body.width().min(body.height());
+    Rect::from_center_size(body.center(), Vec2::splat(side))
+}
+
+fn cursor_ndc(view: Rect, pointer: Pos2) -> [f32; 2] {
+    let hx = (view.width() * 0.5).max(1.0);
+    let hy = (view.height() * 0.5).max(1.0);
+    [
+        (pointer.x - view.center().x) / hx,
+        (view.center().y - pointer.y) / hy,
+    ]
+}
+
+fn top_fit_center(body: Rect, aspect: f32) -> egui::Pos2 {
+    let _ = aspect;
+    body.center()
+}
+
+fn consume_wheel_y(ui: &Ui) -> f32 {
+    consume_wheel(ui).y
+}
+
+fn consume_wheel(ui: &Ui) -> Vec2 {
+    ui.input_mut(|i| {
+        let wheel = i.smooth_scroll_delta;
+        if wheel != Vec2::ZERO {
+            i.smooth_scroll_delta = Vec2::ZERO;
+        }
+        wheel
+    })
 }
 
 pub(crate) fn prune_viewer_state(app: &mut OtdApp) {
@@ -173,5 +324,8 @@ pub(crate) fn prune_viewer_state(app: &mut OtdApp) {
         .retain(|id, _| app.graph.contains(*id));
     app.canvas
         .viewer_sop_orbit
+        .retain(|id, _| app.graph.contains(*id));
+    app.canvas
+        .chop_trails
         .retain(|id, _| app.graph.contains(*id));
 }

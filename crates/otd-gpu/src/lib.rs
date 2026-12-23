@@ -18,7 +18,7 @@ pub mod video;
 pub use context::GpuContext;
 pub use engine::TopEngine;
 pub use ops::ramp_dat;
-pub use render3d::OrbitCamera;
+pub use render3d::{OrbitCamera, sop_preview_radius};
 pub use texture::{TOP_FORMAT, TopTexture, optional_top_features};
 
 use otd_core::OpRegistry;
@@ -133,7 +133,10 @@ fn decode_readback_rgba_f32(pending: &PendingPixelReadback) -> Result<Vec<f32>, 
     }
     drop(data);
     pending.buffer.unmap();
-    give_readback_buffer(pending.padded * pending.height as u64, pending.buffer.clone());
+    give_readback_buffer(
+        pending.padded * pending.height as u64,
+        pending.buffer.clone(),
+    );
     Ok(out)
 }
 

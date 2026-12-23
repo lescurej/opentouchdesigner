@@ -36,7 +36,7 @@ pub(crate) fn handle_keys(app: &mut OtdApp, ui: &egui::Ui, _origin: Pos2, _rect:
             Some(DragState::Node { id, .. }) => {
                 let ids = crate::canvas::node::node_drag_group(app, id);
                 for nid in ids {
-                    if app.graph.contains(nid) && !app.graph.node(nid).flags.lock {
+                    if app.graph.contains(nid) {
                         let p = app.graph.node(nid).pos;
                         app.graph.node_mut_quiet(nid).pos = app.snap_world_pos(p);
                     }
@@ -54,10 +54,11 @@ pub(crate) fn handle_keys(app: &mut OtdApp, ui: &egui::Ui, _origin: Pos2, _rect:
     }
 
     if crate::shortcut_routing::network_owns_keyboard_focus(app, ui.ctx()) {
-        ui.ctx().input_mut(|i| {
-            if i.consume_key(egui::Modifiers::NONE, egui::Key::H) {
-                frame_all_nodes(app);
-            }
-        });
+        let home = ui
+            .ctx()
+            .input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::H));
+        if home && !crate::canvas::viewer_active::home_hovered_sop_viewer(app, ui) {
+            frame_all_nodes(app);
+        }
     }
 }

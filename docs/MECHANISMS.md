@@ -35,7 +35,7 @@ CHOPs use `CookContext.dt` for sample counts on time-sliced operators. See `crat
 
 ## Viewers (network)
 
-- TOP texture, CHOP scope or **bars** (1 sample), DAT table vs text, SOP **3D preview** (wgpu; Viewer Active: orbit, wheel zoom; right-click: reset, perspective/ortho, shaded/wireframe, **origin & axes**; **W** toggles wireframe), COMP shows internal **Out** TOP when Display is on.
+- TOP texture, CHOP scope (time-sliced trails, lanes when there is room, overlay/spark when the node is small or crowded) or **bars** (1 sample, tiny nodes), DAT table vs text, SOP **3D preview** (wgpu; Viewer Active: LMB tumble, MMB/wheel dolly toward cursor, RMB track/crane, Shift+LMB track, double-click or **H** homes; **origin & axes**), COMP shows internal **Out** TOP when Display is on.
 - Flags: Bypass, Display, Cook, Lock, Viewer Active (output pane).
 - Interactive 3D gizmos on geo/SOP: **not implemented** (future phase).
 

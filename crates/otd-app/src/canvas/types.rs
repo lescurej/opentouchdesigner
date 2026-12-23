@@ -7,6 +7,8 @@ pub const NODE_H: f32 = BODY_H + FOOTER_H;
 pub const MIN_NODE_W: f32 = 104.0;
 pub const MIN_NODE_H: f32 = 52.0;
 pub const CALLBACK_FOLD_H: f32 = 16.0;
+pub const MIN_ZOOM: f32 = 0.04;
+pub const MAX_ZOOM: f32 = 20.0;
 
 #[derive(Clone, Copy, Debug)]
 pub struct CanvasView {
@@ -46,7 +48,7 @@ impl CanvasView {
         let avail = canvas.size() - Vec2::splat(SCREEN_MARGIN * 2.0);
         let zoom = (avail.x / content.x)
             .min(avail.y / content.y)
-            .clamp(0.15, 3.0);
+            .clamp(MIN_ZOOM, MAX_ZOOM);
         let center = (min + max) * 0.5;
         let pan = (canvas.center() - origin) / zoom - center;
         Self { pan, zoom }
