@@ -31,7 +31,7 @@ pub struct Engines {
     pub sop: SopEngine,
     pub geometry: GeometryStore,
     preview_cache: std::collections::HashMap<NodeId, (u64, Vec<otd_gpu::DrawItem>)>,
-    preview_time: otd_core::CookContext,
+    pub(crate) preview_time: otd_core::CookContext,
     /// Cooked channels, owned here — see the module docs.
     pub channels: ChannelStore,
     /// The embedded interpreter. Started once; a machine where it cannot
@@ -343,19 +343,6 @@ impl Engines {
         }
         let path = graph.path(id);
         let mut pixels = std::collections::HashMap::new();
-        if let Some(top_path) = graph.node(id).param("instancetop").map(|p| {
-            p.eval(&otd_core::EvalContext {
-                path: Some(&path),
-                ..otd_core::EvalContext::default()
-            })
-            .as_str()
-        }) {
-            if let Some(src) = graph.find(top_path.trim()) {
-                if let Some(cached) = self.top.chop_pixel_cache(src) {
-                    pixels.insert(src, cached);
-                }
-            }
-        }
         let net = otd_chop::engine::Network::new(graph, &self.channels);
         let eval = otd_core::EvalContext {
             frame: self.preview_time.frame,
@@ -366,6 +353,17 @@ impl Engines {
             path: Some(&path),
             locals: &[],
         };
+        if let Some(top_path) = graph
+            .node(id)
+            .param("instancetop")
+            .map(|p| p.eval(&eval).as_str())
+        {
+            if let Some(src) = graph.find(top_path.trim()) {
+                if let Some(cached) = self.top.chop_pixel_cache(src) {
+                    pixels.insert(src, cached);
+                }
+            }
+        }
         let view = crate::scene_view::SceneView {
             graph,
             geometry: &self.geometry,

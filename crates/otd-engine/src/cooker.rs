@@ -166,7 +166,18 @@ impl Cooker for Engines {
             .get(id)
             .is_some_and(|n| otd_gpu::scene::is_geometry_comp(&n.op_type))
         {
-            for src in otd_gpu::scene::geometry_comp_dependencies(graph, id) {
+            let path = graph.path(id);
+            let net = Network::new(graph, &self.channels);
+            let eval = otd_core::EvalContext {
+                frame: self.preview_time.frame,
+                time: self.preview_time.time,
+                abs_time: self.preview_time.abs_time,
+                fps: self.preview_time.fps,
+                channels: Some(&net),
+                path: Some(&path),
+                locals: &[],
+            };
+            for src in otd_gpu::scene::geometry_comp_dependencies_ctx(graph, id, &eval) {
                 if src != id && !deps.contains(&src) {
                     deps.push(src);
                 }
