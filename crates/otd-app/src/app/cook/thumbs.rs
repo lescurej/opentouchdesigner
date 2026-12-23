@@ -80,7 +80,7 @@ impl super::super::OtdApp {
     }
 
     fn viewer_thumb_cap(&self, id: NodeId, floor: u32) -> u32 {
-        let zoom = self.canvas.view.zoom.max(1.0);
+        let size = crate::canvas::node_world_size(self, id);
         let view_zoom = self
             .canvas
             .viewer_top_zoom
@@ -88,7 +88,10 @@ impl super::super::OtdApp {
             .copied()
             .unwrap_or(1.0)
             .max(1.0);
-        let px = floor as f32 * zoom * view_zoom * self.ui_pixels_per_point.max(1.0);
+        let px = size.x.max(size.y)
+            * self.canvas.view.zoom.max(0.01)
+            * view_zoom
+            * self.ui_pixels_per_point.max(1.0);
         (px.round() as u32).clamp(floor, VIEWER_THUMB_CAP)
     }
 
@@ -427,7 +430,7 @@ fn thumb_fit(src_w: u32, src_h: u32, thumb_cap: u32) -> (u32, u32) {
 
 fn sop_preview_px(app: &crate::app::OtdApp, id: NodeId, ppp: f32) -> u32 {
     let size = crate::canvas::node_world_size(app, id);
-    let px = size.x.min(size.y) * app.canvas.view.zoom * ppp;
+    let px = size.x.max(size.y) * app.canvas.view.zoom.max(0.01) * ppp;
     (px.round() as u32).clamp(
         otd_gpu::engine::SOP_PREVIEW_SIZE,
         otd_gpu::engine::SOP_PREVIEW_MAX,
