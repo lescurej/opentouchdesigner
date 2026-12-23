@@ -1,6 +1,8 @@
 use std::collections::{BTreeSet, HashMap};
+use std::sync::Arc;
 
 use egui::Pos2;
+use otd_chop::ChopData;
 use otd_core::NodeId;
 
 use crate::canvas::{CanvasView, DragState, PendingParamDrop};
@@ -8,7 +10,8 @@ use crate::canvas::{CanvasView, DragState, PendingParamDrop};
 #[derive(Clone, Debug)]
 pub struct ChopTrail {
     pub frame: i64,
-    pub channels: Vec<(String, Vec<f32>)>,
+    pub channels: Vec<(String, Arc<Vec<f32>>)>,
+    pub painted: Option<ChopData>,
 }
 
 pub struct CanvasState {

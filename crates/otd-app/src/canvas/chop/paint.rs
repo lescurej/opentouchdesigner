@@ -1,5 +1,5 @@
 use egui::{Align2, Color32, Pos2, Rect, Stroke, Vec2};
-use otd_chop::{Channel, ChopData};
+use otd_chop::ChopData;
 use otd_core::NodeId;
 
 use crate::app::{ChopTrail, OtdApp};
@@ -400,6 +400,7 @@ fn trail_chop_data(app: &mut OtdApp, id: NodeId, data: &ChopData) -> ChopData {
     let trail = app.canvas.chop_trails.entry(id).or_insert(ChopTrail {
         frame: i64::MIN,
         channels: Vec::new(),
+        painted: None,
     });
     let names: Vec<String> = data.channels.iter().map(|ch| ch.name.clone()).collect();
     let same = trail.channels.len() == names.len()
@@ -409,26 +410,34 @@ fn trail_chop_data(app: &mut OtdApp, id: NodeId, data: &ChopData) -> ChopData {
             .zip(names.iter())
             .all(|(ch, name)| ch.0 == *name);
     if !same {
-        trail.channels = names.into_iter().map(|name| (name, Vec::new())).collect();
+        trail.channels = names
+            .into_iter()
+            .map(|name| (name, std::sync::Arc::new(Vec::new())))
+            .collect();
         trail.frame = i64::MIN;
+        trail.painted = None;
     }
     if trail.frame != frame {
         trail.frame = frame;
         for (i, ch) in data.channels.iter().enumerate() {
-            let buf = &mut trail.channels[i].1;
+            let buf = std::sync::Arc::make_mut(&mut trail.channels[i].1);
             buf.extend(ch.samples.iter().copied());
             if buf.len() > TRAIL_CAP {
                 let drop = buf.len() - TRAIL_CAP;
                 buf.drain(..drop);
             }
         }
+        let channels = trail
+            .channels
+            .iter()
+            .map(|(name, samples)| otd_chop::Channel::shared(name.clone(), samples.clone()))
+            .collect();
+        trail.painted = Some(ChopData::new(channels, data.sample_rate, false));
     }
-    let channels = trail
-        .channels
-        .iter()
-        .map(|(name, samples)| Channel::new(name.clone(), samples.clone()))
-        .collect();
-    ChopData::new(channels, data.sample_rate, false)
+    trail
+        .painted
+        .clone()
+        .unwrap_or_else(|| ChopData::new(Vec::new(), data.sample_rate, false))
 }
 
 pub(crate) fn draw_chop_body(app: &mut OtdApp, ui: &egui::Ui, id: NodeId, body: Rect, zoom: f32) {
