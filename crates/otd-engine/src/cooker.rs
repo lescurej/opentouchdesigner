@@ -22,9 +22,13 @@ fn crossings(
     channels: &ChannelStore,
     dats: &DatStore,
     geometry: &GeometryStore,
+    ctx: &CookContext,
 ) -> otd_core::Crossings {
+    let node_path = graph.path(id);
+    let net = Network::new(graph, channels);
+    let eval = ctx.eval_for_node(graph, id, &net, &node_path);
     if let Some(cross) =
-        info::crossing_from_converter_param(graph, id, top, channels, dats, geometry)
+        info::crossing_from_converter_param_ctx(graph, id, top, channels, dats, geometry, &eval)
     {
         return vec![Some(cross)];
     }
@@ -175,15 +179,20 @@ impl Cooker for Engines {
                 }
             }
         }
-        for src in info::converter_param_dependencies(graph, id) {
+        let converter_path = graph.path(id);
+        let converter_net = Network::new(graph, &self.channels);
+        let converter_eval = self.live_eval(&converter_path, &converter_net);
+        for src in info::converter_param_dependencies_ctx(graph, id, &converter_eval) {
             if !deps.contains(&src) {
                 deps.push(src);
             }
         }
-        if graph
-            .get(id)
-            .is_some_and(|n| n.family == Family::Chop || n.family == Family::Dat)
-        {
+        if graph.get(id).is_some_and(|n| {
+            matches!(
+                n.family,
+                Family::Chop | Family::Dat | Family::Top | Family::Sop
+            )
+        }) {
             let node_path = graph.path(id);
             let net = Network::new(graph, &self.channels);
             let eval = self.live_eval(&node_path, &net);
@@ -256,7 +265,7 @@ impl Cooker for Engines {
                     }
                     return Ok(otd_core::CookOutput::Unchanged);
                 }
-                let mut foreign = crossings(graph, id, top, channels, dats, geometry);
+                let mut foreign = crossings(graph, id, top, channels, dats, geometry, ctx);
                 let data = {
                     let net = FullNetwork {
                         chops: Network::new(graph, channels),
@@ -315,7 +324,7 @@ impl Cooker for Engines {
                 Ok(otd_core::CookOutput::Updated)
             }
             Family::Top => {
-                let foreign = crossings(graph, id, top, channels, dats, geometry);
+                let foreign = crossings(graph, id, top, channels, dats, geometry, ctx);
                 let net = FullNetwork {
                     chops: Network::new(graph, channels),
                     dats,
@@ -353,7 +362,7 @@ impl Cooker for Engines {
                 top.cook_top(graph, id, ctx, &eval, Some(&view), &foreign)
             }
             Family::Dat => {
-                let foreign = crossings(graph, id, top, channels, dats, geometry);
+                let foreign = crossings(graph, id, top, channels, dats, geometry, ctx);
                 let keyboard_keys = chop.io.input.keys.clone();
                 let data = {
                     let net = FullNetwork {

@@ -14,7 +14,11 @@ pub(crate) fn push(ch: &mut Vec<(String, f32)>, name: &str, value: f32) {
     ch.push((name.to_string(), value));
 }
 
-pub fn converter_param_dependencies(graph: &Graph, id: NodeId) -> Vec<NodeId> {
+pub fn converter_param_dependencies_ctx(
+    graph: &Graph,
+    id: NodeId,
+    eval: &EvalContext,
+) -> Vec<NodeId> {
     let Some(node) = graph.get(id) else {
         return Vec::new();
     };
@@ -22,7 +26,7 @@ pub fn converter_param_dependencies(graph: &Graph, id: NodeId) -> Vec<NodeId> {
         let raw = graph
             .node(id)
             .param(key)
-            .map(|p| p.eval(&EvalContext::default()).as_str())
+            .map(|p| p.eval(eval).as_str())
             .unwrap_or_default();
         resolve_op_from(graph, id, &raw)
     };
@@ -49,20 +53,21 @@ pub fn converter_param_dependencies(graph: &Graph, id: NodeId) -> Vec<NodeId> {
     }
 }
 
-pub fn crossing_from_converter_param(
+pub fn crossing_from_converter_param_ctx(
     graph: &Graph,
     id: NodeId,
     top: &mut TopEngine,
     channels: &ChannelStore,
     dats: &DatStore,
     geometry: &GeometryStore,
+    eval: &EvalContext,
 ) -> Option<Crossing> {
     let node = graph.get(id)?;
     let path = |key: &str| -> Option<NodeId> {
         let raw = graph
             .node(id)
             .param(key)
-            .map(|p| p.eval(&EvalContext::default()).as_str())
+            .map(|p| p.eval(eval).as_str())
             .unwrap_or_default();
         resolve_op_from(graph, id, &raw)
     };
