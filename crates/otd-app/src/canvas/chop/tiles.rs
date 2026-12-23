@@ -73,7 +73,7 @@ pub(crate) fn chop_tile_channel_handles(
                 .map(|&ci| {
                     data.channels[ci]
                         .samples
-                        .first()
+                        .last()
                         .copied()
                         .filter(|v| v.is_finite())
                         .unwrap_or(0.0)
