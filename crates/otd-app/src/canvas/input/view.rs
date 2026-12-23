@@ -155,10 +155,10 @@ pub(crate) fn handle_canvas_scroll(app: &mut OtdApp, ui: &egui::Ui, origin: Pos2
     let Some(pointer) = ui.ctx().pointer_hover_pos() else {
         return;
     };
-    if !crate::shortcut_routing::canvas_accepts_wheel_zoom(app, ui.ctx()) {
+    if !rect.contains(pointer) {
         return;
     }
-    if !rect.contains(pointer) {
+    if !crate::shortcut_routing::canvas_accepts_wheel_zoom(app, ui.ctx()) {
         return;
     }
     let scroll = ui.ctx().input(|i| i.smooth_scroll_delta.y);

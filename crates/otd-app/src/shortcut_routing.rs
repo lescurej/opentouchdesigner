@@ -24,6 +24,15 @@ fn pointer_over_floating_ui(app: &OtdApp, p: Pos2) -> bool {
         || app.td_import_rect.is_some_and(|r| r.contains(p))
 }
 
+fn pointer_over_overlay_layer(ctx: &Context, p: Pos2) -> bool {
+    ctx.layer_id_at(p).is_some_and(|layer| {
+        matches!(
+            layer.order,
+            egui::Order::Middle | egui::Order::Foreground | egui::Order::Tooltip | egui::Order::Debug
+        )
+    })
+}
+
 /// Graph-editing shortcuts (flags, delete, op clipboard, select-all nodes, Tab→create).
 pub fn network_owns_keyboard_focus(app: &OtdApp, ctx: &Context) -> bool {
     if app.perform_preview_only() {
@@ -71,10 +80,13 @@ pub fn canvas_accepts_wheel_zoom(app: &OtdApp, ctx: &Context) -> bool {
     if ctx.text_edit_focused() {
         return false;
     }
-    let Some(p) = ctx.pointer_latest_pos() else {
+    let Some(p) = ctx.pointer_hover_pos().or_else(|| ctx.pointer_latest_pos()) else {
         return false;
     };
-    if !app.canvas.canvas_rect.contains(p) || pointer_over_floating_ui(app, p) {
+    if !app.canvas.canvas_rect.contains(p)
+        || pointer_over_floating_ui(app, p)
+        || pointer_over_overlay_layer(ctx, p)
+    {
         return false;
     }
     match ctx.memory(|m| m.focused()) {
