@@ -288,26 +288,28 @@ fn draw_chop_lanes(
                 0.0,
                 channel_color(color_base + ci),
             );
-            let font = chop_lane_label_font((lane_h * 0.48).clamp(8.0, 15.0));
-            let name: String = ch.name.chars().take(16).collect();
-            paint_chop_text(
-                painter,
-                Pos2::new(gutter.min.x + 6.0, gutter.center().y),
-                Align2::LEFT_CENTER,
-                name,
-                font.clone(),
-                Color32::from_rgb(248, 248, 252),
-            );
-            if layout.show_values {
-                let last_v = ch.samples.last().copied().unwrap_or(0.0);
+            if lane_h >= 8.0 {
+                let font = chop_lane_label_font((lane_h * 0.48).clamp(8.0, 15.0));
+                let name: String = ch.name.chars().take(16).collect();
                 paint_chop_text(
                     painter,
-                    Pos2::new(gutter.max.x - 4.0, gutter.center().y),
-                    Align2::RIGHT_CENTER,
-                    format_channel_value(last_v),
-                    font,
-                    Color32::from_rgb(255, 220, 120),
+                    Pos2::new(gutter.min.x + 6.0, gutter.center().y),
+                    Align2::LEFT_CENTER,
+                    name,
+                    font.clone(),
+                    Color32::from_rgb(248, 248, 252),
                 );
+                if layout.show_values {
+                    let last_v = ch.samples.last().copied().unwrap_or(0.0);
+                    paint_chop_text(
+                        painter,
+                        Pos2::new(gutter.max.x - 4.0, gutter.center().y),
+                        Align2::RIGHT_CENTER,
+                        format_channel_value(last_v),
+                        font,
+                        Color32::from_rgb(255, 220, 120),
+                    );
+                }
             }
         }
     }
