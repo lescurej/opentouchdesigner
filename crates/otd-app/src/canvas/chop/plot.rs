@@ -116,7 +116,14 @@ pub(crate) fn chop_view_layout(body: Rect, n_ch: usize, ns: usize) -> ChopViewLa
             gutter,
             y_axis,
             x_axis,
-            hit_rows: split_rows(body, n_ch),
+            hit_rows: split_rows(
+                if gutter_w > 0.0 {
+                    Rect::from_min_max(gutter.min, plot.max)
+                } else {
+                    plot
+                },
+                n_ch,
+            ),
             show_axes: show_axes || show_x,
             show_labels,
             show_values: show_labels && gutter_w >= 58.0,
@@ -144,7 +151,7 @@ pub(crate) fn chop_view_layout(body: Rect, n_ch: usize, ns: usize) -> ChopViewLa
         gutter,
         y_axis: empty,
         x_axis: empty,
-        hit_rows: split_rows(body, n_ch),
+        hit_rows: split_rows(if gutter_w > 0.0 { gutter } else { body }, n_ch),
         show_axes: false,
         show_labels,
         show_values: show_labels && gutter_w >= 56.0,

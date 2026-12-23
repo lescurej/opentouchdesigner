@@ -6,15 +6,27 @@ use crate::app::OtdApp;
 use crate::params::{ChannelDrag, channel_expr_snippet, copy_channel_expression};
 
 use super::drag::channel_drag_grab_id;
+use super::paint::chop_visible_window;
 use super::plot::*;
 
-fn chop_tile_row_rects(body: Rect, data: &ChopData, trail_samples: usize) -> Vec<Rect> {
+fn chop_tile_row_rects(
+    body: Rect,
+    data: &ChopData,
+    trail_samples: usize,
+    scroll: usize,
+) -> (Vec<usize>, Vec<Rect>) {
     let nc = data.channels.len();
     if nc == 0 {
-        return Vec::new();
+        return (Vec::new(), Vec::new());
     }
     let ns = displayed_sample_count(data).max(trail_samples);
-    chop_view_layout(body, nc, ns).hit_rows
+    let layout = chop_view_layout(body, nc, ns);
+    if matches!(layout.kind, ChopViewKind::Overlay | ChopViewKind::Spark) {
+        let (start, count) = chop_visible_window(nc, body.height(), scroll);
+        let rows = chop_view_layout(body, count, ns).hit_rows;
+        return ((start..start + count).collect(), rows);
+    }
+    ((0..nc).collect(), layout.hit_rows)
 }
 
 pub(crate) fn chop_tile_channel_handles(
@@ -31,7 +43,20 @@ pub(crate) fn chop_tile_channel_handles(
     let snapshot = {
         let rt = app.runtime().lock().expect("engine runtime");
         rt.engines.chop_data(id).map(|data| {
-            let channel_indices: Vec<usize> = (0..data.channels.len()).collect();
+            let trail_samples = app
+                .canvas
+                .chop_trails
+                .get(&id)
+                .and_then(|trail| trail.channels.first().map(|ch| ch.1.len()))
+                .unwrap_or(0);
+            let scroll = app
+                .canvas
+                .chop_channel_scroll
+                .get(&id)
+                .copied()
+                .unwrap_or(0);
+            let (channel_indices, row_rects) =
+                chop_tile_row_rects(body, data, trail_samples, scroll);
             let names: Vec<String> = channel_indices
                 .iter()
                 .map(|&ci| data.channels[ci].name.clone())
@@ -54,13 +79,6 @@ pub(crate) fn chop_tile_channel_handles(
                         .unwrap_or(0.0)
                 })
                 .collect();
-            let trail_samples = app
-                .canvas
-                .chop_trails
-                .get(&id)
-                .and_then(|trail| trail.channels.first().map(|ch| ch.1.len()))
-                .unwrap_or(0);
-            let row_rects = chop_tile_row_rects(body, data, trail_samples);
             (
                 channel_indices,
                 names,

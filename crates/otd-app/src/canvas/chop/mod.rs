@@ -9,7 +9,7 @@ use otd_core::NodeId;
 use crate::app::OtdApp;
 
 pub(crate) use drag::paint_channel_drag_ghost;
-pub(crate) use paint::draw_chop_body;
+pub(crate) use paint::{chop_visible_window, draw_chop_body};
 pub(crate) use tiles::chop_tile_channel_handles;
 
 pub(crate) fn node_world_size(app: &OtdApp, id: NodeId) -> Vec2 {
