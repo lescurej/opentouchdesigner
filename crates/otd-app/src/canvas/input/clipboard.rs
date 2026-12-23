@@ -11,9 +11,7 @@ pub(crate) fn operator_clipboard_keys(app: &mut OtdApp, ctx: &egui::Context) {
             app.canvas.selection.insert(id);
         }
     }
-    if ctx.text_edit_focused()
-        || !crate::shortcut_routing::network_owns_keyboard_focus(app, ctx)
-    {
+    if ctx.text_edit_focused() || !crate::shortcut_routing::network_owns_keyboard_focus(app, ctx) {
         return;
     }
     if app.canvas.selection.is_empty()

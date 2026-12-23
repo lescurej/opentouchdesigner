@@ -13,14 +13,16 @@ impl OtdApp {
             .resizable(false)
             .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
             .show(ctx, |ui| {
-                ui.label(if matches!(
-                    self.document.pending_replace,
-                    crate::app::document::PendingReplace::None
-                ) {
-                    "Save changes before closing?"
-                } else {
-                    "Save changes before replacing the project?"
-                });
+                ui.label(
+                    if matches!(
+                        self.document.pending_replace,
+                        crate::app::document::PendingReplace::None
+                    ) {
+                        "Save changes before closing?"
+                    } else {
+                        "Save changes before replacing the project?"
+                    },
+                );
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
                     if ui.button("Save").clicked() {

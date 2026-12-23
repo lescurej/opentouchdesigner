@@ -10,7 +10,13 @@ fn mesh_key(geo: &otd_sop::Geometry, indices: Option<&[u32]>, vertex_count: usiz
     vertex_count.hash(&mut hasher);
     geo.points.len().hash(&mut hasher);
     for p in &geo.points {
-        for v in p.position.iter().chain(&p.normal).chain(&p.uv).chain(&p.color) {
+        for v in p
+            .position
+            .iter()
+            .chain(&p.normal)
+            .chain(&p.uv)
+            .chain(&p.color)
+        {
             v.to_bits().hash(&mut hasher);
         }
     }
@@ -361,11 +367,7 @@ impl Renderer {
                 ],
                 depth_range: [description.depth_near, description.depth_far, 0.0, 0.0],
             };
-            queue.write_buffer(
-                &self.draws[slot].uniforms,
-                0,
-                bytemuck::bytes_of(&uniforms),
-            );
+            queue.write_buffer(&self.draws[slot].uniforms, 0, bytemuck::bytes_of(&uniforms));
             let map = item
                 .color_map
                 .and_then(map_of)

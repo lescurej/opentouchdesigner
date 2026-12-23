@@ -168,7 +168,10 @@ impl OtdApp {
             self.perform_shell.perform = true;
         }
         self.transport.looping = settings.looping;
-        self.transport.loop_range = (settings.loop_start, settings.loop_end.max(settings.loop_start + 0.1));
+        self.transport.loop_range = (
+            settings.loop_start,
+            settings.loop_end.max(settings.loop_start + 0.1),
+        );
     }
 
     pub fn project_settings(&self) -> otd_core::ProjectSettings {

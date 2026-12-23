@@ -30,7 +30,10 @@ impl OtdApp {
                         self.time.frame =
                             (self.transport.loop_range.0 * self.time.fps).round() as i64;
                     }
-                    if ui.toggle_value(&mut self.transport.looping, "Loop").changed() {
+                    if ui
+                        .toggle_value(&mut self.transport.looping, "Loop")
+                        .changed()
+                    {
                         self.mark_view_dirty();
                     }
 

@@ -90,15 +90,7 @@ fn font_geometry(text: &str, scale: f32) -> Option<Geometry> {
                 }
                 let px = origin_x + col as f32 * unit;
                 let py = origin_y + (metrics.height - 1 - row) as f32 * unit;
-                push_box(
-                    &mut points,
-                    &mut indices,
-                    px,
-                    py,
-                    unit,
-                    unit,
-                    depth,
-                );
+                push_box(&mut points, &mut indices, px, py, unit, unit, depth);
             }
         }
         x += metrics.advance_width * unit;

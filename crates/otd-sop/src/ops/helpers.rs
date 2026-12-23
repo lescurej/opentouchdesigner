@@ -86,12 +86,17 @@ pub(crate) fn cached_geometry_path(path: &std::path::Path) -> Geometry {
     cached_geometry_arc(path).as_ref().clone()
 }
 
+type GeometryFileCache = std::sync::Mutex<
+    std::collections::HashMap<
+        std::path::PathBuf,
+        (std::time::SystemTime, std::sync::Arc<Geometry>),
+    >,
+>;
+
 pub fn cached_geometry_arc(path: &std::path::Path) -> std::sync::Arc<Geometry> {
     use std::sync::{Mutex, OnceLock};
     use std::time::SystemTime;
-    static CACHE: OnceLock<
-        Mutex<std::collections::HashMap<std::path::PathBuf, (SystemTime, std::sync::Arc<Geometry>)>>,
-    > = OnceLock::new();
+    static CACHE: OnceLock<GeometryFileCache> = OnceLock::new();
     let stamp = std::fs::metadata(path)
         .and_then(|m| m.modified())
         .unwrap_or(SystemTime::UNIX_EPOCH);

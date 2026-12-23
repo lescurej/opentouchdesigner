@@ -56,11 +56,7 @@ pub fn show(app: &mut OtdApp, ctx: &egui::Context) {
         if !open {
             app.canvas.open_container_views.remove(&id);
         }
-        crate::canvas::apply_panel_edits(
-            app,
-            &panel_edits,
-            ctx.input(|i| i.pointer.any_down()),
-        );
+        crate::canvas::apply_panel_edits(app, &panel_edits, ctx.input(|i| i.pointer.any_down()));
     }
 }
 
