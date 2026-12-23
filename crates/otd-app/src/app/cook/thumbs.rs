@@ -280,20 +280,23 @@ impl super::super::OtdApp {
         }
 
         let ppp = ctx.pixels_per_point();
-        let sizes: Vec<(NodeId, u32)> = orbits
+        let sizes: Vec<(NodeId, u32, u32)> = orbits
             .iter()
-            .map(|(id, _)| (*id, sop_preview_px(self, *id, ppp)))
+            .map(|(id, _)| {
+                let (w, h) = sop_preview_px(self, *id, ppp);
+                (*id, w, h)
+            })
             .collect();
-        for (id, size) in &sizes {
-            self.prepare_sop_viewer_target(*id, *size);
+        for (id, w, h) in &sizes {
+            self.prepare_sop_viewer_target(*id, *w, *h);
         }
-        let targets: Vec<(NodeId, wgpu::TextureView, otd_gpu::OrbitCamera, u32)> = orbits
+        let targets: Vec<(NodeId, wgpu::TextureView, otd_gpu::OrbitCamera, u32, u32)> = orbits
             .iter()
             .filter_map(|(id, orbit)| {
-                let size = sizes.iter().find(|(sid, _)| sid == id).map(|(_, s)| *s)?;
+                let (_, w, h) = sizes.iter().find(|(sid, _, _)| sid == id).copied()?;
                 self.sop_thumbs
                     .get(id)
-                    .map(|thumb| (*id, thumb.view.clone(), *orbit, size))
+                    .map(|thumb| (*id, thumb.view.clone(), *orbit, w, h))
             })
             .collect();
         let time = self.time;
@@ -302,12 +305,12 @@ impl super::super::OtdApp {
             let mut rt = self.engine.runtime.lock().expect("engine runtime lock");
             rt.engines.flush_deferred_gpu_submit();
             rt.engines.top.begin_frame();
-            let keep_ids: Vec<NodeId> = targets.iter().map(|(id, _, _, _)| *id).collect();
+            let keep_ids: Vec<NodeId> = targets.iter().map(|(id, _, _, _, _)| *id).collect();
             rt.engines.drop_sop_previews_except(&keep_ids);
-            for (id, dst, orbit, size) in &targets {
-                let rendered = rt
-                    .engines
-                    .render_stored_sop_preview(&self.graph, *id, orbit, *size);
+            for (id, dst, orbit, width, height) in &targets {
+                let rendered =
+                    rt.engines
+                        .render_stored_sop_preview(&self.graph, *id, orbit, *width, *height);
                 let src = rt.engines.top.sop_preview_texture(*id).cloned();
                 let blitted = rendered.is_ok()
                     && src.is_some_and(|src| {
@@ -358,9 +361,9 @@ impl super::super::OtdApp {
         ids
     }
 
-    fn prepare_sop_viewer_target(&mut self, id: NodeId, size: u32) {
-        let w = size.max(1);
-        let h = size.max(1);
+    fn prepare_sop_viewer_target(&mut self, id: NodeId, width: u32, height: u32) {
+        let w = width.max(1);
+        let h = height.max(1);
         let need_alloc = self
             .sop_thumbs
             .get(&id)
@@ -428,11 +431,22 @@ fn thumb_fit(src_w: u32, src_h: u32, thumb_cap: u32) -> (u32, u32) {
     }
 }
 
-fn sop_preview_px(app: &crate::app::OtdApp, id: NodeId, ppp: f32) -> u32 {
+fn sop_preview_px(app: &crate::app::OtdApp, id: NodeId, ppp: f32) -> (u32, u32) {
     let size = crate::canvas::node_world_size(app, id);
-    let px = size.x.max(size.y) * app.canvas.view.zoom.max(0.01) * ppp;
-    (px.round() as u32).clamp(
-        otd_gpu::engine::SOP_PREVIEW_SIZE,
-        otd_gpu::engine::SOP_PREVIEW_MAX,
-    )
+    let zoom = app.canvas.view.zoom.max(0.01) * ppp;
+    let mut w = (size.x * zoom).max(1.0);
+    let mut h = (size.y * zoom).max(1.0);
+    let longest = w.max(h);
+    let min = otd_gpu::engine::SOP_PREVIEW_SIZE as f32;
+    let max = otd_gpu::engine::SOP_PREVIEW_MAX as f32;
+    if longest > max {
+        let s = max / longest;
+        w *= s;
+        h *= s;
+    } else if longest < min {
+        let s = min / longest;
+        w *= s;
+        h *= s;
+    }
+    (w.round().max(1.0) as u32, h.round().max(1.0) as u32)
 }

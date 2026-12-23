@@ -180,8 +180,8 @@ pub(crate) fn handle_sop_viewer_input(app: &mut OtdApp, ui: &mut Ui, id: NodeId,
         }
     });
     let radius = sop_orbit_radius(app, id);
-    let view = sop_view_square(body);
-    let aspect = 1.0;
+    let view = body;
+    let aspect = (body.width() / body.height().max(1.0)).max(1e-3);
     let pointer = ui
         .ctx()
         .pointer_interact_pos()
@@ -303,11 +303,6 @@ fn sop_orbit_radius(app: &OtdApp, id: NodeId) -> f32 {
     } else {
         otd_gpu::sop_preview_items_radius(&items)
     }
-}
-
-fn sop_view_square(body: Rect) -> Rect {
-    let side = body.width().min(body.height());
-    Rect::from_center_size(body.center(), Vec2::splat(side))
 }
 
 fn cursor_ndc(view: Rect, pointer: Pos2) -> [f32; 2] {

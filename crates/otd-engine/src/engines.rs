@@ -385,7 +385,8 @@ impl Engines {
         orthographic: bool,
         show_axes: bool,
         geo_stamp: u64,
-        size: u32,
+        width: u32,
+        height: u32,
     ) -> Result<bool, CookError> {
         self.top.render_sop_preview(
             id,
@@ -395,7 +396,8 @@ impl Engines {
             orthographic,
             show_axes,
             geo_stamp,
-            size,
+            width,
+            height,
         )
     }
 
@@ -404,7 +406,8 @@ impl Engines {
         graph: &Graph,
         id: NodeId,
         orbit: &otd_gpu::OrbitCamera,
-        size: u32,
+        width: u32,
+        height: u32,
     ) -> Result<bool, CookError> {
         let items = self.preview_draw_items(graph, id);
         if items.is_empty() {
@@ -415,7 +418,7 @@ impl Engines {
         let stamp = preview_items_stamp(&items)
             ^ (self.preview_time.frame as u64).wrapping_mul(0x9E37_79B9);
         self.top
-            .render_sop_preview(id, items, orbit, false, false, true, stamp, size)
+            .render_sop_preview(id, items, orbit, false, false, true, stamp, width, height)
     }
 
     pub fn drop_sop_previews_except(&mut self, keep: &[NodeId]) {

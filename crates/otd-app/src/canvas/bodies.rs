@@ -5,11 +5,9 @@ use crate::app::OtdApp;
 
 pub(crate) fn draw_sop_viewer(app: &OtdApp, ui: &egui::Ui, id: NodeId, body: Rect, zoom: f32) {
     if let Some(tid) = app.sop_viewer_image(id) {
-        let side = body.width().min(body.height());
-        let draw = Rect::from_center_size(body.center(), Vec2::splat(side));
         ui.painter().with_clip_rect(body).image(
             tid,
-            draw,
+            body,
             Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
             Color32::WHITE,
         );

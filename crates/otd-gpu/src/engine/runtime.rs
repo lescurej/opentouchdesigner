@@ -58,22 +58,24 @@ impl TopEngine {
         orthographic: bool,
         show_axes: bool,
         geo_stamp: u64,
-        size: u32,
+        width: u32,
+        height: u32,
     ) -> Result<bool, CookError> {
         if items.iter().all(|item| item.geometry.is_empty()) {
             self.clear_sop_preview(id);
             return Ok(false);
         }
-        let size = size.clamp(SOP_PREVIEW_SIZE, SOP_PREVIEW_MAX);
+        let width = width.clamp(SOP_PREVIEW_SIZE, SOP_PREVIEW_MAX);
+        let height = height.clamp(SOP_PREVIEW_SIZE, SOP_PREVIEW_MAX);
         let key =
             render3d::sop_preview_cache_key(geo_stamp, orbit, wireframe, orthographic, show_axes);
         if self.sop_previews.get(id).is_some_and(|p| {
-            p.cache_key == key && p.output.key.width == size && p.output.key.height == size
+            p.cache_key == key && p.output.key.width == width && p.output.key.height == height
         }) {
             return Ok(false);
         }
 
-        let aspect = 1.0;
+        let aspect = width as f32 / height.max(1) as f32;
         let description = render3d::describe_sop_preview_items(
             items,
             aspect,
@@ -86,7 +88,7 @@ impl TopEngine {
         let needs_new = self
             .sop_previews
             .get(id)
-            .map(|p| p.output.key.width != size || p.output.key.height != size)
+            .map(|p| p.output.key.width != width || p.output.key.height != height)
             .unwrap_or(true);
         if needs_new {
             if let Some(old) = self.sop_previews.remove(id) {
@@ -94,8 +96,8 @@ impl TopEngine {
             }
             let output =
                 self.pool
-                    .acquire(&self.ctx.device, size, size, crate::texture::TOP_FORMAT);
-            let depth = render3d::depth_texture(&self.ctx.device, size, size);
+                    .acquire(&self.ctx.device, width, height, crate::texture::TOP_FORMAT);
+            let depth = render3d::depth_texture(&self.ctx.device, width, height);
             self.sop_previews.insert(
                 id,
                 SopPreviewGpu {
