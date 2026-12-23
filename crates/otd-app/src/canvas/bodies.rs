@@ -76,7 +76,7 @@ pub(crate) fn draw_dat_body(
     let Some(data) = rt.engines.dat_data(id) else {
         return;
     };
-    if zoom < 0.45 || data.rows.is_empty() {
+    if data.rows.is_empty() {
         return;
     }
     let painter = ui.painter().with_clip_rect(body);
