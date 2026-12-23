@@ -53,7 +53,7 @@ pub(crate) fn handle_node_interaction(
             .interact(grip, egui::Id::new(("node_resize", id)), Sense::drag())
             .on_hover_cursor(egui::CursorIcon::ResizeNwSe)
             .on_hover_text("Resize");
-        if resp.drag_started() {
+        if resp.drag_started() && !locked {
             if let Some(pointer) = ui.ctx().pointer_interact_pos() {
                 let world = app.canvas.view.to_world(origin, pointer);
                 let size = crate::canvas::callback_embed::main_node_world_size(app, id);
@@ -109,7 +109,7 @@ pub(crate) fn handle_node_interaction(
         && !chop_blocks
         && !cmd_over_channel
         && body_resp.drag_started();
-    if drag_from_name || drag_from_body {
+    if !locked && (drag_from_name || drag_from_body) {
         if ui.input(|i| i.modifiers.shift) && drag_from_body {
             if let Some(p) = ui.ctx().pointer_interact_pos() {
                 app.canvas.drag = Some(DragState::Marquee {
@@ -208,7 +208,7 @@ pub(crate) fn handle_node_interaction(
                 );
                 let others: Vec<NodeId> = node_drag_group(app, id)
                     .into_iter()
-                    .filter(|o| *o != id)
+                    .filter(|o| *o != id && !app.graph.node(*o).flags.lock)
                     .collect();
                 for other in others {
                     let p = app.graph.node(other).pos;
@@ -224,7 +224,7 @@ pub(crate) fn handle_node_interaction(
         start_size,
     }) = app.canvas.drag
     {
-        if drag_id == id {
+        if drag_id == id && !locked {
             if let Some(pointer) = ui.ctx().pointer_latest_pos() {
                 app.edit(&format!("resize:{id:?}"));
                 let world = app.canvas.view.to_world(origin, pointer);
