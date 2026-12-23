@@ -148,6 +148,10 @@ impl Engines {
         self.channels.get(id)
     }
 
+    pub fn chop_data_arc(&self, id: NodeId) -> Option<std::sync::Arc<ChopData>> {
+        self.channels.arc(id)
+    }
+
     fn chop_network<'a>(&'a self, graph: &'a Graph) -> Network<'a> {
         Network::new(graph, &self.channels)
     }

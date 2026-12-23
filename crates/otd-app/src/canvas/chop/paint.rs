@@ -398,9 +398,9 @@ fn draw_chop_multisample(
     }
 }
 
-fn trail_chop_data(app: &mut OtdApp, id: NodeId, data: &ChopData) -> ChopData {
+fn trail_chop_data(app: &mut OtdApp, id: NodeId, data: &ChopData) -> std::sync::Arc<ChopData> {
     if !data.time_sliced && data.num_samples() > 1 {
-        return data.clone();
+        return std::sync::Arc::new(data.clone());
     }
     let frame = app.time.frame;
     let trail = app.canvas.chop_trails.entry(id).or_insert(ChopTrail {
@@ -438,12 +438,16 @@ fn trail_chop_data(app: &mut OtdApp, id: NodeId, data: &ChopData) -> ChopData {
             .iter()
             .map(|(name, samples)| otd_chop::Channel::shared(name.clone(), samples.clone()))
             .collect();
-        trail.painted = Some(ChopData::new(channels, data.sample_rate, false));
+        trail.painted = Some(std::sync::Arc::new(ChopData::new(
+            channels,
+            data.sample_rate,
+            false,
+        )));
     }
     trail
         .painted
         .clone()
-        .unwrap_or_else(|| ChopData::new(Vec::new(), data.sample_rate, false))
+        .unwrap_or_else(|| std::sync::Arc::new(ChopData::new(Vec::new(), data.sample_rate, false)))
 }
 
 pub(crate) fn chop_visible_window(n_ch: usize, height: f32, scroll: usize) -> (usize, usize) {
@@ -458,15 +462,19 @@ pub(crate) fn chop_visible_window(n_ch: usize, height: f32, scroll: usize) -> (u
 
 pub(crate) fn draw_chop_body(app: &mut OtdApp, ui: &egui::Ui, id: NodeId, body: Rect, zoom: f32) {
     let source = if let Some(data) = app.snapshot_chop(id) {
-        data.clone()
+        data
     } else {
         let rt = app.engine_rt();
-        let Some(data) = rt.engines.chop_data(id).cloned() else {
+        let Some(data) = rt.engines.chop_data_arc(id) else {
             return;
         };
         data
     };
-    let data = trail_chop_data(app, id, &source);
+    let data = if !source.time_sliced && source.num_samples() > 1 {
+        source
+    } else {
+        trail_chop_data(app, id, &source)
+    };
     let ns = displayed_sample_count(&data);
     let layout = chop_view_layout(body, data.channels.len(), ns);
     if matches!(layout.kind, ChopViewKind::Overlay | ChopViewKind::Spark) {

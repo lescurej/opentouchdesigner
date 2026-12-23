@@ -11,7 +11,7 @@ use crate::canvas::{CanvasView, DragState, PendingParamDrop};
 pub struct ChopTrail {
     pub frame: i64,
     pub channels: Vec<(String, Arc<Vec<f32>>)>,
-    pub painted: Option<ChopData>,
+    pub painted: Option<Arc<ChopData>>,
 }
 
 pub struct CanvasState {

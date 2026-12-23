@@ -1,5 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
+use std::sync::Arc;
+
 use otd_chop::ChopData;
 use otd_core::NodeId;
 use otd_engine::{NodeMessage, ProjectRuntime};
@@ -13,7 +15,7 @@ pub(crate) struct EngineUiSnapshot {
     pub time_dependent: HashSet<NodeId>,
     pub output_version: HashMap<NodeId, u64>,
     pub top_meta: HashMap<NodeId, (u32, u32)>,
-    pub chop: HashMap<NodeId, ChopData>,
+    pub chop: HashMap<NodeId, Arc<ChopData>>,
     pub node_messages: HashMap<NodeId, NodeMessage>,
     pub avg_cook_ms: HashMap<NodeId, f64>,
     pub cook_rate: HashMap<NodeId, f64>,
@@ -49,8 +51,8 @@ impl OtdApp {
         self.ui_snapshot.top_meta.get(&id).copied()
     }
 
-    pub(crate) fn snapshot_chop(&self, id: NodeId) -> Option<&ChopData> {
-        self.ui_snapshot.chop.get(&id)
+    pub(crate) fn snapshot_chop(&self, id: NodeId) -> Option<Arc<ChopData>> {
+        self.ui_snapshot.chop.get(&id).cloned()
     }
 
     pub(crate) fn snapshot_node_message(&self, id: NodeId) -> Option<&NodeMessage> {
@@ -118,8 +120,8 @@ fn refresh_snapshot(
             snap.top_meta.insert(id, (tex.key.width, tex.key.height));
         }
         if graph.node(id).family == otd_core::Family::Chop {
-            if let Some(data) = rt.engines.chop_data(id) {
-                snap.chop.insert(id, data.clone());
+            if let Some(data) = rt.engines.chop_data_arc(id) {
+                snap.chop.insert(id, data);
             }
         }
         if let Some(msg) = rt.engines.node_message(graph, id) {
