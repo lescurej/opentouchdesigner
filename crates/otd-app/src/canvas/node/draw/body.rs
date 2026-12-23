@@ -33,7 +33,7 @@ pub(crate) fn paint_node_body(
         && !animated
         && app.snapshot_has_cooked(id)
         && !app.snapshot_cooked_this_frame(id);
-    if !viewer_on && zoom > 0.3 {
+    if !viewer_on && zoom > 0.18 {
         let icon = family_icon_label(family, op_label);
         let painter = ui.painter();
         for (i, line) in icon.lines().enumerate() {
@@ -127,7 +127,7 @@ pub(crate) fn paint_node_body(
     if bypassed {
         draw_bypass_body_fx(painter, body, zoom);
     }
-    if zoom > 0.35 {
+    if zoom > 0.22 {
         if perform_out {
             painter.circle_filled(
                 Pos2::new(name_field.max.x - 4.0 * zoom, footer.center().y),
