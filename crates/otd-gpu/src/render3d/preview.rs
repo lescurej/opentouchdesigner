@@ -313,6 +313,23 @@ fn axis_display_span(radius: f32) -> f32 {
     (radius * 1.25).ceil().max(1.0)
 }
 
+fn axis_helper_arc(span: f32) -> std::sync::Arc<otd_sop::Geometry> {
+    use std::sync::{Mutex, OnceLock};
+    static CACHE: OnceLock<Mutex<(u32, std::sync::Arc<otd_sop::Geometry>)>> = OnceLock::new();
+    let key = span.to_bits();
+    let cache = CACHE.get_or_init(|| {
+        Mutex::new((
+            u32::MAX,
+            std::sync::Arc::new(axis_helper_geometry(span.max(1e-3))),
+        ))
+    });
+    let mut slot = cache.lock().expect("axis helper cache");
+    if slot.0 != key {
+        *slot = (key, std::sync::Arc::new(axis_helper_geometry(span)));
+    }
+    slot.1.clone()
+}
+
 /// World-origin RGB axes for the SOP viewer (X red, Y green, Z blue).
 fn axis_helper_geometry(span: f32) -> otd_sop::Geometry {
     use otd_sop::{Point, Topology};
@@ -390,7 +407,7 @@ pub fn describe_sop_preview_items(
 
     if show_axes {
         items.push(DrawItem {
-            geometry: std::sync::Arc::new(axis_helper_geometry(axis_span)),
+            geometry: axis_helper_arc(axis_span),
             model: math::IDENTITY,
             instances: vec![scene::Instance::default()],
             base_color: [1.0, 1.0, 1.0, 1.0],
