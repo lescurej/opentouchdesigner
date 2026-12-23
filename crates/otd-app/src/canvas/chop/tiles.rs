@@ -41,8 +41,16 @@ pub(crate) fn chop_tile_channel_handles(
         return (false, false);
     }
     let snapshot = {
-        let rt = app.runtime().lock().expect("engine runtime");
-        rt.engines.chop_data(id).map(|data| {
+        let owned = app.snapshot_chop(id);
+        let locked = if owned.is_none() {
+            Some(app.runtime().lock().expect("engine runtime"))
+        } else {
+            None
+        };
+        let data = owned
+            .as_deref()
+            .or_else(|| locked.as_ref().and_then(|rt| rt.engines.chop_data(id)));
+        data.map(|data| {
             let trail_samples = app
                 .canvas
                 .chop_trails
