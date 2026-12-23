@@ -301,6 +301,15 @@ impl Engines {
     }
 
     pub fn preview_has_points(&mut self, graph: &Graph, id: NodeId) -> bool {
+        let Some(node) = graph.get(id) else {
+            return false;
+        };
+        if node.family == otd_core::Family::Sop {
+            return self
+                .geometry
+                .get(id)
+                .is_some_and(|geo| !geo.points.is_empty());
+        }
         self.preview_draw_items(graph, id)
             .iter()
             .any(|item| !item.geometry.points.is_empty())
