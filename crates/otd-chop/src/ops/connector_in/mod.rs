@@ -16,9 +16,14 @@ pub(crate) fn params() -> IndexMap<String, Param> {
 }
 
 pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
-    let mut data = c.input(0).clone();
+    let input = c.input(0);
     let names = c.s("channames");
-    if !names.trim().is_empty() && names.trim() != "*" {
+    let filter = !names.trim().is_empty() && names.trim() != "*";
+    if !filter && !c.b("timeslice") {
+        return input.clone();
+    }
+    let mut data = input.clone();
+    if filter {
         data.channels
             .retain(|ch| otd_core::pattern_matches_channel(&names, &ch.name));
     }
