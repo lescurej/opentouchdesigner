@@ -300,6 +300,22 @@ impl Engines {
         self.geometry.get(id)
     }
 
+    pub(crate) fn live_eval<'a>(
+        &'a self,
+        path: &'a str,
+        net: &'a Network<'a>,
+    ) -> otd_core::EvalContext<'a> {
+        otd_core::EvalContext {
+            frame: self.preview_time.frame,
+            time: self.preview_time.time,
+            abs_time: self.preview_time.abs_time,
+            fps: self.preview_time.fps,
+            channels: Some(net),
+            path: Some(path),
+            locals: &[],
+        }
+    }
+
     pub fn preview_has_points(&mut self, graph: &Graph, id: NodeId) -> bool {
         let Some(node) = graph.get(id) else {
             return false;

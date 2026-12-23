@@ -2,7 +2,7 @@
 
 use otd_chop::engine::{ChannelStore, Network};
 use otd_chop::ops::{INFO, PARAMETER};
-use otd_core::{CookContext, CookError, Cooker, EvalContext, Family, Graph, NodeId};
+use otd_core::{CookContext, CookError, Cooker, Family, Graph, NodeId};
 use otd_dat::DatStore;
 use otd_gpu::TopEngine;
 use otd_sop::GeometryStore;
@@ -94,14 +94,28 @@ impl Cooker for Engines {
             .get(id)
             .is_some_and(|n| n.op_type == INFO || n.op_type == PARAMETER)
         {
-            let path = graph
-                .node(id)
-                .param("op")
-                .map(|p| p.eval(&EvalContext::default()).as_str())
-                .unwrap_or_default();
-            if let Some(watch) = info::resolve_op_from(graph, id, &path) {
-                if !deps.contains(&watch) {
-                    deps.push(watch);
+            let node_path = graph.path(id);
+            let net = Network::new(graph, &self.channels);
+            let eval = self.live_eval(&node_path, &net);
+            let mut paths = vec![
+                graph
+                    .node(id)
+                    .param("op")
+                    .map(|p| p.eval(&eval).as_str())
+                    .unwrap_or_default(),
+            ];
+            if graph.node(id).op_type == PARAMETER {
+                if let Some(ops) = graph.node(id).param("ops") {
+                    paths.push(ops.eval(&eval).as_str());
+                }
+            }
+            for path in paths {
+                for token in path.split_whitespace() {
+                    if let Some(watch) = info::resolve_op_from(graph, id, token) {
+                        if !deps.contains(&watch) {
+                            deps.push(watch);
+                        }
+                    }
                 }
             }
         }
@@ -110,10 +124,8 @@ impl Cooker for Engines {
             .is_some_and(|n| n.op_type == otd_chop::io::AUDIO_MOVIE)
         {
             let path = graph.path(id);
-            let eval = EvalContext {
-                path: Some(&path),
-                ..EvalContext::default()
-            };
+            let net = Network::new(graph, &self.channels);
+            let eval = self.live_eval(&path, &net);
             let top_path = graph
                 .node(id)
                 .param("top")
@@ -126,10 +138,13 @@ impl Cooker for Engines {
             }
         }
         if graph.get(id).is_some_and(|n| n.op_type == "selectCHOP") {
+            let node_path = graph.path(id);
+            let net = Network::new(graph, &self.channels);
+            let eval = self.live_eval(&node_path, &net);
             let paths = graph
                 .node(id)
                 .param("chop")
-                .map(|p| p.eval(&EvalContext::default()).as_str())
+                .map(|p| p.eval(&eval).as_str())
                 .unwrap_or_default();
             for src in info::resolve_chop_output_sources(graph, id, &paths) {
                 if !deps.contains(&src) {
@@ -146,10 +161,13 @@ impl Cooker for Engines {
             } else {
                 "op"
             };
+            let node_path = graph.path(id);
+            let net = Network::new(graph, &self.channels);
+            let eval = self.live_eval(&node_path, &net);
             let path = graph
                 .node(id)
                 .param(key)
-                .map(|p| p.eval(&EvalContext::default()).as_str())
+                .map(|p| p.eval(&eval).as_str())
                 .unwrap_or_default();
             if let Some(watch) = info::resolve_op_from(graph, id, &path) {
                 if !deps.contains(&watch) {
@@ -168,15 +186,7 @@ impl Cooker for Engines {
         {
             let path = graph.path(id);
             let net = Network::new(graph, &self.channels);
-            let eval = otd_core::EvalContext {
-                frame: self.preview_time.frame,
-                time: self.preview_time.time,
-                abs_time: self.preview_time.abs_time,
-                fps: self.preview_time.fps,
-                channels: Some(&net),
-                path: Some(&path),
-                locals: &[],
-            };
+            let eval = self.live_eval(&path, &net);
             for src in otd_gpu::scene::geometry_comp_dependencies_ctx(graph, id, &eval) {
                 if src != id && !deps.contains(&src) {
                     deps.push(src);
