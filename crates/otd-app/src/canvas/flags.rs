@@ -141,7 +141,7 @@ pub(crate) fn draw_left_flag_strip(
         0.0,
         accent.gamma_multiply(0.85),
     );
-    if zoom < 0.32 {
+    if zoom < 0.18 {
         return;
     }
     let states = [flags.viewer, flags.clone_immune, flags.bypass, flags.lock];
@@ -166,7 +166,7 @@ pub(crate) fn draw_footer_status_flags(
     zoom: f32,
     family: Family,
 ) {
-    if zoom < 0.32 {
+    if zoom < 0.18 {
         return;
     }
     let (_name, display_rect, active_rect) = footer_status_rects(footer, zoom);
@@ -247,7 +247,7 @@ pub(crate) fn handle_flag_clicks(
     locked: bool,
     zoom: f32,
 ) -> bool {
-    if zoom < 0.32 {
+    if zoom < 0.18 {
         return false;
     }
     let mut used = false;
@@ -272,7 +272,7 @@ pub(crate) fn handle_footer_flag_clicks(
     zoom: f32,
     family: Family,
 ) -> bool {
-    if zoom < 0.32 {
+    if zoom < 0.18 {
         return false;
     }
     let (_name, display_rect, active_rect) = footer_status_rects(footer, zoom);
