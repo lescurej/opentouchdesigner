@@ -31,6 +31,7 @@ pub struct Engines {
     pub sop: SopEngine,
     pub geometry: GeometryStore,
     preview_cache: std::collections::HashMap<NodeId, (u64, Vec<otd_gpu::DrawItem>)>,
+    preview_time: otd_core::CookContext,
     /// Cooked channels, owned here — see the module docs.
     pub channels: ChannelStore,
     /// The embedded interpreter. Started once; a machine where it cannot
@@ -54,6 +55,7 @@ impl Engines {
             sop: SopEngine::new(),
             geometry: GeometryStore::new(),
             preview_cache: std::collections::HashMap::new(),
+            preview_time: otd_core::CookContext::default(),
             channels: ChannelStore::new(),
             python: RefCell::new(PyEngine::new()),
         }
@@ -66,6 +68,7 @@ impl Engines {
         roots: &[NodeId],
         ctx: &CookContext,
     ) -> Result<(), CookError> {
+        self.preview_time = *ctx;
         let engines_ptr = self as *mut Engines;
         let cook_ptr = cook as *mut CookEngine;
         let graph_ptr = graph as *const Graph;
@@ -326,18 +329,43 @@ impl Engines {
             return Vec::new();
         }
         let path = graph.path(id);
+        let mut pixels = std::collections::HashMap::new();
+        if let Some(top_path) = graph.node(id).param("instancetop").map(|p| {
+            p.eval(&otd_core::EvalContext {
+                path: Some(&path),
+                ..otd_core::EvalContext::default()
+            })
+            .as_str()
+        }) {
+            if let Some(src) = graph.find(top_path.trim()) {
+                if let Some(cached) = self.top.chop_pixel_cache(src) {
+                    pixels.insert(src, cached);
+                }
+            }
+        }
         let view = crate::scene_view::SceneView {
             graph,
             geometry: &self.geometry,
             channels: &self.channels,
-            pixels: std::collections::HashMap::new(),
+            pixels,
         };
-        let items = otd_gpu::preview_items(graph, &path, &otd_core::EvalContext::default(), &view);
+        let net = otd_chop::engine::Network::new(graph, &self.channels);
+        let eval = otd_core::EvalContext {
+            frame: self.preview_time.frame,
+            time: self.preview_time.time,
+            abs_time: self.preview_time.abs_time,
+            fps: self.preview_time.fps,
+            channels: Some(&net),
+            path: Some(&path),
+            locals: &[],
+        };
+        let items = otd_gpu::preview_items(graph, &path, &eval, &view);
         if items.iter().all(|item| item.geometry.points.is_empty()) {
             self.preview_cache.remove(&id);
             return Vec::new();
         }
-        let stamp = preview_items_stamp(&items);
+        let stamp = preview_items_stamp(&items)
+            ^ (self.preview_time.frame as u64).wrapping_mul(0x9E37_79B9);
         if let Some((seen, cached)) = self.preview_cache.get(&id) {
             if *seen == stamp {
                 return cached.clone();
@@ -384,7 +412,8 @@ impl Engines {
             self.preview_cache.remove(&id);
             return Ok(false);
         }
-        let stamp = preview_items_stamp(&items);
+        let stamp = preview_items_stamp(&items)
+            ^ (self.preview_time.frame as u64).wrapping_mul(0x9E37_79B9);
         self.top
             .render_sop_preview(id, items, orbit, false, false, true, stamp, size)
     }
