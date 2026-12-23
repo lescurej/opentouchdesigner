@@ -15,7 +15,7 @@ pub fn comp_view_top(graph: &Graph, comp: NodeId) -> Option<NodeId> {
         if path.is_empty() {
             return None;
         }
-        let id = graph.find(path)?;
+        let id = graph.find_from(comp, path)?;
         return match graph.node(id).family {
             Family::Top => Some(id),
             Family::Comp => comp_view_top(graph, id),
