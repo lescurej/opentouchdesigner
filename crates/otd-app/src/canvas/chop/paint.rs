@@ -212,6 +212,7 @@ fn draw_chop_lanes(
     data: &ChopData,
     layout: &ChopViewLayout,
     spans: &[Option<LaneSpan>],
+    color_base: usize,
 ) {
     painter.rect_filled(layout.plot, 0.0, Color32::from_rgb(18, 19, 22));
     let ns = displayed_sample_count(data);
@@ -265,13 +266,14 @@ fn draw_chop_lanes(
             );
         }
         if let Some(span) = spans.get(ci).and_then(|s| s.as_ref()) {
+            let inset = if lane.height() >= 6.0 { 1.0 } else { 0.0 };
             draw_lane_curve(
                 painter,
-                lane.shrink2(Vec2::new(0.0, 1.0)),
+                lane.shrink2(Vec2::new(0.0, inset)),
                 &span.columns,
                 span.lo,
                 span.hi,
-                channel_color(ci),
+                channel_color(color_base + ci),
                 lane.height() < 28.0,
             );
         }
@@ -284,7 +286,7 @@ fn draw_chop_lanes(
             painter.rect_filled(
                 Rect::from_min_max(gutter.min, Pos2::new(gutter.min.x + 3.0, gutter.max.y)),
                 0.0,
-                channel_color(ci),
+                channel_color(color_base + ci),
             );
             let font = chop_lane_label_font((lane_h * 0.48).clamp(8.0, 15.0));
             let name: String = ch.name.chars().take(16).collect();
@@ -391,18 +393,13 @@ fn draw_chop_multisample(
     }
     let spans = channel_spans(data, layout.plot);
     match layout.kind {
-        ChopViewKind::Lanes => draw_chop_lanes(painter, data, layout, &spans),
-        ChopViewKind::Overlay | ChopViewKind::Spark => {
-            draw_chop_overlay(painter, data, layout, &spans, color_base)
-        }
+        ChopViewKind::Lanes => draw_chop_lanes(painter, data, layout, &spans, color_base),
+        ChopViewKind::Spark => draw_chop_overlay(painter, data, layout, &spans, color_base),
         ChopViewKind::Bars | ChopViewKind::Meters => {}
     }
 }
 
 fn trail_chop_data(app: &mut OtdApp, id: NodeId, data: &ChopData) -> std::sync::Arc<ChopData> {
-    if !data.time_sliced && data.num_samples() > 1 {
-        return std::sync::Arc::new(data.clone());
-    }
     let frame = app.time.frame;
     let trail = app.canvas.chop_trails.entry(id).or_insert(ChopTrail {
         frame: i64::MIN,
@@ -453,7 +450,7 @@ fn trail_chop_data(app: &mut OtdApp, id: NodeId, data: &ChopData) -> std::sync::
 
 pub(crate) fn chop_visible_window(n_ch: usize, height: f32, scroll: usize) -> (usize, usize) {
     let n_ch = n_ch.max(1);
-    let fit = ((height / 12.0).floor() as usize).max(1);
+    let fit = ((height / 6.0).floor() as usize).max(1);
     if n_ch <= fit {
         return (0, n_ch);
     }
@@ -476,9 +473,9 @@ pub(crate) fn draw_chop_body(app: &mut OtdApp, ui: &egui::Ui, id: NodeId, body: 
     } else {
         trail_chop_data(app, id, &source)
     };
-    let ns = displayed_sample_count(&data);
-    let layout = chop_view_layout(body, data.channels.len(), ns);
-    if matches!(layout.kind, ChopViewKind::Overlay | ChopViewKind::Spark) {
+    if data.channels.len() > 1
+        && chop_visible_window(data.channels.len(), body.height(), 0).1 < data.channels.len()
+    {
         let scroll = app
             .canvas
             .chop_channel_scroll
