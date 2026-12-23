@@ -3,7 +3,6 @@ use otd_core::{ParamMode, Value};
 
 use crate::app::OtdApp;
 
-use super::ChannelDrag;
 use super::channels::{chop_input_channel_picker, select_source_channel_names};
 use super::component::{component_links, custom_param_editor};
 use super::constant_chop::constant_chop_rows;
@@ -11,17 +10,22 @@ use super::curve::curve_editor;
 use super::dat::text_editor;
 use super::file::file_row;
 use super::script_shader::{script_editor, shader_editor};
+use super::ChannelDrag;
 use super::{channel_expr_snippet, format_value, migrate_legacy_modes};
 
 pub fn show(app: &mut OtdApp, ui: &mut egui::Ui) {
-    let width = ui.available_width();
+    let width = ui.max_rect().width().min(ui.available_width());
     if width.is_finite() && width > 1.0 {
+        ui.set_min_width(width);
         ui.set_max_width(width);
     }
     crate::ui_palette::fill_editors(ui);
-    ui.add_space(2.0);
     let Some(id) = app.canvas.selected.filter(|s| app.graph.contains(*s)) else {
-        ui.label(egui::RichText::new("Select a node to edit its parameters.").weak());
+        egui::Frame::new()
+            .inner_margin(egui::Margin::symmetric(10, 8))
+            .show(ui, |ui| {
+                ui.label(egui::RichText::new("Select a node to edit its parameters.").weak());
+            });
         return;
     };
 
@@ -31,6 +35,30 @@ pub fn show(app: &mut OtdApp, ui: &mut egui::Ui) {
 
     crate::inspector::header_bar(app, ui, id);
 
+    egui::ScrollArea::vertical()
+        .auto_shrink([false, false])
+        .show(ui, |ui| {
+            let inner = ui.max_rect().width().min(ui.available_width());
+            if inner.is_finite() && inner > 1.0 {
+                ui.set_min_width(inner);
+                ui.set_max_width(inner);
+            }
+            egui::Frame::new()
+                .inner_margin(egui::Margin::symmetric(8, 6))
+                .show(ui, |ui| {
+                    show_body(app, ui, id, &op_type, locked, is_panel);
+                });
+        });
+}
+
+fn show_body(
+    app: &mut OtdApp,
+    ui: &mut egui::Ui,
+    id: otd_core::NodeId,
+    op_type: &str,
+    locked: bool,
+    is_panel: bool,
+) {
     if locked {
         ui.label(
             RichText::new("Locked")
@@ -264,88 +292,90 @@ pub fn show(app: &mut OtdApp, ui: &mut egui::Ui) {
             {
                 let mut dropped = None;
                 crate::inspector::param_row(ui, row_i % 2 == 1, |ui| {
-                    let (_, payload) = ui.dnd_drop_zone::<ChannelDrag, _>(egui::Frame::NONE, |ui| {
-                        let row_h = crate::inspector::param_row_height(ui);
-                        ui.set_min_height(row_h);
-                        ui.horizontal(|ui| {
-                            crate::inspector::td_param_label(ui, &label);
+                    let (_, payload) =
+                        ui.dnd_drop_zone::<ChannelDrag, _>(egui::Frame::NONE, |ui| {
+                            let row_h = crate::inspector::param_row_height(ui);
+                            ui.set_min_height(row_h);
+                            ui.horizontal(|ui| {
+                                crate::inspector::td_param_label(ui, &label);
 
-                            let btn = crate::inspector::mode_button(
-                                ui,
-                                ui_mode != ParamMode::Constant,
-                            );
-                            if btn.clicked() {
-                                new_mode = match ui_mode {
-                                    ParamMode::Constant => ParamMode::Expression,
-                                    ParamMode::Expression => ParamMode::Constant,
-                                    _ => ParamMode::Constant,
-                                };
-                                changed = true;
-                            }
-
-                            let remain = ui.available_width();
-                            if remain.is_finite() && remain > 1.0 {
-                                ui.spacing_mut().slider_width = remain.max(36.0);
-                                ui.spacing_mut().text_edit_width = remain.max(36.0);
-                            }
-
-                            match ui_mode {
-                                ParamMode::Expression => {
-                                    if !app.document.channel_expr_clipboard.is_empty()
-                                        && ui
-                                            .small_button("Apply")
-                                            .on_hover_text("Use copied channel expression")
-                                            .clicked()
-                                    {
-                                        expression = app.document.channel_expr_clipboard.clone();
-                                        changed = true;
-                                        new_mode = ParamMode::Expression;
-                                    }
-                                    if ui.text_edit_singleline(&mut expression).changed() {
-                                        changed = true;
-                                        new_mode = ParamMode::Expression;
-                                    }
+                                let btn = crate::inspector::mode_button(
+                                    ui,
+                                    ui_mode != ParamMode::Constant,
+                                );
+                                if btn.clicked() {
+                                    new_mode = match ui_mode {
+                                        ParamMode::Constant => ParamMode::Expression,
+                                        ParamMode::Expression => ParamMode::Constant,
+                                        _ => ParamMode::Constant,
+                                    };
+                                    changed = true;
                                 }
-                                ParamMode::Constant => {
-                                    changed |= match (&mut value, range) {
-                                        (Value::Float(_) | Value::Int(_), Some(_)) => {
-                                            crate::inspector::td_slider_field(
-                                                ui, &key, &mut value, range,
-                                            )
+
+                                let remain = ui.available_width();
+                                if remain.is_finite() && remain > 1.0 {
+                                    ui.spacing_mut().slider_width = remain.max(36.0);
+                                    ui.spacing_mut().text_edit_width = remain.max(36.0);
+                                }
+
+                                match ui_mode {
+                                    ParamMode::Expression => {
+                                        if !app.document.channel_expr_clipboard.is_empty()
+                                            && ui
+                                                .small_button("Apply")
+                                                .on_hover_text("Use copied channel expression")
+                                                .clicked()
+                                        {
+                                            expression =
+                                                app.document.channel_expr_clipboard.clone();
+                                            changed = true;
+                                            new_mode = ParamMode::Expression;
                                         }
-                                        _ if op_type == "selectCHOP" && key == "channames" => {
-                                            let names = select_source_channel_names(app, id);
-                                            chop_input_channel_picker(
+                                        if ui.text_edit_singleline(&mut expression).changed() {
+                                            changed = true;
+                                            new_mode = ParamMode::Expression;
+                                        }
+                                    }
+                                    ParamMode::Constant => {
+                                        changed |= match (&mut value, range) {
+                                            (Value::Float(_) | Value::Int(_), Some(_)) => {
+                                                crate::inspector::td_slider_field(
+                                                    ui, &key, &mut value, range,
+                                                )
+                                            }
+                                            _ if op_type == "selectCHOP" && key == "channames" => {
+                                                let names = select_source_channel_names(app, id);
+                                                chop_input_channel_picker(
+                                                    ui,
+                                                    &format!("{id:?}:channames"),
+                                                    &mut value,
+                                                    &names,
+                                                )
+                                            }
+                                            _ => crate::inspector::value_widget_basic(
                                                 ui,
-                                                &format!("{id:?}:channames"),
+                                                &key,
                                                 &mut value,
-                                                &names,
-                                            )
-                                        }
-                                        _ => crate::inspector::value_widget_basic(
+                                                range,
+                                                menu.as_deref(),
+                                                live_devices,
+                                            ),
+                                        };
+                                    }
+                                    ParamMode::Export => {}
+                                    ParamMode::Bind => {
+                                        changed = crate::inspector::value_widget_basic(
                                             ui,
                                             &key,
                                             &mut value,
                                             range,
                                             menu.as_deref(),
                                             live_devices,
-                                        ),
-                                    };
+                                        );
+                                    }
                                 }
-                                ParamMode::Export => {}
-                                ParamMode::Bind => {
-                                    changed = crate::inspector::value_widget_basic(
-                                        ui,
-                                        &key,
-                                        &mut value,
-                                        range,
-                                        menu.as_deref(),
-                                        live_devices,
-                                    );
-                                }
-                            }
+                            });
                         });
-                    });
                     dropped = payload;
                 });
 
@@ -363,7 +393,9 @@ pub fn show(app: &mut OtdApp, ui: &mut egui::Ui) {
                 match ui_mode {
                     ParamMode::Expression => {
                         ui.horizontal(|ui| {
-                            ui.add_space(crate::inspector::LABEL_W + crate::inspector::MODE_W + 8.0);
+                            ui.add_space(
+                                crate::inspector::LABEL_W + crate::inspector::MODE_W + 8.0,
+                            );
                             match &error {
                                 Some(e) => {
                                     ui.colored_label(

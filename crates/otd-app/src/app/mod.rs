@@ -46,6 +46,7 @@ pub struct OtdApp {
     pub td_import: Option<crate::td_import::TdImportDialog>,
     pub td_import_rect: Option<egui::Rect>,
     pub show_params_panel: bool,
+    pub inspector_width: f32,
     pub show_perf: bool,
     /// The performance monitor window.
     pub show_monitor: bool,

@@ -1,4 +1,4 @@
-use egui::{Color32, RichText, Ui};
+use egui::{Align, Color32, Layout, RichText, Ui};
 use otd_core::NodeId;
 
 use crate::app::OtdApp;
@@ -20,42 +20,47 @@ pub fn header_bar(app: &mut OtdApp, ui: &mut Ui, id: NodeId) {
 
     egui::Frame::new()
         .fill(header_bg)
-        .inner_margin(egui::Margin::symmetric(8, 7))
+        .inner_margin(egui::Margin::symmetric(10, 8))
         .show(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.label(
-                    RichText::new(title)
-                        .strong()
-                        .color(Color32::from_rgb(244, 245, 248)),
-                );
-                ui.add_space(8.0);
-                let reset_w = 58.0;
-                let name_w = (ui.available_width() - reset_w - 8.0).max(72.0);
-                egui::Frame::new()
-                    .fill(name_bg)
-                    .inner_margin(egui::Margin::symmetric(6, 2))
-                    .corner_radius(3.0)
-                    .show(ui, |ui| {
-                        let rename = ui.add(
-                            egui::TextEdit::singleline(&mut name)
-                                .desired_width(name_w)
-                                .frame(egui::Frame::NONE),
-                        );
-                        if rename.changed() {
-                            app.try_set_node_name(id, &name);
+            ui.set_min_width(ui.available_width());
+            ui.allocate_ui_with_layout(
+                egui::vec2(ui.available_width(), 28.0),
+                Layout::left_to_right(Align::Center),
+                |ui| {
+                    ui.label(
+                        RichText::new(&title)
+                            .strong()
+                            .color(Color32::from_rgb(244, 245, 248)),
+                    );
+                    ui.add_space(8.0);
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        let reset_w = 58.0;
+                        if ui
+                            .add(egui::Button::new("Reset").min_size([reset_w, 22.0].into()))
+                            .clicked()
+                        {
+                            app.reset_node_params(id);
                         }
-                        if rename.lost_focus() {
-                            app.document.history.end_gesture();
-                        }
+                        let name_w = (ui.available_width() - 12.0).max(48.0);
+                        egui::Frame::new()
+                            .fill(name_bg)
+                            .inner_margin(egui::Margin::symmetric(6, 2))
+                            .corner_radius(3.0)
+                            .show(ui, |ui| {
+                                let rename = ui.add(
+                                    egui::TextEdit::singleline(&mut name)
+                                        .desired_width(name_w)
+                                        .frame(egui::Frame::NONE),
+                                );
+                                if rename.changed() {
+                                    app.try_set_node_name(id, &name);
+                                }
+                                if rename.lost_focus() {
+                                    app.document.history.end_gesture();
+                                }
+                            });
                     });
-                if ui
-                    .add(egui::Button::new("Reset").min_size([reset_w, 22.0].into()))
-                    .clicked()
-                {
-                    app.reset_node_params(id);
-                }
-            });
+                },
+            );
         });
-
-    ui.add_space(6.0);
 }

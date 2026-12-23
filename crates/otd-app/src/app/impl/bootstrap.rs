@@ -109,6 +109,7 @@ impl OtdApp {
             td_import: None,
             td_import_rect: None,
             show_params_panel: true,
+            inspector_width: 400.0,
             show_perf: true,
             show_monitor: false,
             show_textport: false,

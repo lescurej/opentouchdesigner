@@ -35,7 +35,11 @@ pub fn param_row(ui: &mut Ui, alt: bool, add: impl FnOnce(&mut Ui)) {
         .inner_margin(egui::Margin::symmetric(6, 3))
         .corner_radius(3.0)
         .show(ui, |ui| {
-            ui.set_min_width(ui.available_width());
+            let width = ui.max_rect().width().min(ui.available_width());
+            if width.is_finite() && width > 1.0 {
+                ui.set_min_width(width);
+                ui.set_max_width(width);
+            }
             add(ui);
         });
     ui.add_space(2.0);
@@ -73,8 +77,7 @@ pub fn icon_button(ui: &mut Ui, icon: Icon, tip: &str) -> bool {
     } else {
         Color32::from_rgb(40, 41, 48)
     };
-    ui.painter()
-        .rect_filled(rect, 3.0, fill);
+    ui.painter().rect_filled(rect, 3.0, fill);
     paint_icon(ui, rect.shrink(4.0), icon, ICON);
     response.on_hover_text(tip).clicked()
 }
@@ -85,11 +88,17 @@ fn paint_icon(ui: &Ui, rect: Rect, icon: Icon, color: Color32) {
     match icon {
         Icon::Up => {
             ui.painter().line_segment(
-                [Pos2::new(rect.left(), c.y + 2.0), Pos2::new(c.x, rect.top())],
+                [
+                    Pos2::new(rect.left(), c.y + 2.0),
+                    Pos2::new(c.x, rect.top()),
+                ],
                 stroke,
             );
             ui.painter().line_segment(
-                [Pos2::new(c.x, rect.top()), Pos2::new(rect.right(), c.y + 2.0)],
+                [
+                    Pos2::new(c.x, rect.top()),
+                    Pos2::new(rect.right(), c.y + 2.0),
+                ],
                 stroke,
             );
         }
@@ -116,8 +125,10 @@ fn paint_icon(ui: &Ui, rect: Rect, icon: Icon, color: Color32) {
                 .line_segment([rect.right_top(), rect.left_bottom()], stroke);
         }
         Icon::Plus => {
-            ui.painter()
-                .line_segment([Pos2::new(c.x, rect.top()), Pos2::new(c.x, rect.bottom())], stroke);
+            ui.painter().line_segment(
+                [Pos2::new(c.x, rect.top()), Pos2::new(c.x, rect.bottom())],
+                stroke,
+            );
             ui.painter().line_segment(
                 [Pos2::new(rect.left(), c.y), Pos2::new(rect.right(), c.y)],
                 stroke,
@@ -228,8 +239,9 @@ pub fn td_slider_field(
 
 fn td_slider(ui: &mut Ui, value: &mut f64, lo: f64, hi: f64) -> bool {
     let height = param_row_height(ui);
-    let width = ui.available_width().max(48.0);
-    let (rect, response) = ui.allocate_exact_size(Vec2::new(width, height), Sense::click_and_drag());
+    let width = ui.available_width().min(ui.max_rect().width()).max(48.0);
+    let (rect, response) =
+        ui.allocate_exact_size(Vec2::new(width, height), Sense::click_and_drag());
     let track = Rect::from_center_size(rect.center(), Vec2::new(rect.width() - 10.0, 5.0));
     let span = (hi - lo).abs().max(f64::EPSILON);
     let mut t = ((*value - lo) / span).clamp(0.0, 1.0) as f32;
@@ -299,7 +311,7 @@ pub fn value_widget_basic(
                 }
             })
             .unwrap_or_else(|| current.clone());
-        let width = ui.available_width().max(40.0);
+        let width = ui.available_width().min(ui.max_rect().width()).max(40.0);
         let button_padding = ui.spacing().button_padding;
         let height = param_row_height(ui);
         let mut response = None;
@@ -584,11 +596,9 @@ mod tests {
                     .unwrap_or_else(|| panic!("missing option {label}"))
             })
             .collect();
-        assert!(
-            option_xs
-                .windows(2)
-                .all(|pair| (pair[0] - pair[1]).abs() < 0.6)
-        );
+        assert!(option_xs
+            .windows(2)
+            .all(|pair| (pair[0] - pair[1]).abs() < 0.6));
         assert!((option_xs[0] - closed_value.x).abs() < 1.0);
     }
 }
