@@ -6,10 +6,14 @@ use super::{Sizing, TopCook, TopSpec, NULL_SHADER};
 
 pub const TYPE_NAME: &str = "renderTOP";
 
-pub(crate) fn dependencies(graph: &Graph, node: &Node) -> Vec<NodeId> {
+pub fn dependencies(graph: &Graph, node: &Node) -> Vec<NodeId> {
+    dependencies_ctx(graph, node, &EvalContext::default())
+}
+
+pub fn dependencies_ctx(graph: &Graph, node: &Node, eval: &EvalContext) -> Vec<NodeId> {
     let root = node
         .param("geometry")
-        .map(|p| p.eval(&EvalContext::default()).as_str())
+        .map(|p| p.eval(eval).as_str())
         .unwrap_or_default();
     let start = if root.trim().is_empty() {
         Some(graph.root())

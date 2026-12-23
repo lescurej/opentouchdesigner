@@ -94,6 +94,16 @@ fn crossings(
 impl Cooker for Engines {
     fn extra_inputs(&self, graph: &Graph, id: NodeId) -> Vec<NodeId> {
         let mut deps = self.top.extra_inputs(graph, id);
+        if graph.get(id).is_some_and(|n| n.op_type == "renderTOP") {
+            let node_path = graph.path(id);
+            let net = Network::new(graph, &self.channels);
+            let eval = self.live_eval(&node_path, &net);
+            for src in otd_gpu::ops::render_dependencies_ctx(graph, graph.node(id), &eval) {
+                if !deps.contains(&src) {
+                    deps.push(src);
+                }
+            }
+        }
         if graph
             .get(id)
             .is_some_and(|n| n.op_type == INFO || n.op_type == PARAMETER)

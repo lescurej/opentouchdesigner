@@ -41,7 +41,7 @@ pub fn converter_param_dependencies_ctx(
             let play = graph
                 .node(id)
                 .param("playmode")
-                .map(|p| p.eval(&EvalContext::default()).as_str())
+                .map(|p| p.eval(eval).as_str())
                 .unwrap_or_default();
             if play == "timecodeop" {
                 path("timecodeop").into_iter().collect()
