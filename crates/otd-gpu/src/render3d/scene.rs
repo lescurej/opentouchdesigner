@@ -128,16 +128,18 @@ pub fn preview_geometry(
     root: &str,
     ctx: &EvalContext,
     scene: &dyn Scene,
-) -> otd_sop::Geometry {
+) -> std::sync::Arc<otd_sop::Geometry> {
     preview_items(graph, root, ctx, scene)
         .into_iter()
         .next()
-        .map(|item| item.geometry.as_ref().clone())
-        .unwrap_or_else(|| otd_sop::Geometry {
-            points: Vec::new(),
-            indices: Vec::new(),
-            topology: otd_sop::Topology::Triangles,
-            mat_path: String::new(),
+        .map(|item| item.geometry)
+        .unwrap_or_else(|| {
+            std::sync::Arc::new(otd_sop::Geometry {
+                points: Vec::new(),
+                indices: Vec::new(),
+                topology: otd_sop::Topology::Triangles,
+                mat_path: String::new(),
+            })
         })
 }
 
