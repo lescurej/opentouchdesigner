@@ -199,7 +199,7 @@ pub(crate) fn handle_node_interaction(
         }
     }
     if let Some(DragState::Node { id: drag_id, grab }) = app.canvas.drag {
-        if drag_id == id {
+        if drag_id == id && !locked {
             if let Some(pointer) = ui.ctx().pointer_latest_pos() {
                 app.edit(&format!("move:{id:?}"));
                 let world = app.canvas.view.to_world(origin, pointer) - grab;
