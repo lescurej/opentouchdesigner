@@ -79,7 +79,7 @@ pub(crate) fn dat_node_viewer_editor(
     zoom: f32,
     interactive: bool,
 ) {
-    if zoom < 0.32 || body.width() < 48.0 || body.height() < 28.0 {
+    if body.width() < 36.0 || body.height() < 18.0 {
         return;
     }
     let body = if app.canvas.canvas_rect.is_positive() {
