@@ -69,6 +69,19 @@ pub fn xform_scale(node: &Node, ctx: &EvalContext) -> [f32; 3] {
     scalar_or_vec(node, ctx, ["sx", "sy", "sz"], "scale", [1.0, 1.0, 1.0])
 }
 
+pub fn xform_pivot(node: &Node, ctx: &EvalContext) -> [f32; 3] {
+    [f(node, ctx, "px"), f(node, ctx, "py"), f(node, ctx, "pz")]
+}
+
+pub fn xform_rord(node: &Node, ctx: &EvalContext) -> String {
+    let rord = s(node, ctx, "rord");
+    if rord.trim().is_empty() {
+        "xyz".into()
+    } else {
+        rord
+    }
+}
+
 pub fn v4(node: &Node, ctx: &EvalContext, key: &str) -> [f32; 4] {
     val(node, ctx, key).as_vec4_f32()
 }

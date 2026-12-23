@@ -22,6 +22,9 @@ pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
         data.channels
             .retain(|ch| otd_core::pattern_matches_channel(&names, &ch.name));
     }
+    if c.b("timeslice") {
+        data.time_sliced = true;
+    }
     data
 }
 

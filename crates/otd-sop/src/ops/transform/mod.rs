@@ -23,21 +23,44 @@ pub(crate) fn params() -> IndexMap<String, Param> {
     }
 }
 
+fn rotate_x(v: [f32; 3], deg: f32) -> [f32; 3] {
+    let (s, c) = deg.to_radians().sin_cos();
+    [v[0], v[1] * c - v[2] * s, v[1] * s + v[2] * c]
+}
+
+fn rotate_y(v: [f32; 3], deg: f32) -> [f32; 3] {
+    let (s, c) = deg.to_radians().sin_cos();
+    [v[0] * c + v[2] * s, v[1], -v[0] * s + v[2] * c]
+}
+
+fn rotate_z(v: [f32; 3], deg: f32) -> [f32; 3] {
+    let (s, c) = deg.to_radians().sin_cos();
+    [v[0] * c - v[1] * s, v[0] * s + v[1] * c, v[2]]
+}
+
+pub fn rotate_rord(v: [f32; 3], deg: [f32; 3], rord: &str) -> [f32; 3] {
+    let axes = match rord {
+        "xzy" => [0, 2, 1],
+        "yxz" => [1, 0, 2],
+        "yzx" => [1, 2, 0],
+        "zxy" => [2, 0, 1],
+        "zyx" => [2, 1, 0],
+        _ => [0, 1, 2],
+    };
+    let mut p = v;
+    for axis in axes {
+        p = match axis {
+            0 => rotate_x(p, deg[0]),
+            1 => rotate_y(p, deg[1]),
+            _ => rotate_z(p, deg[2]),
+        };
+    }
+    p
+}
+
 /// Rotate a vector by XYZ Euler angles in degrees.
 pub fn rotate_xyz(v: [f32; 3], deg: [f32; 3]) -> [f32; 3] {
-    let (rx, ry, rz) = (
-        deg[0].to_radians(),
-        deg[1].to_radians(),
-        deg[2].to_radians(),
-    );
-    let (sx, cx) = rx.sin_cos();
-    let (sy, cy) = ry.sin_cos();
-    let (sz, cz) = rz.sin_cos();
-    // X, then Y, then Z.
-    let (y, z) = (v[1] * cx - v[2] * sx, v[1] * sx + v[2] * cx);
-    let (x, z) = (v[0] * cy + z * sy, -v[0] * sy + z * cy);
-    let (x, y) = (x * cz - y * sz, x * sz + y * cz);
-    [x, y, z]
+    rotate_rord(v, deg, "xyz")
 }
 
 pub(crate) fn cook(c: &mut SopCtx) -> Geometry {
@@ -56,17 +79,17 @@ pub(crate) fn cook(c: &mut SopCtx) -> Geometry {
     {
         s = [c.f("sx"), c.f("sy"), c.f("sz")];
     }
+    let rord = c.s("rord");
     c.input(0).map_points(|_, p| {
         let scaled = [
             p.position[0] * s[0],
             p.position[1] * s[1],
             p.position[2] * s[2],
         ];
-        let rotated = rotate_xyz(scaled, r);
+        let rotated = rotate_rord(scaled, r, &rord);
         Point {
             position: [rotated[0] + t[0], rotated[1] + t[1], rotated[2] + t[2]],
-            // Normals rotate but do not translate or scale.
-            normal: rotate_xyz(p.normal, r),
+            normal: rotate_rord(p.normal, r, &rord),
             ..*p
         }
     })

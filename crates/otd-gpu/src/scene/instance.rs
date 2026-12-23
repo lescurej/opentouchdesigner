@@ -99,30 +99,39 @@ pub fn instances(node: &Node, ctx: &EvalContext, scene: &dyn Scene) -> Vec<Insta
     };
     let chans: Vec<Option<&[f32]>> = names.iter().map(|n| pick(n)).collect();
     let uniform_scale = f(node, ctx, "instancescale");
+    let premult = b(node, ctx, "instancecolorpremult");
 
     (0..count.min(1 << 20))
-        .map(|i| Instance {
-            translate: [
-                sample(chans[0], i, 0.0),
-                sample(chans[1], i, 0.0),
-                sample(chans[2], i, 0.0),
-            ],
-            scale: [
-                sample(chans[3], i, 1.0) * uniform_scale,
-                sample(chans[4], i, 1.0) * uniform_scale,
-                sample(chans[5], i, 1.0) * uniform_scale,
-            ],
-            rotate: [
-                sample(chans[6], i, 0.0),
-                sample(chans[7], i, 0.0),
-                sample(chans[8], i, 0.0),
-            ],
-            color: [
+        .map(|i| {
+            let mut color = [
                 sample(chans[9], i, 1.0),
                 sample(chans[10], i, 1.0),
                 sample(chans[11], i, 1.0),
                 sample(chans[12], i, 1.0),
-            ],
+            ];
+            if premult {
+                color[0] *= color[3];
+                color[1] *= color[3];
+                color[2] *= color[3];
+            }
+            Instance {
+                translate: [
+                    sample(chans[0], i, 0.0),
+                    sample(chans[1], i, 0.0),
+                    sample(chans[2], i, 0.0),
+                ],
+                scale: [
+                    sample(chans[3], i, 1.0) * uniform_scale,
+                    sample(chans[4], i, 1.0) * uniform_scale,
+                    sample(chans[5], i, 1.0) * uniform_scale,
+                ],
+                rotate: [
+                    sample(chans[6], i, 0.0),
+                    sample(chans[7], i, 0.0),
+                    sample(chans[8], i, 0.0),
+                ],
+                color,
+            }
         })
         .collect()
 }
@@ -143,14 +152,21 @@ fn instances_from_top(node: &Node, ctx: &EvalContext, scene: &dyn Scene) -> Vec<
         .clamp(1, 1 << 20) as usize)
         .min(pixels);
     let uniform_scale = f(node, ctx, "instancescale");
+    let premult = b(node, ctx, "instancecolorpremult");
     (0..count)
         .map(|i| {
             let o = i * 4;
+            let mut color = [rgba[o], rgba[o + 1], rgba[o + 2], rgba[o + 3]];
+            if premult {
+                color[0] *= color[3];
+                color[1] *= color[3];
+                color[2] *= color[3];
+            }
             Instance {
                 translate: [rgba[o], rgba[o + 1], rgba[o + 2]],
                 scale: [uniform_scale; 3],
                 rotate: [0.0; 3],
-                color: [rgba[o], rgba[o + 1], rgba[o + 2], rgba[o + 3]],
+                color,
             }
         })
         .collect()

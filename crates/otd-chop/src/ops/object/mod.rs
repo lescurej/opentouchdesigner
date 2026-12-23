@@ -50,7 +50,7 @@ pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
         .into_iter()
         .map(|(name, v)| Channel::constant(name, v, 1))
         .collect();
-    ChopData::new(channels, CONTROL_RATE, false)
+    ChopData::new(channels, CONTROL_RATE, c.b("timeslice"))
 }
 
 fn named(t: &[f32; 6]) -> [(&'static str, f32); 7] {

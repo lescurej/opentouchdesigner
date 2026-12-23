@@ -39,36 +39,89 @@ pub fn scaling(s: [f32; 3]) -> Mat4 {
     m
 }
 
-/// XYZ Euler rotation in degrees, matching the SOP Transform's order.
-pub fn rotation(deg: [f32; 3]) -> Mat4 {
-    let (sx, cx) = deg[0].to_radians().sin_cos();
-    let (sy, cy) = deg[1].to_radians().sin_cos();
-    let (sz, cz) = deg[2].to_radians().sin_cos();
-
-    let rx: Mat4 = [
+fn rotation_x(deg: f32) -> Mat4 {
+    let (s, c) = deg.to_radians().sin_cos();
+    [
         [1.0, 0.0, 0.0, 0.0],
-        [0.0, cx, sx, 0.0],
-        [0.0, -sx, cx, 0.0],
+        [0.0, c, s, 0.0],
+        [0.0, -s, c, 0.0],
         [0.0, 0.0, 0.0, 1.0],
-    ];
-    let ry: Mat4 = [
-        [cy, 0.0, -sy, 0.0],
+    ]
+}
+
+fn rotation_y(deg: f32) -> Mat4 {
+    let (s, c) = deg.to_radians().sin_cos();
+    [
+        [c, 0.0, -s, 0.0],
         [0.0, 1.0, 0.0, 0.0],
-        [sy, 0.0, cy, 0.0],
+        [s, 0.0, c, 0.0],
         [0.0, 0.0, 0.0, 1.0],
-    ];
-    let rz: Mat4 = [
-        [cz, sz, 0.0, 0.0],
-        [-sz, cz, 0.0, 0.0],
+    ]
+}
+
+fn rotation_z(deg: f32) -> Mat4 {
+    let (s, c) = deg.to_radians().sin_cos();
+    [
+        [c, s, 0.0, 0.0],
+        [-s, c, 0.0, 0.0],
         [0.0, 0.0, 1.0, 0.0],
         [0.0, 0.0, 0.0, 1.0],
-    ];
-    mul(rz, mul(ry, rx))
+    ]
+}
+
+/// XYZ Euler rotation in degrees, matching the SOP Transform's order.
+pub fn rotation(deg: [f32; 3]) -> Mat4 {
+    rotation_rord(deg, "xyz")
+}
+
+pub fn rotation_rord(deg: [f32; 3], rord: &str) -> Mat4 {
+    let axes = match rord {
+        "xzy" => [0, 2, 1],
+        "yxz" => [1, 0, 2],
+        "yzx" => [1, 2, 0],
+        "zxy" => [2, 0, 1],
+        "zyx" => [2, 1, 0],
+        _ => [0, 1, 2],
+    };
+    let mut m = IDENTITY;
+    for axis in axes {
+        let r = match axis {
+            0 => rotation_x(deg[0]),
+            1 => rotation_y(deg[1]),
+            _ => rotation_z(deg[2]),
+        };
+        m = mul(r, m);
+    }
+    m
+}
+
+pub fn forward_align(dir: &str) -> Mat4 {
+    match dir {
+        "pz" => rotation_y(180.0),
+        "nx" => rotation_y(90.0),
+        "px" => rotation_y(-90.0),
+        "ny" => rotation_x(-90.0),
+        "py" => rotation_x(90.0),
+        _ => IDENTITY,
+    }
 }
 
 /// Translate ∘ rotate ∘ scale, the order every transform parameter page uses.
 pub fn trs(t: [f32; 3], r: [f32; 3], s: [f32; 3]) -> Mat4 {
-    mul(translation(t), mul(rotation(r), scaling(s)))
+    trs_pivot(t, r, s, [0.0; 3], "xyz")
+}
+
+pub fn trs_pivot(t: [f32; 3], r: [f32; 3], s: [f32; 3], pivot: [f32; 3], rord: &str) -> Mat4 {
+    mul(
+        translation(t),
+        mul(
+            translation(pivot),
+            mul(
+                rotation_rord(r, rord),
+                mul(scaling(s), translation([-pivot[0], -pivot[1], -pivot[2]])),
+            ),
+        ),
+    )
 }
 
 pub fn transform_point(m: Mat4, p: [f32; 3]) -> [f32; 3] {

@@ -14,6 +14,28 @@ pub fn presented_sop(graph: &Graph, geo: NodeId) -> Option<NodeId> {
     if node.op_type != GEOMETRY {
         return None;
     }
+    let cloning = node
+        .param("enablecloning")
+        .map(|p| p.eval(&otd_core::EvalContext::default()).as_bool())
+        .unwrap_or(false);
+    if cloning {
+        let clone = node
+            .param("clone")
+            .map(|p| p.eval(&otd_core::EvalContext::default()).as_str())
+            .unwrap_or_default();
+        if !clone.trim().is_empty() {
+            if let Some(src) = resolve_geo_ref(graph, geo, clone.trim()) {
+                if src != geo {
+                    if is_geometry_comp(&graph.node(src).op_type) {
+                        return presented_sop(graph, src);
+                    }
+                    if graph.node(src).family == Family::Sop {
+                        return Some(src);
+                    }
+                }
+            }
+        }
+    }
     let raw = node
         .param("sop")
         .map(|p| p.eval(&otd_core::EvalContext::default()).as_str())

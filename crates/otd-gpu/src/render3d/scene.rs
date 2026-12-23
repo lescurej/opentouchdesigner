@@ -99,44 +99,7 @@ pub(crate) fn collect_items(
             } else {
                 geometry
             };
-            let translate = if geotext {
-                [
-                    scene::f(node, ctx, "tx"),
-                    scene::f(node, ctx, "ty"),
-                    scene::f(node, ctx, "tz"),
-                ]
-            } else {
-                scene::xform_translate(node, ctx)
-            };
-            let rotate = if geotext {
-                [
-                    scene::f(node, ctx, "rx"),
-                    scene::f(node, ctx, "ry"),
-                    scene::f(node, ctx, "rz"),
-                ]
-            } else {
-                scene::xform_rotate(node, ctx)
-            };
-            let scale = if geotext {
-                [1.0, 1.0, 1.0]
-            } else {
-                scene::xform_scale(node, ctx)
-            };
-            let local = {
-                let look = scene::s(node, ctx, "lookat");
-                if look.trim().is_empty() {
-                    math::trs(translate, rotate, scale)
-                } else if let Some(tid) = graph
-                    .find(look.trim())
-                    .or_else(|| node.parent.and_then(|p| graph.find_from(p, look.trim())))
-                {
-                    let target = scene::xform_translate(graph.node(tid), ctx);
-                    let view = math::look_at(translate, target, [0.0, 1.0, 0.0]);
-                    math::mul(invert_view(view), math::scaling(scale))
-                } else {
-                    math::trs(translate, rotate, scale)
-                }
-            };
+            let local = local_model(graph, node, ctx);
             Some(DrawItem {
                 geometry,
                 model: world_model(graph, id, ctx, local),
@@ -218,21 +181,40 @@ fn local_model(graph: &Graph, node: &Node, ctx: &EvalContext) -> math::Mat4 {
     } else {
         scene::xform_scale(node, ctx)
     };
+    let pivot = if geotext {
+        [0.0; 3]
+    } else {
+        scene::xform_pivot(node, ctx)
+    };
+    let rord = if geotext {
+        "xyz".to_string()
+    } else {
+        scene::xform_rord(node, ctx)
+    };
+    let forward = if geotext {
+        math::IDENTITY
+    } else {
+        math::forward_align(&scene::s(node, ctx, "forwarddir"))
+    };
     let look = scene::s(node, ctx, "lookat");
     if look.trim().is_empty() {
-        return math::trs(translate, rotate, scale);
+        return math::mul(
+            math::trs_pivot(translate, rotate, scale, pivot, &rord),
+            forward,
+        );
     }
     let Some(tid) = graph
         .find(look.trim())
         .or_else(|| node.parent.and_then(|p| graph.find_from(p, look.trim())))
     else {
-        return math::trs(translate, rotate, scale);
+        return math::mul(
+            math::trs_pivot(translate, rotate, scale, pivot, &rord),
+            forward,
+        );
     };
     let target = scene::xform_translate(graph.node(tid), ctx);
-    math::mul(
-        invert_view(math::look_at(translate, target, [0.0, 1.0, 0.0])),
-        math::scaling(scale),
-    )
+    let view = math::look_at(translate, target, [0.0, 1.0, 0.0]);
+    math::mul(math::mul(invert_view(view), math::scaling(scale)), forward)
 }
 
 fn world_model(

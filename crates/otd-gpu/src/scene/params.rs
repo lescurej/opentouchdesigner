@@ -53,6 +53,8 @@ pub(crate) fn params_geometry() -> IndexMap<String, Param> {
         "ca" => Param::str("").with_label("Alpha Channel"),
         "forwarddir" => Param::menu("nz", &["nz", "pz", "ny", "py", "nx", "px"]).with_label("Forward Direction"),
         "instancecolorpremult" => Param::bool(false).with_label("Premultiply Instance Color"),
+        "enablecloning" => Param::bool(false).with_label("Enable Cloning"),
+        "clone" => Param::str("").with_label("Clone").as_path_ref(),
     }
 }
 

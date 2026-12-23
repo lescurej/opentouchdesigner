@@ -15,7 +15,7 @@ pub(crate) fn params() -> IndexMap<String, Param> {
         "phase" => Param::float(0.0).with_label("Phase").with_range(0.0, 1.0),
         "pulsewidth" => Param::float(0.5).with_label("Pulse Width").with_range(0.0, 1.0),
         "name" => Param::str("lfo").with_label("Channel Name"),
-        "timeslice" => Param::bool(false).with_label("Time Slice").with_page("Common"),
+        "timeslice" => Param::bool(true).with_label("Time Slice").with_page("Common"),
     })
 }
 
@@ -44,7 +44,12 @@ pub(crate) fn wave(kind: usize, phase: f32, pulse_width: f32) -> f32 {
 
 pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
     let rate = c.rate();
-    let n = slice_len(rate, c.time);
+    let sliced = c.b("timeslice");
+    let n = if sliced {
+        slice_len(rate, c.time)
+    } else {
+        (rate.round() as usize).clamp(1, 4096)
+    };
     let (kind, freq, amp, offset, phase, pw) = (
         c.menu("type"),
         c.f("frequency"),
@@ -53,9 +58,19 @@ pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
         c.f("phase"),
         c.f("pulsewidth"),
     );
-    let samples: Vec<f32> = slice_times(c.time, n)
-        .map(|t| wave(kind, t as f32 * freq + phase, pw) * amp + offset)
-        .collect();
+    let samples: Vec<f32> = if sliced {
+        slice_times(c.time, n)
+            .map(|t| wave(kind, t as f32 * freq + phase, pw) * amp + offset)
+            .collect()
+    } else {
+        let start = c.time.time;
+        (0..n)
+            .map(|i| {
+                let t = start + i as f64 / rate.max(1.0);
+                wave(kind, t as f32 * freq + phase, pw) * amp + offset
+            })
+            .collect()
+    };
     let name_tpl = c.s("name");
     let count = otd_core::channel_count_from_name(&name_tpl);
     let names = otd_core::expand_channel_names(&name_tpl, count);
@@ -63,7 +78,7 @@ pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
         .into_iter()
         .map(|name| Channel::new(name, samples.clone()))
         .collect();
-    ChopData::new(channels, rate, true)
+    ChopData::new(channels, rate, sliced)
 }
 
 pub const TYPE_NAME: &str = "lfoCHOP";

@@ -82,6 +82,13 @@ fn params_base() -> IndexMap<String, Param> {
             .with_label("Enable Cloning")
             .with_page("Common"),
     );
+    m.insert(
+        "clone".into(),
+        Param::str("")
+            .with_label("Clone")
+            .with_page("Common")
+            .as_path_ref(),
+    );
     m
 }
 

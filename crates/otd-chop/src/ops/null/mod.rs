@@ -14,7 +14,18 @@ pub(crate) fn params() -> IndexMap<String, Param> {
 pub const TYPE_NAME: &str = NULL;
 
 pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
-    c.input(0).clone()
+    let mut data = c.input(0).clone();
+    if c.b("timeslice") {
+        data.time_sliced = true;
+    }
+    if c.menu("exportmethod") == 2 {
+        for (i, ch) in data.channels.iter_mut().enumerate() {
+            if ch.name.is_empty() {
+                ch.name = format!("chan{}", i + 1);
+            }
+        }
+    }
+    data
 }
 
 pub fn spec() -> ChopSpec {

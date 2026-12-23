@@ -39,15 +39,21 @@ pub(crate) fn cook(c: &mut SopCtx) -> Geometry {
     let rows = c.i("rows").clamp(1, 128) as usize;
     let o = sop_center(c);
     let orient = c.menu("orient");
+    let reverse = c.b("reverseanchors");
+    let anchor_u = c.f("anchoru");
+    let mesh = c.menu("surftype") == 2;
 
     let mut points = Vec::new();
     for row in 0..=rows {
-        let v = row as f32 / rows as f32;
+        let mut v = row as f32 / rows as f32;
+        if reverse {
+            v = 1.0 - v;
+        }
         let y = o[1] - h * 0.5 + h * v;
         let r = r1 + (r2 - r1) * v;
         for col in 0..=cols {
             let u = col as f32 / cols as f32;
-            let a = u * std::f32::consts::TAU;
+            let a = (u + anchor_u) * std::f32::consts::TAU;
             let (s, cs) = (a.sin(), a.cos());
             // The side normal leans by the taper, so a cone shades as a cone
             // rather than as a cylinder that happens to be narrower at one
@@ -72,7 +78,11 @@ pub(crate) fn cook(c: &mut SopCtx) -> Geometry {
             // The opposite order to the Sphere's: its rows run top to bottom
             // and these run bottom to top, so the same index pattern would
             // wind the sides inside out.
-            indices.extend([a, b, a + 1, a + 1, b, b + 1]);
+            if mesh {
+                indices.extend([a, b, b, b + 1, b + 1, a + 1, a + 1, a]);
+            } else {
+                indices.extend([a, b, a + 1, a + 1, b, b + 1]);
+            }
         }
     }
 
@@ -129,7 +139,11 @@ pub(crate) fn cook(c: &mut SopCtx) -> Geometry {
     Geometry {
         points,
         indices,
-        topology: Topology::Triangles,
+        topology: if mesh {
+            Topology::Lines
+        } else {
+            Topology::Triangles
+        },
         ..Default::default()
     }
 }

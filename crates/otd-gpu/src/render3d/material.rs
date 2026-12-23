@@ -39,8 +39,25 @@ pub(crate) fn material_of(graph: &Graph, path: &str, ctx: &EvalContext) -> Surfa
     // A TOP wired into the material's input is its colour map.
     let map = node.inputs.first().copied().flatten();
     let has_map = if map.is_some() { 1.0 } else { 0.0 };
-    let base_color = scene::v4(node, ctx, "basecolor");
+    let mut base_color = scene::v4(node, ctx, "basecolor");
     let emit = scene::f(node, ctx, "emit");
+    if node.op_type == scene::CONSTANT_MAT && !scene::b(node, ctx, "legacyalphabehavior") {
+        base_color[0] *= base_color[3];
+        base_color[1] *= base_color[3];
+        base_color[2] *= base_color[3];
+    }
+    if node.op_type == scene::PHONG && scene::b(node, ctx, "postmultalpha") {
+        base_color[0] *= base_color[3];
+        base_color[1] *= base_color[3];
+        base_color[2] *= base_color[3];
+    }
+    if node.op_type == scene::PHONG {
+        let amb = scene::v4(node, ctx, "ambient");
+        let ambdiff = scene::f(node, ctx, "ambdiff").clamp(0.0, 1.0);
+        base_color[0] = (base_color[0] + amb[0] * ambdiff).min(1.0);
+        base_color[1] = (base_color[1] + amb[1] * ambdiff).min(1.0);
+        base_color[2] = (base_color[2] + amb[2] * ambdiff).min(1.0);
+    }
 
     match node.op_type.as_str() {
         scene::CONSTANT_MAT => Surface {

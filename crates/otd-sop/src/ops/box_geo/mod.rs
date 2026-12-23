@@ -68,6 +68,23 @@ pub(crate) fn box_geometry(size: [f32; 3], center: [f32; 3]) -> Geometry {
 
 /// The six faces, each as two triangles with a flat normal.
 pub(crate) fn cook(c: &mut SopCtx) -> Geometry {
+    if c.b("modifybounds") {
+        let input = c.input(0);
+        if !input.points.is_empty() {
+            let (lo, hi) = input.bounds();
+            let size = [
+                (hi[0] - lo[0]).max(1e-4),
+                (hi[1] - lo[1]).max(1e-4),
+                (hi[2] - lo[2]).max(1e-4),
+            ];
+            let center = [
+                (lo[0] + hi[0]) * 0.5,
+                (lo[1] + hi[1]) * 0.5,
+                (lo[2] + hi[2]) * 0.5,
+            ];
+            return box_geometry(size, center);
+        }
+    }
     let mut size = c.v3("size");
     if (c.f("sizex") - 1.0).abs() > 1e-8
         || (c.f("sizey") - 1.0).abs() > 1e-8
@@ -83,7 +100,7 @@ pub fn spec() -> SopSpec {
     sop_spec(
         TYPE_NAME,
         "Box",
-        &[],
+        &["in"],
         "A box with flat-shaded faces.",
         params,
         cook,

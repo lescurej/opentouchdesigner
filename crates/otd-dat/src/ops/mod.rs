@@ -48,6 +48,9 @@ impl DatCtx<'_> {
     pub(crate) fn b(&self, key: &str) -> bool {
         self.val(key).as_bool()
     }
+    pub(crate) fn i(&self, key: &str) -> i64 {
+        self.val(key).as_i64()
+    }
     pub(crate) fn menu(&self, key: &str) -> usize {
         let Some(p) = self.node.param(key) else {
             return 0;
