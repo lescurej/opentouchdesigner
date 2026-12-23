@@ -273,10 +273,12 @@ fn node_body_rect(app: &OtdApp, id: NodeId) -> Option<Rect> {
 
 fn sop_orbit_radius(app: &OtdApp, id: NodeId) -> f32 {
     let mut rt = app.engine_rt();
-    rt.engines
-        .preview_geometry_arc(&app.graph, id)
-        .map(|geo| otd_gpu::sop_preview_radius(&geo))
-        .unwrap_or(1.0)
+    let items = rt.engines.preview_draw_items(&app.graph, id);
+    if items.is_empty() {
+        1.0
+    } else {
+        otd_gpu::sop_preview_items_radius(&items)
+    }
 }
 
 fn sop_view_square(body: Rect) -> Rect {

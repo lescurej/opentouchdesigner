@@ -14,9 +14,12 @@ mod types;
 pub use material::Surface;
 #[cfg(test)]
 pub(crate) use preview::fit_distance;
-pub use preview::{OrbitCamera, describe_sop_preview, sop_preview_cache_key, sop_preview_radius};
+pub use preview::{
+    OrbitCamera, describe_sop_preview, describe_sop_preview_items, sop_preview_cache_key,
+    sop_preview_item, sop_preview_items_radius, sop_preview_radius,
+};
 pub use renderer::{Renderer, depth_texture};
-pub use scene::{describe, preview_geometry};
+pub use scene::{describe, preview_geometry, preview_items};
 pub use types::{DEPTH_FORMAT, DrawItem, SceneDescription};
 
 #[cfg(test)]

@@ -100,6 +100,23 @@ pub fn sop_preview_radius(geo: &otd_sop::Geometry) -> f32 {
     preview_framing(geo, true).1
 }
 
+pub fn sop_preview_items_radius(items: &[DrawItem]) -> f32 {
+    preview_items_framing(items, true).1
+}
+
+pub fn sop_preview_item(geo: std::sync::Arc<otd_sop::Geometry>) -> DrawItem {
+    DrawItem {
+        geometry: geo,
+        model: math::IDENTITY,
+        instances: vec![scene::Instance::default()],
+        base_color: [1.0, 1.0, 1.0, 1.0],
+        material: [0.35, 48.0, 0.0, 0.0],
+        color_map: None,
+        shading: scene::Shading::Phong,
+        wireframe: false,
+    }
+}
+
 fn camera_distance(radius: f32, aspect: f32, distance: f32) -> f32 {
     let base = fit_distance(radius, aspect, SOP_PREVIEW_FOV_DEG);
     (base * distance.clamp(ORBIT_DISTANCE_MIN, ORBIT_DISTANCE_MAX)).max(1e-4)
@@ -144,6 +161,95 @@ fn framing(geo: &otd_sop::Geometry) -> ([f32; 3], f32) {
     // Half the AABB diagonal — conservative for any orbit angle.
     let radius = 0.5 * (ext[0] * ext[0] + ext[1] * ext[1] + ext[2] * ext[2]).sqrt();
     (center, radius.max(1e-4))
+}
+
+fn item_bounds(item: &DrawItem) -> ([f32; 3], [f32; 3]) {
+    let (lo, hi) = item.geometry.bounds();
+    let corners = [
+        [lo[0], lo[1], lo[2]],
+        [hi[0], lo[1], lo[2]],
+        [lo[0], hi[1], lo[2]],
+        [hi[0], hi[1], lo[2]],
+        [lo[0], lo[1], hi[2]],
+        [hi[0], lo[1], hi[2]],
+        [lo[0], hi[1], hi[2]],
+        [hi[0], hi[1], hi[2]],
+    ];
+    let default = [scene::Instance::default()];
+    let instances = if item.instances.is_empty() {
+        default.as_slice()
+    } else {
+        item.instances.as_slice()
+    };
+    let mut out_lo = [f32::INFINITY; 3];
+    let mut out_hi = [f32::NEG_INFINITY; 3];
+    for inst in instances {
+        let model = math::mul(
+            item.model,
+            math::trs(inst.translate, inst.rotate, inst.scale),
+        );
+        for corner in corners {
+            let p = math::transform_point(model, corner);
+            for i in 0..3 {
+                out_lo[i] = out_lo[i].min(p[i]);
+                out_hi[i] = out_hi[i].max(p[i]);
+            }
+        }
+    }
+    if !out_lo[0].is_finite() {
+        return (lo, hi);
+    }
+    (out_lo, out_hi)
+}
+
+fn items_bounds(items: &[DrawItem]) -> ([f32; 3], [f32; 3]) {
+    let mut lo = [f32::INFINITY; 3];
+    let mut hi = [f32::NEG_INFINITY; 3];
+    for item in items {
+        if item.geometry.points.is_empty() {
+            continue;
+        }
+        let (a, b) = item_bounds(item);
+        for i in 0..3 {
+            lo[i] = lo[i].min(a[i]);
+            hi[i] = hi[i].max(b[i]);
+        }
+    }
+    if !lo[0].is_finite() {
+        return ([0.0; 3], [0.0; 3]);
+    }
+    (lo, hi)
+}
+
+fn preview_items_framing(items: &[DrawItem], include_axes: bool) -> ([f32; 3], f32, f32) {
+    let (mut lo, mut hi) = items_bounds(items);
+    let ext = [
+        (hi[0] - lo[0]).max(1e-4),
+        (hi[1] - lo[1]).max(1e-4),
+        (hi[2] - lo[2]).max(1e-4),
+    ];
+    let mesh_radius = 0.5 * (ext[0] * ext[0] + ext[1] * ext[1] + ext[2] * ext[2]).sqrt();
+    let axis_span = axis_display_span(mesh_radius);
+    if include_axes {
+        lo[0] = lo[0].min(0.0);
+        lo[1] = lo[1].min(0.0);
+        lo[2] = lo[2].min(0.0);
+        hi[0] = hi[0].max(axis_span);
+        hi[1] = hi[1].max(axis_span);
+        hi[2] = hi[2].max(axis_span);
+    }
+    let center = [
+        (lo[0] + hi[0]) * 0.5,
+        (lo[1] + hi[1]) * 0.5,
+        (lo[2] + hi[2]) * 0.5,
+    ];
+    let ext = [
+        (hi[0] - lo[0]).max(1e-4),
+        (hi[1] - lo[1]).max(1e-4),
+        (hi[2] - lo[2]).max(1e-4),
+    ];
+    let radius = 0.5 * (ext[0] * ext[0] + ext[1] * ext[1] + ext[2] * ext[2]).sqrt();
+    (center, radius.max(1e-4), axis_span)
 }
 
 /// Mesh bounds merged with the world axes (origin → +X/+Y/+Z) for camera framing.
@@ -242,7 +348,25 @@ pub fn describe_sop_preview(
     orthographic: bool,
     show_axes: bool,
 ) -> SceneDescription {
-    let (center, radius, axis_span) = preview_framing(&geo, show_axes);
+    describe_sop_preview_items(
+        vec![sop_preview_item(geo)],
+        aspect,
+        orbit,
+        wireframe,
+        orthographic,
+        show_axes,
+    )
+}
+
+pub fn describe_sop_preview_items(
+    mut items: Vec<DrawItem>,
+    aspect: f32,
+    orbit: &OrbitCamera,
+    wireframe: bool,
+    orthographic: bool,
+    show_axes: bool,
+) -> SceneDescription {
+    let (center, radius, axis_span) = preview_items_framing(&items, show_axes);
     let aspect = aspect.max(1e-3);
     let (eye, cam_dist) = orbit_eye(center, radius, aspect, orbit);
     let target = [
@@ -264,18 +388,6 @@ pub fn describe_sop_preview(
         math::perspective(SOP_PREVIEW_FOV_DEG, aspect, near, far)
     };
 
-    let item = DrawItem {
-        geometry: geo,
-        model: math::IDENTITY,
-        instances: vec![scene::Instance::default()],
-        base_color: [1.0, 1.0, 1.0, 1.0],
-        material: [0.35, 48.0, 0.0, 0.0],
-        color_map: None,
-        shading: scene::Shading::Phong,
-        wireframe: false,
-    };
-
-    let mut items = vec![item];
     if show_axes {
         items.push(DrawItem {
             geometry: std::sync::Arc::new(axis_helper_geometry(axis_span)),

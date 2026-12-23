@@ -30,7 +30,7 @@ pub struct Engines {
     pub dats: DatStore,
     pub sop: SopEngine,
     pub geometry: GeometryStore,
-    preview_cache: std::collections::HashMap<NodeId, (u64, std::sync::Arc<Geometry>)>,
+    preview_cache: std::collections::HashMap<NodeId, (u64, Vec<otd_gpu::DrawItem>)>,
     /// Cooked channels, owned here — see the module docs.
     pub channels: ChannelStore,
     /// The embedded interpreter. Started once; a machine where it cannot
@@ -294,13 +294,9 @@ impl Engines {
     }
 
     pub fn preview_has_points(&mut self, graph: &Graph, id: NodeId) -> bool {
-        self.preview_geometry_arc(graph, id)
-            .is_some_and(|geo| !geo.points.is_empty())
-    }
-
-    pub fn preview_geometry(&mut self, graph: &Graph, id: NodeId) -> Option<Geometry> {
-        self.preview_geometry_arc(graph, id)
-            .map(|geo| geo.as_ref().clone())
+        self.preview_draw_items(graph, id)
+            .iter()
+            .any(|item| !item.geometry.points.is_empty())
     }
 
     pub fn preview_geometry_arc(
@@ -308,12 +304,26 @@ impl Engines {
         graph: &Graph,
         id: NodeId,
     ) -> Option<std::sync::Arc<Geometry>> {
-        let node = graph.get(id)?;
+        self.preview_draw_items(graph, id)
+            .into_iter()
+            .find(|item| !item.geometry.points.is_empty())
+            .map(|item| item.geometry)
+    }
+
+    pub fn preview_draw_items(&mut self, graph: &Graph, id: NodeId) -> Vec<otd_gpu::DrawItem> {
+        let Some(node) = graph.get(id) else {
+            return Vec::new();
+        };
         if node.family == otd_core::Family::Sop {
-            return self.geometry.get_arc(id);
+            return self
+                .geometry
+                .get_arc(id)
+                .filter(|geo| !geo.points.is_empty())
+                .map(|geo| vec![otd_gpu::sop_preview_item(geo)])
+                .unwrap_or_default();
         }
         if !otd_gpu::scene::is_geometry_comp(&node.op_type) {
-            return None;
+            return Vec::new();
         }
         let path = graph.path(id);
         let view = crate::scene_view::SceneView {
@@ -322,31 +332,26 @@ impl Engines {
             channels: &self.channels,
             pixels: std::collections::HashMap::new(),
         };
-        let geo = otd_gpu::render3d::preview_geometry(
-            graph,
-            &path,
-            &otd_core::EvalContext::default(),
-            &view,
-        );
-        if geo.points.is_empty() {
-            return None;
+        let items = otd_gpu::preview_items(graph, &path, &otd_core::EvalContext::default(), &view);
+        if items.iter().all(|item| item.geometry.points.is_empty()) {
+            self.preview_cache.remove(&id);
+            return Vec::new();
         }
-        let stamp = geo.preview_stamp();
+        let stamp = preview_items_stamp(&items);
         if let Some((seen, cached)) = self.preview_cache.get(&id) {
             if *seen == stamp {
-                return Some(cached.clone());
+                return cached.clone();
             }
         }
-        let arc = std::sync::Arc::new(geo);
-        self.preview_cache.insert(id, (stamp, arc.clone()));
-        Some(arc)
+        self.preview_cache.insert(id, (stamp, items.clone()));
+        items
     }
 
     #[allow(clippy::too_many_arguments)]
     pub fn render_sop_preview(
         &mut self,
         id: NodeId,
-        geo: std::sync::Arc<Geometry>,
+        items: Vec<otd_gpu::DrawItem>,
         orbit: &otd_gpu::OrbitCamera,
         wireframe: bool,
         orthographic: bool,
@@ -356,7 +361,7 @@ impl Engines {
     ) -> Result<bool, CookError> {
         self.top.render_sop_preview(
             id,
-            geo,
+            items,
             orbit,
             wireframe,
             orthographic,
@@ -373,14 +378,15 @@ impl Engines {
         orbit: &otd_gpu::OrbitCamera,
         size: u32,
     ) -> Result<bool, CookError> {
-        let Some(geo) = self.preview_geometry_arc(graph, id) else {
+        let items = self.preview_draw_items(graph, id);
+        if items.is_empty() {
             self.top.clear_sop_preview(id);
             self.preview_cache.remove(&id);
             return Ok(false);
-        };
-        let stamp = geo.preview_stamp();
+        }
+        let stamp = preview_items_stamp(&items);
         self.top
-            .render_sop_preview(id, geo, orbit, false, false, true, stamp, size)
+            .render_sop_preview(id, items, orbit, false, false, true, stamp, size)
     }
 
     pub fn drop_sop_previews_except(&mut self, keep: &[NodeId]) {
@@ -393,6 +399,7 @@ impl Engines {
         self.channels.remove(id);
         self.dats.remove(id);
         self.geometry.remove(id);
+        self.preview_cache.remove(&id);
     }
 
     /// Drop runtime caches for removed nodes and reopen slots for nodes undo restored.
@@ -411,5 +418,31 @@ impl Engines {
         self.dats.clear();
         self.geometry.clear();
         self.channels.clear();
+        self.preview_cache.clear();
     }
+}
+
+fn preview_items_stamp(items: &[otd_gpu::DrawItem]) -> u64 {
+    use std::collections::hash_map::DefaultHasher;
+    use std::hash::{Hash, Hasher};
+    let mut h = DefaultHasher::new();
+    items.len().hash(&mut h);
+    for item in items {
+        item.geometry.preview_stamp().hash(&mut h);
+        item.instances.len().hash(&mut h);
+        if let Some(first) = item.instances.first() {
+            for v in first.translate {
+                v.to_bits().hash(&mut h);
+            }
+        }
+        if let Some(last) = item.instances.last() {
+            for v in last.translate {
+                v.to_bits().hash(&mut h);
+            }
+        }
+        for v in item.model.iter().flatten() {
+            v.to_bits().hash(&mut h);
+        }
+    }
+    h.finish()
 }

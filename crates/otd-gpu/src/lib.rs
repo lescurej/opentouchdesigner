@@ -18,7 +18,10 @@ pub mod video;
 pub use context::GpuContext;
 pub use engine::TopEngine;
 pub use ops::ramp_dat;
-pub use render3d::{OrbitCamera, sop_preview_radius};
+pub use render3d::{
+    DrawItem, OrbitCamera, preview_items, sop_preview_item, sop_preview_items_radius,
+    sop_preview_radius,
+};
 pub use texture::{TOP_FORMAT, TopTexture, optional_top_features};
 
 use otd_core::OpRegistry;

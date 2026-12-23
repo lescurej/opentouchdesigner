@@ -25,6 +25,7 @@ pub(crate) struct SceneUniforms {
 
 /// One thing to draw: geometry, where it is, what it looks like, and how many
 /// copies.
+#[derive(Clone)]
 pub struct DrawItem {
     pub geometry: std::sync::Arc<otd_sop::Geometry>,
     pub model: Mat4,

@@ -52,7 +52,7 @@ impl TopEngine {
     pub fn render_sop_preview(
         &mut self,
         id: NodeId,
-        geo: std::sync::Arc<otd_sop::Geometry>,
+        items: Vec<render3d::DrawItem>,
         orbit: &render3d::OrbitCamera,
         wireframe: bool,
         orthographic: bool,
@@ -60,7 +60,7 @@ impl TopEngine {
         geo_stamp: u64,
         size: u32,
     ) -> Result<bool, CookError> {
-        if geo.is_empty() {
+        if items.iter().all(|item| item.geometry.is_empty()) {
             self.clear_sop_preview(id);
             return Ok(false);
         }
@@ -74,8 +74,14 @@ impl TopEngine {
         }
 
         let aspect = 1.0;
-        let description =
-            render3d::describe_sop_preview(geo, aspect, orbit, wireframe, orthographic, show_axes);
+        let description = render3d::describe_sop_preview_items(
+            items,
+            aspect,
+            orbit,
+            wireframe,
+            orthographic,
+            show_axes,
+        );
 
         let needs_new = self
             .sop_previews
