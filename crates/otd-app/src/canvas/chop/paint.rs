@@ -315,6 +315,7 @@ fn draw_chop_overlay(
     data: &ChopData,
     layout: &ChopViewLayout,
     spans: &[Option<LaneSpan>],
+    color_base: usize,
 ) {
     painter.rect_filled(layout.plot, 0.0, Color32::from_rgb(18, 19, 22));
     let indices: Vec<usize> = (0..data.channels.len()).collect();
@@ -329,7 +330,7 @@ fn draw_chop_overlay(
                 &span.columns,
                 lo,
                 hi,
-                channel_color(ci),
+                channel_color(color_base + ci),
                 fill,
             );
         }
@@ -350,7 +351,7 @@ fn draw_chop_overlay(
             painter.rect_filled(
                 Rect::from_min_max(row.min, Pos2::new(row.min.x + 3.0, row.max.y)),
                 0.0,
-                channel_color(ci),
+                channel_color(color_base + ci),
             );
             if row_h >= 8.0 {
                 let name: String = ch.name.chars().take(12).collect();
@@ -378,7 +379,12 @@ fn draw_chop_overlay(
     }
 }
 
-fn draw_chop_multisample(painter: &egui::Painter, data: &ChopData, layout: &ChopViewLayout) {
+fn draw_chop_multisample(
+    painter: &egui::Painter,
+    data: &ChopData,
+    layout: &ChopViewLayout,
+    color_base: usize,
+) {
     if data.channels.is_empty() || data.num_samples() < 2 {
         return;
     }
@@ -386,7 +392,7 @@ fn draw_chop_multisample(painter: &egui::Painter, data: &ChopData, layout: &Chop
     match layout.kind {
         ChopViewKind::Lanes => draw_chop_lanes(painter, data, layout, &spans),
         ChopViewKind::Overlay | ChopViewKind::Spark => {
-            draw_chop_overlay(painter, data, layout, &spans)
+            draw_chop_overlay(painter, data, layout, &spans, color_base)
         }
         ChopViewKind::Bars | ChopViewKind::Meters => {}
     }
@@ -440,6 +446,16 @@ fn trail_chop_data(app: &mut OtdApp, id: NodeId, data: &ChopData) -> ChopData {
         .unwrap_or_else(|| ChopData::new(Vec::new(), data.sample_rate, false))
 }
 
+pub(crate) fn chop_visible_window(n_ch: usize, height: f32, scroll: usize) -> (usize, usize) {
+    let n_ch = n_ch.max(1);
+    let fit = ((height / 12.0).floor() as usize).max(1);
+    if n_ch <= fit {
+        return (0, n_ch);
+    }
+    let start = scroll.min(n_ch - fit);
+    (start, fit)
+}
+
 pub(crate) fn draw_chop_body(app: &mut OtdApp, ui: &egui::Ui, id: NodeId, body: Rect, zoom: f32) {
     let source = if let Some(data) = app.snapshot_chop(id) {
         data.clone()
@@ -451,10 +467,64 @@ pub(crate) fn draw_chop_body(app: &mut OtdApp, ui: &egui::Ui, id: NodeId, body: 
         data
     };
     let data = trail_chop_data(app, id, &source);
-    paint_chop_data(ui, &data, body, zoom);
+    let ns = displayed_sample_count(&data);
+    let layout = chop_view_layout(body, data.channels.len(), ns);
+    if matches!(layout.kind, ChopViewKind::Overlay | ChopViewKind::Spark) {
+        let scroll = app
+            .canvas
+            .chop_channel_scroll
+            .get(&id)
+            .copied()
+            .unwrap_or(0);
+        let (start, count) = chop_visible_window(data.channels.len(), body.height(), scroll);
+        if count < data.channels.len()
+            && ui
+                .ctx()
+                .pointer_hover_pos()
+                .is_some_and(|p| body.contains(p))
+        {
+            let wheel = ui.input_mut(|i| {
+                let y = i.smooth_scroll_delta.y;
+                if y.abs() > 0.0 {
+                    i.smooth_scroll_delta = egui::Vec2::ZERO;
+                }
+                y
+            });
+            if wheel.abs() > 0.0 {
+                let next = if wheel > 0.0 {
+                    start.saturating_sub(1)
+                } else {
+                    (start + 1).min(data.channels.len().saturating_sub(count))
+                };
+                app.canvas.chop_channel_scroll.insert(id, next);
+            }
+        }
+        let start = app
+            .canvas
+            .chop_channel_scroll
+            .get(&id)
+            .copied()
+            .unwrap_or(0);
+        let (start, count) = chop_visible_window(data.channels.len(), body.height(), start);
+        let view = ChopData::new(
+            data.channels[start..start + count].to_vec(),
+            data.sample_rate,
+            data.time_sliced,
+        );
+        paint_chop_data(ui, &view, body, zoom, start, data.channels.len());
+        return;
+    }
+    paint_chop_data(ui, &data, body, zoom, 0, data.channels.len());
 }
 
-fn paint_chop_data(ui: &egui::Ui, data: &ChopData, body: Rect, zoom: f32) {
+fn paint_chop_data(
+    ui: &egui::Ui,
+    data: &ChopData,
+    body: Rect,
+    zoom: f32,
+    color_base: usize,
+    total: usize,
+) {
     if data.channels.is_empty() {
         return;
     }
@@ -464,6 +534,20 @@ fn paint_chop_data(ui: &egui::Ui, data: &ChopData, body: Rect, zoom: f32) {
     if ns <= 1 {
         draw_chop_single_sample(&painter, data, zoom, &layout);
     } else {
-        draw_chop_multisample(&painter, data, &layout);
+        draw_chop_multisample(&painter, data, &layout, color_base);
+    }
+    if total > data.channels.len() {
+        painter.text(
+            body.right_top() + egui::Vec2::new(-4.0, 3.0),
+            egui::Align2::RIGHT_TOP,
+            format!(
+                "{}-{} / {}",
+                color_base + 1,
+                color_base + data.channels.len(),
+                total
+            ),
+            chop_ui_font(10.0),
+            Color32::from_rgb(180, 184, 196),
+        );
     }
 }

@@ -105,6 +105,7 @@ impl OtdApp {
         self.canvas.viewer_dat_scroll.remove(&id);
         self.canvas.viewer_sop_orbit.remove(&id);
         self.canvas.chop_trails.remove(&id);
+        self.canvas.chop_channel_scroll.remove(&id);
         self.param_inspector_page.remove(&id);
         self.canvas.callback_embedded.remove(&id);
         self.perform_shell.window_close_flags.remove(&id);

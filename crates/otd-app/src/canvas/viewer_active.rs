@@ -354,4 +354,7 @@ pub(crate) fn prune_viewer_state(app: &mut OtdApp) {
     app.canvas
         .chop_trails
         .retain(|id, _| app.graph.contains(*id));
+    app.canvas
+        .chop_channel_scroll
+        .retain(|id, _| app.graph.contains(*id));
 }

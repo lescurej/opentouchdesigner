@@ -34,6 +34,7 @@ pub struct CanvasState {
     pub viewer_dat_scroll: HashMap<NodeId, egui::Vec2>,
     pub viewer_sop_orbit: HashMap<NodeId, otd_gpu::OrbitCamera>,
     pub chop_trails: HashMap<NodeId, ChopTrail>,
+    pub chop_channel_scroll: HashMap<NodeId, usize>,
     pub visible: Vec<NodeId>,
     pub(crate) skip_canvas_deselect_once: bool,
     pub canvas_rename: Option<(NodeId, String)>,

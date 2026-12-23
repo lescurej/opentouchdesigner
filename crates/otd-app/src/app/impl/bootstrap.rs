@@ -59,6 +59,7 @@ impl OtdApp {
                 viewer_dat_scroll: std::collections::HashMap::new(),
                 viewer_sop_orbit: std::collections::HashMap::new(),
                 chop_trails: std::collections::HashMap::new(),
+                chop_channel_scroll: std::collections::HashMap::new(),
                 visible: Vec::new(),
                 skip_canvas_deselect_once: false,
                 canvas_rename: None,
