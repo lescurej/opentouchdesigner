@@ -71,6 +71,22 @@ pub fn trs(t: [f32; 3], r: [f32; 3], s: [f32; 3]) -> Mat4 {
     mul(translation(t), mul(rotation(r), scaling(s)))
 }
 
+pub fn transform_point(m: Mat4, p: [f32; 3]) -> [f32; 3] {
+    [
+        m[0][0] * p[0] + m[1][0] * p[1] + m[2][0] * p[2] + m[3][0],
+        m[0][1] * p[0] + m[1][1] * p[1] + m[2][1] * p[2] + m[3][1],
+        m[0][2] * p[0] + m[1][2] * p[1] + m[2][2] * p[2] + m[3][2],
+    ]
+}
+
+pub fn transform_dir(m: Mat4, p: [f32; 3]) -> [f32; 3] {
+    [
+        m[0][0] * p[0] + m[1][0] * p[1] + m[2][0] * p[2],
+        m[0][1] * p[0] + m[1][1] * p[1] + m[2][1] * p[2],
+        m[0][2] * p[0] + m[1][2] * p[1] + m[2][2] * p[2],
+    ]
+}
+
 /// Right-handed perspective onto wgpu's 0..1 depth range.
 pub fn perspective(fov_deg: f32, aspect: f32, near: f32, far: f32) -> Mat4 {
     let f = 1.0 / (fov_deg.to_radians() * 0.5).tan();

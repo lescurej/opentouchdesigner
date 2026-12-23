@@ -9,7 +9,9 @@ use crate::scene::Scene;
 use crate::texture::TopTexture;
 
 use super::dispatch::{Pass, PipelineRef};
-use super::{NodeGpu, PendingRecord, SOP_PREVIEW_SIZE, SopPreviewGpu, TopEngine, Uniforms};
+use super::{
+    NodeGpu, PendingRecord, SOP_PREVIEW_MAX, SOP_PREVIEW_SIZE, SopPreviewGpu, TopEngine, Uniforms,
+};
 
 impl TopEngine {
     pub fn output(&self, graph: &Graph, id: NodeId) -> Option<&TopTexture> {
@@ -56,22 +58,21 @@ impl TopEngine {
         orthographic: bool,
         show_axes: bool,
         geo_stamp: u64,
+        size: u32,
     ) -> Result<bool, CookError> {
         if geo.is_empty() {
             self.clear_sop_preview(id);
             return Ok(false);
         }
+        let size = size.clamp(SOP_PREVIEW_SIZE, SOP_PREVIEW_MAX);
         let key =
             render3d::sop_preview_cache_key(geo_stamp, orbit, wireframe, orthographic, show_axes);
-        if self
-            .sop_previews
-            .get(id)
-            .is_some_and(|p| p.cache_key == key)
-        {
+        if self.sop_previews.get(id).is_some_and(|p| {
+            p.cache_key == key && p.output.key.width == size && p.output.key.height == size
+        }) {
             return Ok(false);
         }
 
-        let size = SOP_PREVIEW_SIZE;
         let aspect = 1.0;
         let description =
             render3d::describe_sop_preview(geo, aspect, orbit, wireframe, orthographic, show_axes);
@@ -415,6 +416,7 @@ impl TopEngine {
             .write_buffer(&buf, 0, bytemuck::bytes_of(&data));
         buf
     }
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn cached_bind(
         &mut self,
         label: &str,

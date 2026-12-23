@@ -89,6 +89,9 @@ fn paint_display_tile(app: &mut OtdApp, ui: &egui::Ui, id: NodeId, inner: Rect, 
         Family::Chop => draw_chop_body(app, ui, id, inner, zoom),
         Family::Dat => draw_dat_body(app, ui, id, inner, zoom, Vec2::ZERO),
         Family::Sop => draw_sop_viewer(app, ui, id, inner, zoom),
+        Family::Comp if otd_gpu::scene::is_geometry_comp(&app.graph.node(id).op_type) => {
+            draw_sop_viewer(app, ui, id, inner, zoom);
+        }
         Family::Mat => {
             if let Some(out) = app.graph.resolve_output(id) {
                 if app.graph.node(out).family == Family::Top {

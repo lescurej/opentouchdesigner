@@ -2,6 +2,7 @@ use super::*;
 
 impl eframe::App for OtdApp {
     fn raw_input_hook(&mut self, ctx: &egui::Context, _raw_input: &mut egui::RawInput) {
+        self.ui_pixels_per_point = ctx.pixels_per_point();
         self.sync_pending_textures(ctx);
         if self.transport.playing {
             self.sync_playing_display_blits(ctx);

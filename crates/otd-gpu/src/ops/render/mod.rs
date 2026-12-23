@@ -2,7 +2,7 @@ use otd_core::indexmap::IndexMap;
 use otd_core::{Connector, EvalContext, Family, Graph, Node, NodeId, OpDef, Param};
 
 use super::helpers::*;
-use super::{NULL_SHADER, Sizing, TopCook, TopSpec};
+use super::{Sizing, TopCook, TopSpec, NULL_SHADER};
 
 pub const TYPE_NAME: &str = "renderTOP";
 
@@ -25,7 +25,6 @@ pub(crate) fn dependencies(graph: &Graph, node: &Node) -> Vec<NodeId> {
         let Some(n) = graph.get(cur) else { continue };
         if n.op_type == crate::scene::GEOMETRY || n.op_type == "geotextCOMP" {
             found.push(cur);
-            continue;
         }
         stack.extend(n.children.iter().copied());
     }

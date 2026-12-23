@@ -29,7 +29,8 @@ pub(crate) fn cook_roots(
             || otd_engine::execute::is_execute(&node.op_type)
             || (node.flags.viewer
                 && visible.contains(&id)
-                && node.family != otd_core::Family::Comp);
+                && (node.family != otd_core::Family::Comp
+                    || otd_gpu::scene::is_geometry_comp(&node.op_type)));
         if wanted && !roots.contains(&id) {
             roots.push(id);
         }

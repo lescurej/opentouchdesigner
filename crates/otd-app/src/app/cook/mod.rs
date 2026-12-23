@@ -7,6 +7,7 @@ mod thumbs;
 
 const VIEWER_THUMB_MAX: u32 = 320;
 const VIEWER_THUMB_MAX_PLAYING: u32 = 192;
+const VIEWER_THUMB_CAP: u32 = 2048;
 
 impl OtdApp {
     pub(crate) fn sync_viewport_playback(&mut self, ctx: &egui::Context) {

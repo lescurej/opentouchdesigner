@@ -94,6 +94,9 @@ pub(crate) fn paint_node_body(
                 }
             }
             Family::Sop => draw_sop_viewer(app, ui, id, body, zoom),
+            Family::Comp if panel_local_empty && otd_gpu::scene::is_geometry_comp(op_label) => {
+                draw_sop_viewer(app, ui, id, body, zoom);
+            }
             Family::Comp if panel_local_empty && !otd_engine::panel::is_panel_type(op_label) => {
                 if let Some(out) = comp_view_top(&app.graph, id) {
                     if let Some((tid, size)) = app.thumbnail(out) {

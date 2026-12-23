@@ -162,6 +162,16 @@ impl Cooker for Engines {
                 deps.push(src);
             }
         }
+        if graph
+            .get(id)
+            .is_some_and(|n| otd_gpu::scene::is_geometry_comp(&n.op_type))
+        {
+            for src in otd_gpu::scene::geometry_comp_dependencies(graph, id) {
+                if src != id && !deps.contains(&src) {
+                    deps.push(src);
+                }
+            }
+        }
         deps
     }
 

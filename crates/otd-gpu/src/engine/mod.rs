@@ -164,6 +164,7 @@ pub(crate) struct SopPreviewGpu {
 
 /// Square resolution for SOP viewer thumbnails on the network.
 pub const SOP_PREVIEW_SIZE: u32 = 384;
+pub const SOP_PREVIEW_MAX: u32 = 1536;
 
 #[derive(Default)]
 pub(crate) struct MovieOutEdge {

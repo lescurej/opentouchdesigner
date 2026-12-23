@@ -65,6 +65,7 @@ pub struct OtdApp {
     sop_thumbs: HashMap<NodeId, NativeTopView>,
     thumb_sizes: HashMap<NodeId, [u32; 2]>,
     pending_texture_sync: Vec<NodeId>,
+    ui_pixels_per_point: f32,
     ui_snapshot: engine_snapshot::EngineUiSnapshot,
     /// The assistant panel: describe a patch, get operators.
     pub assistant: crate::assistant::Assistant,
@@ -136,6 +137,7 @@ mod transport;
 mod ui;
 
 pub use canvas_state::CanvasState;
+pub(crate) use canvas_state::ChopTrail;
 pub use document::DocumentState;
 pub use perform_shell::PerformShell;
 pub use transport::TransportState;
@@ -198,7 +200,8 @@ fn canvas_from_network(view: otd_core::NetworkView) -> CanvasView {
             },
         ),
         zoom: if view.zoom.is_finite() {
-            view.zoom.clamp(0.15, 3.0)
+            view.zoom
+                .clamp(crate::canvas::MIN_ZOOM, crate::canvas::MAX_ZOOM)
         } else {
             1.0
         },

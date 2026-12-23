@@ -80,7 +80,14 @@ pub(crate) fn collect_items(
             let sop_path = if geotext {
                 graph.path(id)
             } else {
-                scene::s(node, ctx, "sop")
+                let raw = scene::s(node, ctx, "sop");
+                if raw.trim().is_empty() {
+                    graph.path(id)
+                } else if let Some(sop) = scene::presented_sop(graph, id) {
+                    graph.path(sop)
+                } else {
+                    raw
+                }
             };
             let geometry = scene.geometry_arc(sop_path.trim())?;
             if geometry.is_empty() {
@@ -119,10 +126,10 @@ pub(crate) fn collect_items(
                 let look = scene::s(node, ctx, "lookat");
                 if look.trim().is_empty() {
                     math::trs(translate, rotate, scale)
-                } else if let Some(tid) = graph.find(look.trim()).or_else(|| {
-                    node.parent
-                        .and_then(|p| graph.find_from(p, look.trim()))
-                }) {
+                } else if let Some(tid) = graph
+                    .find(look.trim())
+                    .or_else(|| node.parent.and_then(|p| graph.find_from(p, look.trim())))
+                {
                     let target = scene::xform_translate(graph.node(tid), ctx);
                     let view = math::look_at(translate, target, [0.0, 1.0, 0.0]);
                     math::mul(invert_view(view), math::scaling(scale))
@@ -142,6 +149,75 @@ pub(crate) fn collect_items(
             })
         })
         .collect()
+}
+
+pub fn preview_geometry(
+    graph: &Graph,
+    root: &str,
+    ctx: &EvalContext,
+    scene: &dyn Scene,
+) -> otd_sop::Geometry {
+    let items = collect_items(graph, root, ctx, scene);
+    let mut points = Vec::new();
+    let mut indices = Vec::new();
+    let mut topology = otd_sop::Topology::Triangles;
+    let mut saw = false;
+    for item in items {
+        let instances = if item.instances.is_empty() {
+            vec![scene::Instance::default()]
+        } else {
+            item.instances.into_iter().take(256).collect()
+        };
+        for inst in instances {
+            let model = math::mul(
+                item.model,
+                math::trs(inst.translate, inst.rotate, inst.scale),
+            );
+            append_geometry(
+                &mut points,
+                &mut indices,
+                &mut topology,
+                &mut saw,
+                &item.geometry,
+                model,
+            );
+        }
+    }
+    otd_sop::Geometry {
+        points,
+        indices,
+        topology,
+        mat_path: String::new(),
+    }
+}
+
+fn append_geometry(
+    points: &mut Vec<otd_sop::Point>,
+    indices: &mut Vec<u32>,
+    topology: &mut otd_sop::Topology,
+    saw: &mut bool,
+    geo: &otd_sop::Geometry,
+    model: math::Mat4,
+) {
+    if geo.points.is_empty() {
+        return;
+    }
+    if !*saw {
+        *topology = geo.topology;
+        *saw = true;
+    }
+    let base = points.len() as u32;
+    for p in &geo.points {
+        let mut q = *p;
+        q.position = math::transform_point(model, p.position);
+        q.normal = math::transform_dir(model, p.normal);
+        points.push(q);
+    }
+    if geo.indices.is_empty() {
+        indices.extend(base..base + geo.points.len() as u32);
+    } else {
+        indices.extend(geo.indices.iter().map(|i| i + base));
+    }
 }
 
 fn invert_view(v: math::Mat4) -> math::Mat4 {

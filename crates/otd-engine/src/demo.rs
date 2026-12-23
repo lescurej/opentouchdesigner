@@ -680,12 +680,18 @@ pub fn instanced_audio(registry: &OpRegistry) -> (Graph, NodeId) {
     graph
         .set_param(geo, "instancechop", Value::Str("/instances".into()))
         .unwrap();
-    graph.set_param(geo, "ty", Value::Str("".into())).unwrap();
-    // One channel of scale drives every instance — the "all of them breathe
-    // together" case.
-    graph.set_param(geo, "sx", Value::Str("sx".into())).unwrap();
-    graph.set_param(geo, "sy", Value::Str("sx".into())).unwrap();
-    graph.set_param(geo, "sz", Value::Str("sx".into())).unwrap();
+    graph
+        .set_param(geo, "instancety", Value::Str("".into()))
+        .unwrap();
+    graph
+        .set_param(geo, "instancesx", Value::Str("sx".into()))
+        .unwrap();
+    graph
+        .set_param(geo, "instancesy", Value::Str("sx".into()))
+        .unwrap();
+    graph
+        .set_param(geo, "instancesz", Value::Str("sx".into()))
+        .unwrap();
 
     graph
         .set_param(cam, "translate", Value::Vec3([0.0, 3.5, 7.0]))

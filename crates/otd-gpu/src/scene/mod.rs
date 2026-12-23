@@ -33,6 +33,7 @@ pub trait Scene {
 }
 
 mod defs;
+mod geometry_comp;
 mod helpers;
 mod instance;
 mod params;
@@ -41,5 +42,6 @@ pub use defs::{
     CAMERA, CONSTANT_MAT, GEOMETRY, LIGHT, PBR, PHONG, POINT_SPRITE, Shading, WIREFRAME, defs,
     register_all,
 };
+pub use geometry_comp::{geometry_comp_dependencies, is_geometry_comp, presented_sop};
 pub use helpers::{b, f, menu, s, v3, v4, xform_rotate, xform_scale, xform_translate};
 pub use instance::{Instance, instances};

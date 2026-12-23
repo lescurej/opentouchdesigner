@@ -67,7 +67,9 @@ fn node_is_output_root(graph: &Graph, id: NodeId, watched: &HashSet<NodeId>) -> 
 
 fn node_is_editor_root(graph: &Graph, id: NodeId, visible: &[NodeId]) -> bool {
     let node = graph.node(id);
-    node.flags.viewer && visible.contains(&id) && node.family != Family::Comp
+    node.flags.viewer
+        && visible.contains(&id)
+        && (node.family != Family::Comp || otd_gpu::scene::is_geometry_comp(&node.op_type))
 }
 
 pub struct OutputRootsRequest<'a> {

@@ -291,6 +291,34 @@ impl Engines {
         self.geometry.get(id)
     }
 
+    pub fn preview_geometry(&self, graph: &Graph, id: NodeId) -> Option<Geometry> {
+        let node = graph.get(id)?;
+        if node.family == otd_core::Family::Sop {
+            return self.geometry.get(id).cloned();
+        }
+        if !otd_gpu::scene::is_geometry_comp(&node.op_type) {
+            return None;
+        }
+        let path = graph.path(id);
+        let view = crate::scene_view::SceneView {
+            graph,
+            geometry: &self.geometry,
+            channels: &self.channels,
+            pixels: std::collections::HashMap::new(),
+        };
+        let geo = otd_gpu::render3d::preview_geometry(
+            graph,
+            &path,
+            &otd_core::EvalContext::default(),
+            &view,
+        );
+        if geo.points.is_empty() {
+            None
+        } else {
+            Some(geo)
+        }
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub fn render_sop_preview(
         &mut self,
@@ -301,6 +329,7 @@ impl Engines {
         orthographic: bool,
         show_axes: bool,
         geo_stamp: u64,
+        size: u32,
     ) -> Result<bool, CookError> {
         self.top.render_sop_preview(
             id,
@@ -310,21 +339,24 @@ impl Engines {
             orthographic,
             show_axes,
             geo_stamp,
+            size,
         )
     }
 
     pub fn render_stored_sop_preview(
         &mut self,
+        graph: &Graph,
         id: NodeId,
         orbit: &otd_gpu::OrbitCamera,
+        size: u32,
     ) -> Result<bool, CookError> {
-        let Engines { geometry, top, .. } = self;
-        let Some(geo) = geometry.get(id) else {
-            top.clear_sop_preview(id);
+        let Some(geo) = self.preview_geometry(graph, id) else {
+            self.top.clear_sop_preview(id);
             return Ok(false);
         };
         let stamp = geo.preview_stamp();
-        top.render_sop_preview(id, geo, orbit, false, false, true, stamp)
+        self.top
+            .render_sop_preview(id, &geo, orbit, false, false, true, stamp, size)
     }
 
     pub fn drop_sop_previews_except(&mut self, keep: &[NodeId]) {
