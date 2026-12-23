@@ -22,6 +22,42 @@ pub fn decode_td_dat_text(bytes: &[u8]) -> String {
     }
 }
 
+pub fn decode_td_table(bytes: &[u8]) -> Option<String> {
+    if bytes.len() < 19 || !bytes.starts_with(b"1\n*") {
+        return None;
+    }
+    let mut i = 3;
+    let _flags = read_u32(bytes, &mut i)?;
+    let rows = read_u32(bytes, &mut i)? as usize;
+    let cols = read_u32(bytes, &mut i)? as usize;
+    let _ = read_u32(bytes, &mut i)?;
+    if rows == 0 || cols == 0 || rows > 1_000_000 || cols > 10_000 {
+        return None;
+    }
+    let mut grid = Vec::with_capacity(rows);
+    for _ in 0..rows {
+        let mut row = Vec::with_capacity(cols);
+        for _ in 0..cols {
+            let _kind = read_u32(bytes, &mut i)?;
+            let len = read_u32(bytes, &mut i)? as usize;
+            if i + len > bytes.len() {
+                return None;
+            }
+            row.push(String::from_utf8_lossy(&bytes[i..i + len]).into_owned());
+            i += len;
+        }
+        grid.push(row.join("\t"));
+    }
+    Some(grid.join("\n"))
+}
+
+fn read_u32(bytes: &[u8], i: &mut usize) -> Option<u32> {
+    let end = i.checked_add(4)?;
+    let slice = bytes.get(*i..end)?;
+    *i = end;
+    Some(u32::from_be_bytes(slice.try_into().ok()?))
+}
+
 #[cfg(test)]
 #[path = "tests/dat_text__tests.rs"]
 mod tests;

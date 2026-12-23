@@ -57,8 +57,13 @@ pub(crate) fn resolve_input_ref(
 
 pub(crate) fn dat_text_sidecar(files: &BTreeMap<String, Vec<u8>>, td_path: &str) -> Option<String> {
     let key = format!("{td_path}.text");
-    let bytes = files.get(&key)?;
-    Some(crate::dat_text::decode_td_dat_text(bytes))
+    if let Some(bytes) = files.get(&key) {
+        return Some(crate::dat_text::decode_td_dat_text(bytes));
+    }
+    let table = format!("{td_path}.table");
+    files
+        .get(&table)
+        .and_then(|bytes| crate::dat_text::decode_td_table(bytes))
 }
 
 pub(crate) fn data_sidecar_rel(

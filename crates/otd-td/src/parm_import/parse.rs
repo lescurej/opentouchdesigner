@@ -28,11 +28,11 @@ pub fn parse_parm_block(text: &str) -> Vec<ParsedParm> {
 }
 
 pub(crate) fn parse_parm_line(line: &str) -> Option<ParsedParm> {
-    let mut parts = line.split_whitespace().collect::<Vec<_>>();
+    let mut parts = split_td_tokens(line);
     if parts.len() < 2 {
         return None;
     }
-    let key = parts.remove(0).to_string();
+    let key = parts.remove(0);
     let mode: u32 = parts.first()?.parse().ok()?;
     parts.remove(0);
     if parts.is_empty() {
@@ -55,7 +55,7 @@ pub(crate) fn parse_parm_line(line: &str) -> Option<ParsedParm> {
             })
         }
         16 => {
-            let default = parts.first().copied().unwrap_or("0");
+            let default = parts.first().map(String::as_str).unwrap_or("0");
             let expr = parts[1..].join(" ");
             Some(ParsedParm {
                 key,
@@ -74,8 +74,8 @@ pub(crate) fn parse_parm_line(line: &str) -> Option<ParsedParm> {
             })
         }
         17 | 49 => {
-            let expr = parts.last().map(|s| s.to_string()).unwrap_or_default();
-            let default = parts.first().copied().unwrap_or("");
+            let default = parts.first().map(String::as_str).unwrap_or("");
+            let expr = parts[1..].join(" ");
             Some(ParsedParm {
                 key,
                 td_mode: mode,
@@ -102,6 +102,29 @@ pub(crate) fn parse_parm_line(line: &str) -> Option<ParsedParm> {
             })
         }
     }
+}
+
+fn split_td_tokens(line: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut cur = String::new();
+    let mut quote: Option<char> = None;
+    for ch in line.chars() {
+        match quote {
+            Some(q) if ch == q => quote = None,
+            Some(_) => cur.push(ch),
+            None if ch == '"' => quote = Some(ch),
+            None if ch.is_whitespace() => {
+                if !cur.is_empty() {
+                    out.push(std::mem::take(&mut cur));
+                }
+            }
+            None => cur.push(ch),
+        }
+    }
+    if !cur.is_empty() {
+        out.push(cur);
+    }
+    out
 }
 
 fn unquote_td(s: &str) -> &str {

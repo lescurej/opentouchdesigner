@@ -83,6 +83,16 @@ fn geotext_text_mode_17_expression() {
 }
 
 #[test]
+fn quoted_mode_49_keeps_spaces_in_expression() {
+    let p = parse_parm_line(r#"torange1 49 -180 "op('limits')['min_rotation', 1]""#).unwrap();
+    assert_eq!(
+        p.expression.as_deref(),
+        Some("op('limits')['min_rotation', 1]")
+    );
+    assert_eq!(p.constant, Some(otd_core::Value::Float(-180.0)));
+}
+
+#[test]
 fn rename_mode_49_expression_on_to() {
     let p = parse_parm_line("renameto 49 f'{parent().name}/*' f'{parent().name}/*'").unwrap();
     assert_eq!(p.expression.as_deref(), Some("f'{parent().name}/*'"));

@@ -9,6 +9,7 @@ pub fn parm_target_keys(otd_op: &str, td_key: &str) -> Vec<String> {
         ("phongMAT", "diffr" | "diffg" | "diffb") => vec!["basecolor".into()],
         ("phongMAT", "specr" | "specg" | "specb") => vec!["specular".into()],
         ("phongMAT", "emitr" | "emitg" | "emitb") => vec!["emit".into()],
+        ("phongMAT", "ambr" | "ambg" | "ambb") => vec!["ambient".into()],
         ("constantMAT", "emitr" | "emitg" | "emitb") => vec!["emit".into()],
         _ => vec![map_parm_key(otd_op, td_key)],
     }

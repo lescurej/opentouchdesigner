@@ -62,6 +62,8 @@ pub fn apply_parsed_parms(
 
     let mut phong_diff = [0.0f64, 0.0, 0.0];
     let mut phong_diff_set = false;
+    let mut phong_amb = [0.2f64, 0.2, 0.2];
+    let mut phong_amb_set = false;
     let mut phong_spec = 0.0f64;
     let mut phong_spec_set = false;
     let mut phong_emit = 0.0f64;
@@ -81,6 +83,18 @@ pub fn apply_parsed_parms(
                     "colorr" => constant_color[0] = *v,
                     "colorg" => constant_color[1] = *v,
                     "colorb" => constant_color[2] = *v,
+                    _ => {}
+                }
+            }
+            continue;
+        }
+        if otd_op == "phongMAT" && matches!(td_key, "ambr" | "ambg" | "ambb") {
+            if let Some(Value::Float(v)) = &constant {
+                phong_amb_set = true;
+                match td_key {
+                    "ambr" => phong_amb[0] = *v,
+                    "ambg" => phong_amb[1] = *v,
+                    "ambb" => phong_amb[2] = *v,
                     _ => {}
                 }
             }
@@ -173,5 +187,12 @@ pub fn apply_parsed_parms(
     }
     if phong_emit_set && graph.node(id).params.contains_key("emit") {
         let _ = graph.set_param(id, "emit", Value::Float(phong_emit));
+    }
+    if phong_amb_set && graph.node(id).params.contains_key("ambient") {
+        let _ = graph.set_param(
+            id,
+            "ambient",
+            Value::Vec4([phong_amb[0], phong_amb[1], phong_amb[2], 1.0]),
+        );
     }
 }

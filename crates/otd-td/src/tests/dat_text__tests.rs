@@ -18,3 +18,14 @@ fn protomarquee_text1_has_no_binary_prefix() {
     );
     assert!(!text.contains('\0'));
 }
+
+#[test]
+fn yipman_limits_table_decodes() {
+    let path = "/Users/johanlescure/Downloads/yipman1.tox.dir/yipman1/limits.table";
+    let Ok(bytes) = fs::read(path) else {
+        return;
+    };
+    let text = decode_td_table(&bytes).expect("table");
+    assert!(text.contains("min_rotation\t-180"), "{text}");
+    assert!(text.contains("max_rotation\t180"), "{text}");
+}
