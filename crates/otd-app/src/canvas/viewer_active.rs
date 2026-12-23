@@ -171,6 +171,14 @@ pub(crate) fn handle_sop_viewer_input(app: &mut OtdApp, ui: &mut Ui, id: NodeId,
             .insert(id, otd_gpu::OrbitCamera::reset_view());
         return;
     }
+    resp.context_menu(|ui| {
+        if ui.button("Home").clicked() {
+            app.canvas
+                .viewer_sop_orbit
+                .insert(id, otd_gpu::OrbitCamera::reset_view());
+            ui.close();
+        }
+    });
     let radius = sop_orbit_radius(app, id);
     let view = sop_view_square(body);
     let aspect = 1.0;
@@ -219,16 +227,32 @@ pub(crate) fn handle_sop_viewer_input(app: &mut OtdApp, ui: &mut Ui, id: NodeId,
 }
 
 pub(crate) fn home_hovered_sop_viewer(app: &mut OtdApp, ui: &Ui) -> bool {
-    let Some(pointer) = ui.ctx().pointer_hover_pos() else {
-        return false;
-    };
-    let Some(id) = hovered_operating_sop(app, ui, pointer) else {
+    let id = ui
+        .ctx()
+        .pointer_hover_pos()
+        .and_then(|pointer| hovered_operating_sop(app, ui, pointer))
+        .or_else(|| selected_sop_viewer(app));
+    let Some(id) = id else {
         return false;
     };
     app.canvas
         .viewer_sop_orbit
         .insert(id, otd_gpu::OrbitCamera::reset_view());
     true
+}
+
+fn selected_sop_viewer(app: &OtdApp) -> Option<NodeId> {
+    let id = app.canvas.selected?;
+    if !app.graph.contains(id) {
+        return None;
+    }
+    let node = app.graph.node(id);
+    let sop = node.family == Family::Sop || otd_gpu::scene::is_geometry_comp(&node.op_type);
+    if sop && node.flags.viewer {
+        Some(id)
+    } else {
+        None
+    }
 }
 
 fn hovered_operating_sop(app: &OtdApp, ui: &Ui, pointer: Pos2) -> Option<NodeId> {
