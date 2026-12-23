@@ -15,10 +15,14 @@ pub(crate) fn params() -> IndexMap<String, Param> {
 }
 
 pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
-    let input = c.input(0).clone();
+    let input = c.input(0);
     let mut channels = input.channels.clone();
     if c.menu("method") == 0 {
-        channels.sort_by_key(|a| suffix_key(&a.name));
+        if c.b("legacypattern") {
+            channels.sort_by(|a, b| a.name.cmp(&b.name));
+        } else {
+            channels.sort_by_key(|a| suffix_key(&a.name));
+        }
     }
     ChopData::new(channels, input.sample_rate, input.time_sliced)
 }
