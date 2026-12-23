@@ -53,7 +53,7 @@ pub(crate) fn draw_sop_body(app: &OtdApp, ui: &egui::Ui, id: NodeId, body: Rect,
             }
         }
     }
-    if zoom > 0.45 {
+    if zoom > 0.28 {
         painter.text(
             body.left_bottom() + Vec2::new(3.0, -2.0),
             Align2::LEFT_BOTTOM,
