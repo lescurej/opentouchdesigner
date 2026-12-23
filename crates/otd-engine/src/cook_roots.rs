@@ -13,13 +13,24 @@ pub fn operators_watched_by_info_parameter(graph: &Graph) -> HashSet<NodeId> {
         if op != INFO && op != PARAMETER {
             continue;
         }
-        let path = graph
-            .node(id)
-            .param("op")
-            .map(|p| p.eval(&EvalContext::default()).as_str())
-            .unwrap_or_default();
-        if let Some(watch) = info::resolve_op_from(graph, id, &path) {
-            set.insert(watch);
+        let mut paths = vec![
+            graph
+                .node(id)
+                .param("op")
+                .map(|p| p.eval(&EvalContext::default()).as_str())
+                .unwrap_or_default(),
+        ];
+        if op == PARAMETER {
+            if let Some(ops) = graph.node(id).param("ops") {
+                paths.push(ops.eval(&EvalContext::default()).as_str());
+            }
+        }
+        for path in paths {
+            for token in path.split_whitespace() {
+                if let Some(watch) = info::resolve_op_from(graph, id, token) {
+                    set.insert(watch);
+                }
+            }
         }
     }
     set
