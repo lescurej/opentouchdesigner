@@ -376,8 +376,7 @@ impl Engines {
             self.preview_cache.remove(&id);
             return Vec::new();
         }
-        let stamp = preview_items_stamp(&items)
-            ^ (self.preview_time.frame as u64).wrapping_mul(0x9E37_79B9);
+        let stamp = preview_items_stamp(&items);
         if let Some((seen, cached)) = self.preview_cache.get(&id) {
             if *seen == stamp {
                 return cached.clone();
@@ -427,8 +426,7 @@ impl Engines {
             self.preview_cache.remove(&id);
             return Ok(false);
         }
-        let stamp = preview_items_stamp(&items)
-            ^ (self.preview_time.frame as u64).wrapping_mul(0x9E37_79B9);
+        let stamp = preview_items_stamp(&items);
         self.top
             .render_sop_preview(id, items, orbit, false, false, true, stamp, width, height)
     }
@@ -475,12 +473,24 @@ fn preview_items_stamp(items: &[otd_gpu::DrawItem]) -> u64 {
         item.geometry.preview_stamp().hash(&mut h);
         item.instances.len().hash(&mut h);
         if let Some(first) = item.instances.first() {
-            for v in first.translate {
+            for v in first
+                .translate
+                .iter()
+                .chain(&first.rotate)
+                .chain(&first.scale)
+                .chain(&first.color)
+            {
                 v.to_bits().hash(&mut h);
             }
         }
         if let Some(last) = item.instances.last() {
-            for v in last.translate {
+            for v in last
+                .translate
+                .iter()
+                .chain(&last.rotate)
+                .chain(&last.scale)
+                .chain(&last.color)
+            {
                 v.to_bits().hash(&mut h);
             }
         }
