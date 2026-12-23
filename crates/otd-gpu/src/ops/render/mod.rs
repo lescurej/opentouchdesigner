@@ -11,6 +11,22 @@ pub fn dependencies(graph: &Graph, node: &Node) -> Vec<NodeId> {
 }
 
 pub fn dependencies_ctx(graph: &Graph, node: &Node, eval: &EvalContext) -> Vec<NodeId> {
+    let Some(id) = graph
+        .walk()
+        .into_iter()
+        .find(|&id| std::ptr::eq(graph.node(id), node))
+    else {
+        return Vec::new();
+    };
+    dependencies_for_ctx(graph, id, eval)
+}
+
+pub fn dependencies_for_ctx(
+    graph: &Graph,
+    id: NodeId,
+    eval: &EvalContext,
+) -> Vec<NodeId> {
+    let node = graph.node(id);
     let root = node
         .param("geometry")
         .map(|p| p.eval(eval).as_str())
@@ -18,7 +34,9 @@ pub fn dependencies_ctx(graph: &Graph, node: &Node, eval: &EvalContext) -> Vec<N
     let start = if root.trim().is_empty() {
         Some(graph.root())
     } else {
-        graph.find(root.trim())
+        graph
+            .find(root.trim())
+            .or_else(|| graph.find_from(id, root.trim()))
     };
     let Some(start) = start else {
         return Vec::new();

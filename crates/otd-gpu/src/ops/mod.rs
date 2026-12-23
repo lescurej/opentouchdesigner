@@ -50,6 +50,7 @@ pub(crate) use movie_out::{
 pub(crate) use ramp::lut as ramp_lut;
 pub use render::dependencies as render_dependencies;
 pub use render::dependencies_ctx as render_dependencies_ctx;
+pub use render::dependencies_for_ctx as render_dependencies_for_ctx;
 pub(crate) use screen_grab::{SCREEN_GRAB, endpoint as screen_endpoint, open as screen_open};
 pub(crate) use select::target as select_target;
 pub(crate) use select::target_ctx as select_target_ctx;

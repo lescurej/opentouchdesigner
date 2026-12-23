@@ -98,7 +98,7 @@ impl Cooker for Engines {
             let node_path = graph.path(id);
             let net = Network::new(graph, &self.channels);
             let eval = self.live_eval(&node_path, &net);
-            for src in otd_gpu::ops::render_dependencies_ctx(graph, graph.node(id), &eval) {
+            for src in otd_gpu::ops::render_dependencies_for_ctx(graph, id, &eval) {
                 if !deps.contains(&src) {
                     deps.push(src);
                 }
