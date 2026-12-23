@@ -3,7 +3,7 @@ use otd_core::Value;
 
 pub fn td_param_label(ui: &mut Ui, label: &str) {
     ui.allocate_ui_with_layout(
-        egui::vec2(155.0, 22.0),
+        egui::vec2(132.0, 22.0),
         egui::Layout::right_to_left(egui::Align::Center),
         |ui| {
             ui.label(RichText::new(label).color(Color32::from_rgb(175, 178, 188)));
@@ -74,6 +74,7 @@ pub fn td_slider_field(
                     .add(egui::DragValue::new(v).speed(0.01).max_decimals(4))
                     .changed();
                 if let Some((lo, hi)) = range {
+                    ui.spacing_mut().slider_width = ui.available_width().max(36.0);
                     changed |= ui
                         .add(egui::Slider::new(v, lo..=hi).show_value(false))
                         .changed();
@@ -86,6 +87,7 @@ pub fn td_slider_field(
             ui.horizontal(|ui| {
                 changed |= ui.add(egui::DragValue::new(v).speed(1.0)).changed();
                 if let Some((lo, hi)) = range {
+                    ui.spacing_mut().slider_width = ui.available_width().max(36.0);
                     changed |= ui
                         .add(egui::Slider::new(v, lo as i64..=hi as i64).show_value(false))
                         .changed();
@@ -95,6 +97,23 @@ pub fn td_slider_field(
         }
         _ => value_widget_basic(ui, key, value, range, None, false),
     }
+}
+
+fn drag_components(ui: &mut Ui, values: &mut [f64]) -> bool {
+    let mut changed = false;
+    ui.horizontal_wrapped(|ui| {
+        let n = values.len().max(1) as f32;
+        let w = ((ui.available_width() - 8.0 * (n - 1.0)) / n).clamp(36.0, 88.0);
+        for c in values.iter_mut() {
+            changed |= ui
+                .add_sized(
+                    [w, 18.0],
+                    egui::DragValue::new(c).speed(0.01).max_decimals(4),
+                )
+                .changed();
+        }
+    });
+    changed
 }
 
 pub fn value_widget_basic(
@@ -121,7 +140,7 @@ pub fn value_widget_basic(
             .unwrap_or_else(|| current.clone());
         let response = egui::ComboBox::from_id_salt(key)
             .selected_text(shown)
-            .width(ui.available_width())
+            .width(ui.available_width().max(40.0))
             .show_ui(ui, |ui| {
                 for item in items {
                     let label = if item.option.is_empty() {
@@ -160,22 +179,14 @@ pub fn value_widget_basic(
             None => ui.add(egui::DragValue::new(v).speed(1.0)).changed(),
         },
         Value::Bool(v) => td_toggle(ui, v),
-        Value::Str(v) => ui.text_edit_singleline(v).changed(),
-        Value::Select(v) => ui.text_edit_singleline(v).changed(),
-        Value::Vec2(v) => {
-            let mut changed = false;
-            for c in v.iter_mut() {
-                changed |= ui.add(egui::DragValue::new(c).speed(0.01)).changed();
-            }
-            changed
-        }
-        Value::Vec3(v) => {
-            let mut changed = false;
-            for c in v.iter_mut() {
-                changed |= ui.add(egui::DragValue::new(c).speed(0.01)).changed();
-            }
-            changed
-        }
+        Value::Str(v) => ui
+            .add(egui::TextEdit::singleline(v).desired_width(ui.available_width().max(40.0)))
+            .changed(),
+        Value::Select(v) => ui
+            .add(egui::TextEdit::singleline(v).desired_width(ui.available_width().max(40.0)))
+            .changed(),
+        Value::Vec2(v) => drag_components(ui, v),
+        Value::Vec3(v) => drag_components(ui, v),
         Value::Vec4(v) => {
             if key.contains("color") {
                 let mut rgba = [v[0] as f32, v[1] as f32, v[2] as f32, v[3] as f32];
@@ -190,11 +201,7 @@ pub fn value_widget_basic(
                 }
                 false
             } else {
-                let mut changed = false;
-                for c in v.iter_mut() {
-                    changed |= ui.add(egui::DragValue::new(c).speed(0.01)).changed();
-                }
-                changed
+                drag_components(ui, v)
             }
         }
     }

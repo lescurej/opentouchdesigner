@@ -14,7 +14,7 @@ pub(crate) fn file_row(app: &mut OtdApp, ui: &mut egui::Ui, id: otd_core::NodeId
     let mut path = param.value.as_str();
     let op_type = node.op_type.clone();
 
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         ui.label(label);
         if ui.button("Browse…").clicked() {
             let picked = crate::media::pick_for(&op_type, key);

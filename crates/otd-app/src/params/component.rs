@@ -27,7 +27,7 @@ pub(crate) fn component_links(app: &mut OtdApp, ui: &mut egui::Ui, id: otd_core:
             .add(
                 egui::TextEdit::singleline(&mut clone_of)
                     .hint_text("/master_component")
-                    .desired_width(180.0),
+                    .desired_width(ui.available_width().max(80.0)),
             )
             .changed()
         {

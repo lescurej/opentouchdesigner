@@ -174,7 +174,7 @@ pub fn page_tabs(app: &mut OtdApp, ui: &mut Ui, id: NodeId, pages: &[String]) ->
                 .unwrap_or_else(|| "Parameters".into())
         });
 
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing.x = 14.0;
         for page in pages {
             let selected = *page == active;

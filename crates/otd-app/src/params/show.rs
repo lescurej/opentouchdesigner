@@ -15,8 +15,8 @@ use super::{channel_expr_snippet, format_value, migrate_legacy_modes};
 
 pub fn show(app: &mut OtdApp, ui: &mut egui::Ui) {
     let width = ui.available_width();
-    if width.is_finite() {
-        ui.set_min_width(width.max(280.0));
+    if width.is_finite() && width > 1.0 {
+        ui.set_max_width(width);
     }
     crate::ui_palette::fill_editors(ui);
     let Some(id) = app.canvas.selected.filter(|s| app.graph.contains(*s)) else {
@@ -257,7 +257,7 @@ pub fn show(app: &mut OtdApp, ui: &mut egui::Ui) {
                     ui.set_min_height(22.0);
                     ui.horizontal(|ui| {
                         ui.allocate_ui_with_layout(
-                            egui::vec2(140.0, 18.0),
+                            egui::vec2(120.0, 18.0),
                             egui::Layout::right_to_left(egui::Align::Center),
                             |ui| {
                                 ui.add(egui::Label::new(&label).truncate());
@@ -282,6 +282,12 @@ pub fn show(app: &mut OtdApp, ui: &mut egui::Ui) {
                                 _ => ParamMode::Constant,
                             };
                             changed = true;
+                        }
+
+                        let remain = ui.available_width();
+                        if remain.is_finite() && remain > 1.0 {
+                            ui.spacing_mut().slider_width = (remain - 72.0).max(36.0);
+                            ui.spacing_mut().text_edit_width = remain.max(36.0);
                         }
 
                         match ui_mode {
@@ -385,12 +391,10 @@ pub fn show(app: &mut OtdApp, ui: &mut egui::Ui) {
                 // starts a new one.
                 app.edit(&format!("param:{}:{key}", app.graph.path(id)));
                 if mode == ParamMode::Bind {
-                    let source = app
-                        .graph
-                        .node(id)
-                        .params
-                        .get(&key)
-                        .and_then(|p| p.source_parts().map(|(op, par)| (op.to_string(), par.to_string())));
+                    let source = app.graph.node(id).params.get(&key).and_then(|p| {
+                        p.source_parts()
+                            .map(|(op, par)| (op.to_string(), par.to_string()))
+                    });
                     if let Some((op, par)) = source {
                         if let Some(tid) = app.graph.find(&op) {
                             let _ = app.graph.set_param(tid, &par, value.clone());

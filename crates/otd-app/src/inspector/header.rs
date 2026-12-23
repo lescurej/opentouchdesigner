@@ -22,20 +22,22 @@ pub fn header_bar(app: &mut OtdApp, ui: &mut Ui, id: NodeId) {
         .fill(header_bg)
         .inner_margin(egui::Margin::symmetric(8, 6))
         .show(ui, |ui| {
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.label(
                     RichText::new(title)
                         .strong()
                         .color(Color32::from_rgb(240, 240, 245)),
                 );
                 ui.add_space(6.0);
+                let reset_w = 52.0;
+                let name_w = (ui.available_width() - reset_w).max(72.0);
                 egui::Frame::new()
                     .fill(name_bg)
                     .inner_margin(egui::Margin::symmetric(6, 2))
                     .show(ui, |ui| {
                         let rename = ui.add(
                             egui::TextEdit::singleline(&mut name)
-                                .desired_width(ui.available_width().max(80.0))
+                                .desired_width(name_w)
                                 .frame(egui::Frame::NONE),
                         );
                         if rename.changed() {
