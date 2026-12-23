@@ -48,9 +48,7 @@ pub(crate) fn handle_node_interaction(
         Sense::click_and_drag(),
     );
     let grip = resize_grip_rect(main_rect, zoom);
-    let grip_resp = if locked {
-        None
-    } else {
+    let grip_resp = {
         let resp = ui
             .interact(grip, egui::Id::new(("node_resize", id)), Sense::drag())
             .on_hover_cursor(egui::CursorIcon::ResizeNwSe)
@@ -70,7 +68,7 @@ pub(crate) fn handle_node_interaction(
     };
     let grip_hot = grip_resp.as_ref().is_some_and(|r| r.hovered())
         || matches!(app.canvas.drag, Some(DragState::Resize { id: rid, .. }) if rid == id);
-    if !locked && zoom > 0.4 {
+    if zoom > 0.4 {
         paint_resize_grip(ui, grip, zoom, grip_hot);
     }
     let footer_click = handle_footer_flag_clicks(app, ui, id, footer, locked, zoom, family);
@@ -105,13 +103,12 @@ pub(crate) fn handle_node_interaction(
     if body_resp.double_clicked() && !viewer_operate && family == Family::Comp {
         app.queue_enter_network(id);
     }
-    let drag_from_name = name_resp.drag_started() && !locked;
+    let drag_from_name = name_resp.drag_started();
     let drag_from_body = !viewer_operate
         && !flag_click
         && !chop_blocks
         && !cmd_over_channel
-        && body_resp.drag_started()
-        && !locked;
+        && body_resp.drag_started();
     if drag_from_name || drag_from_body {
         if ui.input(|i| i.modifiers.shift) && drag_from_body {
             if let Some(p) = ui.ctx().pointer_interact_pos() {
@@ -200,7 +197,7 @@ pub(crate) fn handle_node_interaction(
         }
     }
     if let Some(DragState::Node { id: drag_id, grab }) = app.canvas.drag {
-        if drag_id == id && !app.graph.node(id).flags.lock {
+        if drag_id == id {
             if let Some(pointer) = ui.ctx().pointer_latest_pos() {
                 app.edit(&format!("move:{id:?}"));
                 let world = app.canvas.view.to_world(origin, pointer) - grab;
@@ -227,7 +224,7 @@ pub(crate) fn handle_node_interaction(
         start_size,
     }) = app.canvas.drag
     {
-        if drag_id == id && !locked {
+        if drag_id == id {
             if let Some(pointer) = ui.ctx().pointer_latest_pos() {
                 app.edit(&format!("resize:{id:?}"));
                 let world = app.canvas.view.to_world(origin, pointer);
@@ -264,7 +261,7 @@ pub(crate) fn handle_node_interaction(
         }
     }
     apply_panel_edits(app, &panel_edits, true);
-    if viewer_operate && family == Family::Sop {
+    if viewer_operate && (family == Family::Sop || otd_gpu::scene::is_geometry_comp(op_label)) {
         handle_sop_viewer_input(app, ui, id, body);
     }
     if viewer_operate && family == Family::Top && app.thumbnail(id).is_some() {

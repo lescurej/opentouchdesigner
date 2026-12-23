@@ -91,7 +91,15 @@ pub(crate) fn toggle_flag_at(app: &mut OtdApp, flag: SelectionFlag, anchor: Node
         {
             continue;
         }
-        if app.graph.node(id).flags.lock && !matches!(flag, SelectionFlag::Lock) {
+        if app.graph.node(id).flags.lock
+            && !matches!(
+                flag,
+                SelectionFlag::Lock
+                    | SelectionFlag::Viewer
+                    | SelectionFlag::ViewerActive
+                    | SelectionFlag::Display
+            )
+        {
             continue;
         }
         let f = &mut app.graph.node_mut(id).flags;

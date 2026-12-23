@@ -126,7 +126,7 @@ pub(crate) fn node_menu(app: &mut OtdApp, resp: &egui::Response, id: NodeId, _na
         let locked = app.graph.node(id).flags.lock;
         if ui
             .selectable_label(locked, "Lock")
-            .on_hover_text("Block edits and wiring — L")
+            .on_hover_text("Block parameter edits and wiring — L")
             .clicked()
         {
             toggle_flag_at(app, SelectionFlag::Lock, id);

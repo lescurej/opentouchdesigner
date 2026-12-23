@@ -8,7 +8,7 @@ pub(crate) fn node_drag_group(app: &OtdApp, primary: NodeId) -> Vec<NodeId> {
             .selection
             .iter()
             .copied()
-            .filter(|n| app.graph.contains(*n) && !app.graph.node(*n).flags.lock)
+            .filter(|n| app.graph.contains(*n))
             .collect()
     } else {
         vec![primary]
@@ -37,7 +37,7 @@ fn append_docked_nodes(app: &OtdApp, ids: &mut Vec<NodeId>) {
         }
     }
     for id in extra {
-        if app.graph.contains(id) && !app.graph.node(id).flags.lock && !ids.contains(&id) {
+        if app.graph.contains(id) && !ids.contains(&id) {
             ids.push(id);
         }
     }
@@ -49,7 +49,7 @@ fn append_owned_callback_dats(app: &OtdApp, ids: &mut Vec<NodeId>) {
         let Some(cb) = app.graph.owned_callback_dat(anchor) else {
             continue;
         };
-        if !app.graph.contains(cb) || app.graph.node(cb).flags.lock {
+        if !app.graph.contains(cb) {
             continue;
         }
         if !ids.contains(&cb) {

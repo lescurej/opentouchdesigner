@@ -107,7 +107,7 @@ pub struct NodeFlags {
     pub render: bool,
     /// Always cook (TouchDesigner cook flag), even off-screen.
     pub cook: bool,
-    /// Edits, wiring and moves are blocked (TouchDesigner lock).
+    /// Parameter edits and wiring are blocked. Layout and viewers stay live.
     pub lock: bool,
     /// Do not overwrite this operator when its clone master re-syncs.
     #[serde(default)]

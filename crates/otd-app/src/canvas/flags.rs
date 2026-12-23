@@ -252,7 +252,7 @@ pub(crate) fn handle_flag_clicks(
     }
     let mut used = false;
     for i in 0..LEFT_FLAG_COUNT {
-        if locked && i != 3 {
+        if locked && i != 0 && i != 3 {
             continue;
         }
         let cell = flag_cell_rect(strip, i, zoom).expand(2.0);
@@ -268,7 +268,7 @@ pub(crate) fn handle_footer_flag_clicks(
     ui: &mut Ui,
     id: NodeId,
     footer: Rect,
-    locked: bool,
+    _locked: bool,
     zoom: f32,
     family: Family,
 ) -> bool {
@@ -283,37 +283,24 @@ pub(crate) fn handle_footer_flag_clicks(
             egui::Id::new(("flag_display", id)),
             Sense::click(),
         );
-        if resp.clicked() && !locked {
+        if resp.clicked() {
             toggle_flag_at(app, SelectionFlag::Display, id);
             used = true;
         }
-        resp.on_hover_text(if locked {
-            "Display (D) — unlock the node to toggle network background mosaic"
-        } else {
-            "Display (D) — show this operator in the network background mosaic"
-        });
+        resp.on_hover_text("Display (D) — show this operator in the network background mosaic");
     }
-    if !locked {
-        let resp = ui.interact(
-            active_rect.expand(2.0),
-            egui::Id::new(("flag_viewer_active", id)),
-            Sense::click(),
-        );
-        if resp.clicked() {
-            toggle_flag_at(app, SelectionFlag::ViewerActive, id);
-            used = true;
-        }
-        resp.on_hover_text(
-            "Viewer Active (A) — operate the node viewer; drag the name bar to move the node",
-        );
-    } else {
-        let resp = ui.interact(
-            active_rect.expand(2.0),
-            egui::Id::new(("flag_viewer_active", id)),
-            Sense::click(),
-        );
-        resp.on_hover_text("Viewer Active (A) — unlock the node to toggle");
+    let resp = ui.interact(
+        active_rect.expand(2.0),
+        egui::Id::new(("flag_viewer_active", id)),
+        Sense::click(),
+    );
+    if resp.clicked() {
+        toggle_flag_at(app, SelectionFlag::ViewerActive, id);
+        used = true;
     }
+    resp.on_hover_text(
+        "Viewer Active (A) — operate the node viewer; drag the name bar to move the node",
+    );
     used
 }
 
@@ -322,7 +309,7 @@ fn click_left_flag(ui: &mut Ui, id: NodeId, index: usize, rect: Rect, app: &mut 
         "Viewer (V) — show the operator viewer on the node body",
         "Clone Immune (C) — keep local changes when the clone master re-syncs",
         "Bypass (B) — pass input 0 straight through, do not run this op",
-        "Lock (L) — block edits and wiring",
+        "Lock (L) — block parameter edits and wiring",
     ];
     let resp = ui.interact(rect, egui::Id::new(("flag", id, index)), Sense::click());
     if resp.clicked() {
