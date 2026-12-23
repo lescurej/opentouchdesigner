@@ -5,7 +5,7 @@ const INSPECTOR_WIDTH: f32 = 400.0;
 impl OtdApp {
     pub(super) fn side_panel(&mut self, ui: &mut egui::Ui) {
         let mut expanded = self.show_params_panel;
-        let shown = egui::Panel::right("inspector")
+        let shown = egui::Panel::right("params")
             .default_size(INSPECTOR_WIDTH)
             .min_size(320.0)
             .max_size(720.0)
