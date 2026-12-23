@@ -70,7 +70,7 @@ pub fn geometry_comp_dependencies(graph: &Graph, geo: NodeId) -> Vec<NodeId> {
     let Some(node) = graph.get(geo) else {
         return deps;
     };
-    for key in ["material", "instancechop"] {
+    for key in ["material", "instancechop", "instancetop", "clone", "lookat", "parentobj"] {
         let path = node
             .param(key)
             .map(|p| p.eval(&otd_core::EvalContext::default()).as_str())
