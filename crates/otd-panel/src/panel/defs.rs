@@ -123,7 +123,7 @@ fn params_field() -> IndexMap<String, Param> {
 fn params_text_comp() -> IndexMap<String, Param> {
     finish_widget_params(
         params! {
-            "text" => Param::str("").with_label("Text").with_page("Text"),
+            "text" => Param::str("Text").with_label("Text").with_page("Text"),
             "fontsize" => Param::float(0.5)
                 .with_label("Font Size")
                 .with_range(0.05, 2.0)
@@ -159,7 +159,7 @@ pub fn defs() -> Vec<OpDef> {
             label: "Field",
             family: Family::Comp,
             inputs: &[],
-            summary: "Editable string parameter with textCOMP/textTOP interior.",
+            summary: "Editable string field with text interior and DAT output.",
             time_dependent: false,
             params: params_field,
             connector: Connector::None,

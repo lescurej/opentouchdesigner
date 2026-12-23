@@ -22,9 +22,48 @@ fn place(graph: &mut Graph, id: NodeId, x: f32, y: f32) {
     graph.node_mut_quiet(id).pos = [x, y];
 }
 
-fn tune_text_top(graph: &mut Graph, top: NodeId) {
+const PANEL_RES_W: i64 = 640;
+const PANEL_RES_H: i64 = 160;
+
+fn set_panel_res(graph: &mut Graph, id: NodeId) {
+    let _ = graph.set_param(id, "resw", Value::Int(PANEL_RES_W));
+    let _ = graph.set_param(id, "resh", Value::Int(PANEL_RES_H));
+}
+
+const SLIDER_FILL_WGSL: &str = "\
+let t = U.p0.x;
+if (in.uv.x <= t) {
+    return vec4<f32>(0.35, 0.58, 0.95, 1.0);
+}
+return vec4<f32>(0.0, 0.0, 0.0, 0.0);
+";
+
+const SLIDER_FILL_WGSL_VERTICAL: &str = "\
+let t = U.p0.x;
+if ((1.0 - in.uv.y) <= t) {
+    return vec4<f32>(0.35, 0.58, 0.95, 1.0);
+}
+return vec4<f32>(0.0, 0.0, 0.0, 0.0);
+";
+
+fn tune_text_top(graph: &mut Graph, comp: NodeId, top: NodeId) {
+    set_panel_res(graph, top);
     let _ = graph.set_param(top, "color", Value::Vec4([0.95, 0.96, 0.98, 1.0]));
-    let _ = graph.set_param(top, "size", Value::Float(20.0));
+    let _ = graph.set_expression(top, "text", "parent.text");
+    if graph.node(comp).param("fontsize").is_some() {
+        let _ = graph.set_expression(top, "size", "parent.fontsize * 128");
+    } else {
+        let _ = graph.set_param(top, "size", Value::Float(56.0));
+    }
+    if graph.node(comp).param("halign").is_some() {
+        let _ = graph.set_expression(top, "halign", "parent.halign");
+    }
+    if graph.node(comp).param("valign").is_some() {
+        let _ = graph.set_expression(top, "valign", "parent.valign");
+    }
+    if graph.node(comp).param("wordwrap").is_some() {
+        let _ = graph.set_expression(top, "wrap", "parent.wordwrap");
+    }
 }
 
 fn text_comp_out_top(graph: &Graph, comp: NodeId) -> Option<NodeId> {
@@ -51,13 +90,18 @@ pub fn install_text_comp_interior(graph: &mut Graph, reg: &OpRegistry, comp: Nod
         .children(comp)
         .iter()
         .find(|id| graph.node(**id).op_type == "textTOP")
+        .copied()
     {
-        tune_text_top(graph, *top);
+        tune_text_top(graph, comp, top);
+        if child_named(graph, comp, "out1").is_none() {
+            let out = add(graph, reg, comp, "outTOP", "out1");
+            let _ = graph.connect(top, out, 0);
+            place(graph, out, 120.0, 0.0);
+        }
         return;
     }
     let top = add(graph, reg, comp, "textTOP", "text1");
-    graph.set_expression(top, "text", "parent.text").unwrap();
-    tune_text_top(graph, top);
+    tune_text_top(graph, comp, top);
     graph.node_mut_quiet(top).flags.viewer = true;
 
     let out = add(graph, reg, comp, "outTOP", "out1");
@@ -79,6 +123,16 @@ fn remove_legacy_direct_text_tops(graph: &mut Graph, parent: NodeId) {
     }
 }
 
+fn tune_nested_label(graph: &mut Graph, parent: NodeId, text: NodeId) {
+    let centre = matches!(
+        graph.node(parent).op_type.as_str(),
+        panel::BUTTON | panel::SLIDER
+    );
+    let halign = if centre { "centre" } else { "left" };
+    let _ = graph.set_param(text, "halign", Value::Str(halign.into()));
+    let _ = graph.set_param(text, "valign", Value::Str("centre".into()));
+}
+
 fn ensure_text_comp(
     graph: &mut Graph,
     reg: &OpRegistry,
@@ -90,6 +144,7 @@ fn ensure_text_comp(
         child_named(graph, parent, "text").filter(|id| graph.node(*id).op_type == panel::TEXT)
     {
         let _ = graph.set_expression(id, "text", text_expr);
+        tune_nested_label(graph, parent, id);
         install_text_comp_interior(graph, reg, id);
         return id;
     }
@@ -99,15 +154,9 @@ fn ensure_text_comp(
     graph
         .set_param(comp, "fontsize", Value::Float(0.5))
         .unwrap();
+    tune_nested_label(graph, parent, comp);
     graph.set_expression(comp, "text", text_expr).unwrap();
     install_text_comp_interior(graph, reg, comp);
-    if let Some(top) = graph
-        .children(comp)
-        .iter()
-        .find(|id| graph.node(**id).op_type == "textTOP")
-    {
-        tune_text_top(graph, *top);
-    }
     comp
 }
 
@@ -179,70 +228,170 @@ pub fn ensure_button_interior(graph: &mut Graph, reg: &OpRegistry, comp: NodeId)
 }
 
 fn ensure_button_panel_out(graph: &mut Graph, reg: &OpRegistry, comp: NodeId) {
-    if child_named(graph, comp, "view1").is_some() {
-        return;
-    }
     let Some(text_out) = text_comp_out_top(graph, comp) else {
         return;
     };
 
-    let bg = add(graph, reg, comp, "constantTOP", "bg1");
-    let _ = graph.set_param(bg, "color", Value::Vec4([0.22, 0.24, 0.30, 1.0]));
+    let bg_off = child_named(graph, comp, "bg1").unwrap_or_else(|| {
+        let id = add(graph, reg, comp, "constantTOP", "bg1");
+        place(graph, id, -200.0, 120.0);
+        id
+    });
+    set_panel_res(graph, bg_off);
+    let _ = graph.set_param(bg_off, "color", Value::Vec4([0.22, 0.24, 0.30, 1.0]));
 
-    let panel = add(graph, reg, comp, "compositeTOP", "panel1");
-    let _ = graph.connect(bg, panel, 0);
+    let bg_on = child_named(graph, comp, "bgon1").unwrap_or_else(|| {
+        let id = add(graph, reg, comp, "constantTOP", "bgon1");
+        place(graph, id, -200.0, 200.0);
+        id
+    });
+    set_panel_res(graph, bg_on);
+    let _ = graph.set_param(bg_on, "color", Value::Vec4([0.22, 0.52, 0.38, 1.0]));
+
+    let sw = child_named(graph, comp, "bgsw1").unwrap_or_else(|| {
+        let id = add(graph, reg, comp, "switchTOP", "bgsw1");
+        place(graph, id, -80.0, 160.0);
+        id
+    });
+    let _ = graph.connect(bg_off, sw, 0);
+    let _ = graph.connect(bg_on, sw, 1);
+    let _ = graph.set_expression(sw, "index", "parent.value");
+
+    let panel = child_named(graph, comp, "panel1").unwrap_or_else(|| {
+        let id = add(graph, reg, comp, "compositeTOP", "panel1");
+        place(graph, id, 40.0, 120.0);
+        id
+    });
+    let _ = graph.connect(sw, panel, 0);
     let _ = graph.connect(text_out, panel, 1);
 
-    let view = add(graph, reg, comp, "outTOP", "view1");
+    let view = child_named(graph, comp, "view1").unwrap_or_else(|| {
+        let id = add(graph, reg, comp, "outTOP", "view1");
+        place(graph, id, 160.0, 120.0);
+        id
+    });
     let _ = graph.connect(panel, view, 0);
+}
 
-    place(graph, bg, -120.0, 120.0);
-    place(graph, panel, 0.0, 120.0);
-    place(graph, view, 120.0, 120.0);
+fn slider_fill_source(graph: &Graph, comp: NodeId) -> &'static str {
+    let vertical = graph
+        .node(comp)
+        .param("orientation")
+        .map(|p| p.value.as_str() == "vertical")
+        .unwrap_or(false);
+    if vertical {
+        SLIDER_FILL_WGSL_VERTICAL
+    } else {
+        SLIDER_FILL_WGSL
+    }
 }
 
 fn ensure_slider_panel_out(graph: &mut Graph, reg: &OpRegistry, comp: NodeId) {
-    if child_named(graph, comp, "view1").is_some() {
-        return;
-    }
     let Some(text_out) = text_comp_out_top(graph, comp) else {
         return;
     };
 
-    let track = add(graph, reg, comp, "constantTOP", "track1");
+    let track = child_named(graph, comp, "track1").unwrap_or_else(|| {
+        let id = add(graph, reg, comp, "constantTOP", "track1");
+        place(graph, id, -160.0, 120.0);
+        id
+    });
+    set_panel_res(graph, track);
     let _ = graph.set_param(track, "color", Value::Vec4([0.12, 0.13, 0.16, 1.0]));
 
-    let fill_src = add(graph, reg, comp, "constantTOP", "fill1");
-    let _ = graph.set_param(fill_src, "color", Value::Vec4([0.35, 0.58, 0.95, 1.0]));
-
-    let fill_crop = add(graph, reg, comp, "cropTOP", "fillcrop1");
-    let _ = graph.connect(fill_src, fill_crop, 0);
-    let _ = graph.set_param(fill_crop, "left", Value::Float(0.0));
-    let _ = graph.set_param(fill_crop, "bottom", Value::Float(0.0));
-    let _ = graph.set_param(fill_crop, "top", Value::Float(1.0));
+    let fill = child_named(graph, comp, "fillglsl1").unwrap_or_else(|| {
+        let id = add(graph, reg, comp, "glslTOP", "fillglsl1");
+        place(graph, id, -40.0, 120.0);
+        id
+    });
+    set_panel_res(graph, fill);
+    let _ = graph.set_param(fill, "language", Value::Str("wgsl".into()));
+    let _ = graph.set_param(
+        fill,
+        "source",
+        Value::Str(slider_fill_source(graph, comp).into()),
+    );
     let _ = graph.set_expression(
-        fill_crop,
-        "right",
+        fill,
+        "uniform1",
         "((parent.value - parent.min) / max(parent.max - parent.min, 0.001))",
     );
 
-    let bar = add(graph, reg, comp, "compositeTOP", "bar1");
-    let _ = graph.connect(track, bar, 0);
-    let _ = graph.connect(fill_crop, bar, 1);
+    if let Some(legacy) = child_named(graph, comp, "fillcrop1") {
+        let _ = graph.remove(legacy);
+    }
+    if let Some(legacy) = child_named(graph, comp, "fill1") {
+        let _ = graph.remove(legacy);
+    }
 
-    let panel = add(graph, reg, comp, "compositeTOP", "panel1");
+    let bar = child_named(graph, comp, "bar1").unwrap_or_else(|| {
+        let id = add(graph, reg, comp, "compositeTOP", "bar1");
+        place(graph, id, 80.0, 120.0);
+        id
+    });
+    let _ = graph.connect(track, bar, 0);
+    let _ = graph.connect(fill, bar, 1);
+
+    let panel = child_named(graph, comp, "panel1").unwrap_or_else(|| {
+        let id = add(graph, reg, comp, "compositeTOP", "panel1");
+        place(graph, id, 160.0, 120.0);
+        id
+    });
     let _ = graph.connect(bar, panel, 0);
     let _ = graph.connect(text_out, panel, 1);
 
-    let view = add(graph, reg, comp, "outTOP", "view1");
+    let view = child_named(graph, comp, "view1").unwrap_or_else(|| {
+        let id = add(graph, reg, comp, "outTOP", "view1");
+        place(graph, id, 240.0, 120.0);
+        id
+    });
     let _ = graph.connect(panel, view, 0);
+}
 
-    place(graph, track, -160.0, 120.0);
-    place(graph, fill_src, -80.0, 120.0);
-    place(graph, fill_crop, 0.0, 120.0);
-    place(graph, bar, 80.0, 120.0);
-    place(graph, panel, 160.0, 120.0);
-    place(graph, view, 240.0, 120.0);
+fn ensure_field_panel_out(graph: &mut Graph, reg: &OpRegistry, comp: NodeId) {
+    let Some(text_out) = text_comp_out_top(graph, comp) else {
+        return;
+    };
+    let bg = child_named(graph, comp, "bg1").unwrap_or_else(|| {
+        let id = add(graph, reg, comp, "constantTOP", "bg1");
+        place(graph, id, -120.0, 120.0);
+        id
+    });
+    set_panel_res(graph, bg);
+    let _ = graph.set_param(bg, "color", Value::Vec4([0.16, 0.17, 0.20, 1.0]));
+
+    let panel = child_named(graph, comp, "panel1").unwrap_or_else(|| {
+        let id = add(graph, reg, comp, "compositeTOP", "panel1");
+        place(graph, id, 0.0, 120.0);
+        id
+    });
+    let _ = graph.connect(bg, panel, 0);
+    let _ = graph.connect(text_out, panel, 1);
+
+    let view = child_named(graph, comp, "view1").unwrap_or_else(|| {
+        let id = add(graph, reg, comp, "outTOP", "view1");
+        place(graph, id, 120.0, 120.0);
+        id
+    });
+    let _ = graph.connect(panel, view, 0);
+}
+
+fn ensure_field_dat_out(graph: &mut Graph, reg: &OpRegistry, comp: NodeId) {
+    let text = child_named(graph, comp, "text1").unwrap_or_else(|| {
+        let id = add(graph, reg, comp, "textDAT", "text1");
+        place(graph, id, -120.0, 220.0);
+        id
+    });
+    let _ = graph.set_expression(text, "text", "parent.text");
+
+    let out = child_named(graph, comp, "out1").unwrap_or_else(|| {
+        let id = add(graph, reg, comp, "outDAT", "out1");
+        place(graph, id, 40.0, 220.0);
+        id
+    });
+    if graph.resolve_input_source(out, 0) != Some(text) {
+        let _ = graph.connect(text, out, 0);
+    }
 }
 
 pub fn ensure_field_interior(graph: &mut Graph, reg: &OpRegistry, comp: NodeId) {
@@ -250,6 +399,8 @@ pub fn ensure_field_interior(graph: &mut Graph, reg: &OpRegistry, comp: NodeId) 
         return;
     }
     let _ = ensure_text_comp(graph, reg, comp, "parent.text");
+    ensure_field_panel_out(graph, reg, comp);
+    ensure_field_dat_out(graph, reg, comp);
 }
 
 pub fn ensure_slider_interior(graph: &mut Graph, reg: &OpRegistry, comp: NodeId) {

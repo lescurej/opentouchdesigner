@@ -13,7 +13,7 @@ fn params_text_comp() -> IndexMap<String, Param> {
     let mut m = IndexMap::new();
     m.insert(
         "text".into(),
-        Param::str("").with_label("Text").with_page("Text"),
+        Param::str("Text").with_label("Text").with_page("Text"),
     );
     m.insert(
         "fontsize".into(),
@@ -40,7 +40,7 @@ fn params_text_comp() -> IndexMap<String, Param> {
     );
     m.insert(
         "editmode".into(),
-        Param::menu("locked", &["locked", "editable", "selectonly"])
+        Param::menu("editable", &["locked", "editable", "selectonly"])
             .with_label("Edit Mode")
             .with_page("Text"),
     );

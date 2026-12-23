@@ -35,8 +35,12 @@ pub(crate) fn handle_node_interaction(
     panel_local: &[otd_engine::panel::Widget],
 ) {
     let flag_click = handle_flag_clicks(app, ui, id, layout_flags, locked, zoom);
+    let panel_surface =
+        viewer_on && family == Family::Comp && otd_engine::panel::is_panel_type(op_label);
     let body_sense = if viewer_operate {
         Sense::hover()
+    } else if panel_surface {
+        Sense::click()
     } else {
         Sense::click_and_drag()
     };
@@ -238,7 +242,7 @@ pub(crate) fn handle_node_interaction(
             }
         }
     }
-    let panel_interact = viewer_operate && !locked;
+    let panel_interact = !locked && (viewer_operate || panel_surface);
     let mut panel_edits = Vec::new();
     if !panel_local.is_empty() {
         panel_edits.extend(crate::app::draw_panel_comp(
@@ -262,7 +266,7 @@ pub(crate) fn handle_node_interaction(
             ));
         }
     }
-    apply_panel_edits(app, &panel_edits, true);
+    apply_panel_edits(app, &panel_edits, ui.input(|i| i.pointer.any_down()));
     if viewer_operate && (family == Family::Sop || otd_gpu::scene::is_geometry_comp(op_label)) {
         handle_sop_viewer_input(app, ui, id, body);
     }

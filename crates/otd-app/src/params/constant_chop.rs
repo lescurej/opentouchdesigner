@@ -103,103 +103,123 @@ pub(crate) fn constant_chop_rows(app: &mut OtdApp, ui: &mut egui::Ui, id: otd_co
     let mut remove_row: Option<usize> = None;
     let mut add_row = false;
 
-    ui.horizontal(|ui| {
-        ui.strong("Name / value");
-        if ui.button("+").on_hover_text("Add row").clicked() && rows < max {
-            add_row = true;
-        }
-    });
-    ui.label(
-        RichText::new(
-            "Patterns like chan[1-4] share one value; reorder rows to reorder channel groups.",
-        )
-        .weak()
-        .small(),
-    );
+    egui::Frame::new()
+        .inner_margin(egui::Margin::symmetric(8, 2))
+        .show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(
+                    RichText::new("Channels")
+                        .strong()
+                        .color(Color32::from_rgb(220, 222, 230)),
+                );
+                if crate::inspector::icon_button(ui, crate::inspector::Icon::Plus, "Add row")
+                    && rows < max
+                {
+                    add_row = true;
+                }
+            });
+            ui.label(
+                RichText::new("chan[1-4] shares one value. Reorder rows to reorder channel groups.")
+                    .weak()
+                    .small(),
+            );
+        });
+    ui.add_space(4.0);
 
     let mut row_data = constant_chop_read_rows(app, id, rows);
 
     for i in 0..row_data.len() {
         let mut changed = false;
         let mut dropped = None;
-        ui.horizontal(|ui| {
-            if row_data.len() > 1 {
-                ui.vertical(|ui| {
-                    if i > 0 && ui.small_button("↑").clicked() {
-                        move_row = Some((i, i - 1));
-                    }
-                    if i + 1 < row_data.len() && ui.small_button("↓").clicked() {
-                        move_row = Some((i, i + 1));
-                    }
-                });
-                if ui.small_button("✕").on_hover_text("Remove row").clicked() {
-                    remove_row = Some(i);
-                }
-            }
-            ui.label(RichText::new("Name").small().weak());
-            changed |= ui
-                .add(egui::TextEdit::singleline(&mut row_data[i].name).desired_width(120.0))
-                .changed();
-            ui.label(RichText::new("Value").small().weak());
-            let (_, payload) = ui.dnd_drop_zone::<ChannelDrag, _>(egui::Frame::NONE, |ui| {
-                ui.horizontal(|ui| {
-                    let ui_mode = row_data[i].mode;
-                    let (glyph, tint) = match ui_mode {
-                        ParamMode::Expression => ("ƒ", Color32::from_rgb(150, 200, 255)),
-                        _ => ("=", Color32::from_rgb(140, 142, 150)),
-                    };
-                    if ui
-                        .add(
-                            egui::Button::new(RichText::new(glyph).color(tint))
-                                .min_size([20.0, 18.0].into()),
-                        )
-                        .on_hover_text("Constant / Expression")
-                        .clicked()
+        crate::inspector::param_row(ui, i % 2 == 1, |ui| {
+            ui.horizontal(|ui| {
+                if row_data.len() > 1 {
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 2.0;
+                        ui.add_enabled_ui(i > 0, |ui| {
+                            if crate::inspector::icon_button(
+                                ui,
+                                crate::inspector::Icon::Up,
+                                "Move up",
+                            ) {
+                                move_row = Some((i, i - 1));
+                            }
+                        });
+                        ui.add_enabled_ui(i + 1 < row_data.len(), |ui| {
+                            if crate::inspector::icon_button(
+                                ui,
+                                crate::inspector::Icon::Down,
+                                "Move down",
+                            ) {
+                                move_row = Some((i, i + 1));
+                            }
+                        });
+                    });
+                    if crate::inspector::icon_button(ui, crate::inspector::Icon::Close, "Remove row")
                     {
-                        row_data[i].mode = match ui_mode {
-                            ParamMode::Expression => ParamMode::Constant,
-                            _ => ParamMode::Expression,
-                        };
-                        changed = true;
+                        remove_row = Some(i);
                     }
-                    match ui_mode {
-                        ParamMode::Expression => {
-                            if !app.document.channel_expr_clipboard.is_empty()
-                                && ui
-                                    .small_button("Apply")
-                                    .on_hover_text("Use copied channel expression")
-                                    .clicked()
-                            {
-                                row_data[i].expression =
-                                    app.document.channel_expr_clipboard.clone();
-                                row_data[i].mode = ParamMode::Expression;
-                                changed = true;
+                }
+                let name_w = 120.0;
+                changed |= ui
+                    .add_sized(
+                        [name_w, crate::inspector::param_row_height(ui)],
+                        egui::TextEdit::singleline(&mut row_data[i].name).hint_text("name"),
+                    )
+                    .changed();
+                let (_, payload) = ui.dnd_drop_zone::<ChannelDrag, _>(egui::Frame::NONE, |ui| {
+                    ui.horizontal(|ui| {
+                        let expression = row_data[i].mode == ParamMode::Expression;
+                        if crate::inspector::mode_button(ui, expression).clicked() {
+                            row_data[i].mode = if expression {
+                                ParamMode::Constant
+                            } else {
+                                ParamMode::Expression
+                            };
+                            changed = true;
+                        }
+                        match row_data[i].mode {
+                            ParamMode::Expression => {
+                                if !app.document.channel_expr_clipboard.is_empty()
+                                    && ui
+                                        .small_button("Apply")
+                                        .on_hover_text("Use copied channel expression")
+                                        .clicked()
+                                {
+                                    row_data[i].expression =
+                                        app.document.channel_expr_clipboard.clone();
+                                    row_data[i].mode = ParamMode::Expression;
+                                    changed = true;
+                                }
+                                if ui
+                                    .add_sized(
+                                        [
+                                            ui.available_width().max(80.0),
+                                            crate::inspector::param_row_height(ui),
+                                        ],
+                                        egui::TextEdit::singleline(&mut row_data[i].expression)
+                                            .hint_text("absTime, ch('/op', 'chan')"),
+                                    )
+                                    .changed()
+                                {
+                                    row_data[i].mode = ParamMode::Expression;
+                                    changed = true;
+                                }
                             }
-                            if ui
-                                .add(
-                                    egui::TextEdit::singleline(&mut row_data[i].expression)
-                                        .desired_width(180.0)
-                                        .hint_text("absTime, ch('/op', 'chan')"),
-                                )
-                                .changed()
-                            {
-                                row_data[i].mode = ParamMode::Expression;
-                                changed = true;
+                            _ => {
+                                changed |= ui
+                                    .add(
+                                        egui::DragValue::new(&mut row_data[i].value)
+                                            .speed(0.01)
+                                            .fixed_decimals(4),
+                                    )
+                                    .changed();
                             }
                         }
-                        _ => {
-                            changed |= ui
-                                .add(
-                                    egui::DragValue::new(&mut row_data[i].value)
-                                        .speed(0.01)
-                                        .fixed_decimals(4),
-                                )
-                                .changed();
-                        }
-                    }
+                    });
                 });
+                dropped = payload;
             });
-            dropped = payload;
         });
         if row_data[i].mode == ParamMode::Expression {
             if let Some(preview) = &row_data[i].preview {

@@ -42,7 +42,7 @@ impl OtdApp {
         let widgets = perform_comp
             .map(|c| otd_engine::panel::panel_display_widgets(&self.graph, c))
             .unwrap_or_default();
-        let mut panels: Vec<(NodeId, f64)> = Vec::new();
+        let mut panels: Vec<super::PanelEdit> = Vec::new();
         self.canvas.visible.clear();
 
         egui::CentralPanel::no_frame()

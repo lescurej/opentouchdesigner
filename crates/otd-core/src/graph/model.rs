@@ -344,6 +344,33 @@ impl Graph {
         self.nodes.contains_key(id)
     }
 
+    pub fn ancestor_revision(&self, id: NodeId) -> u64 {
+        let mut rev = 0u64;
+        let mut cur = self.get(id).and_then(|n| n.parent);
+        while let Some(pid) = cur {
+            let Some(node) = self.get(pid) else {
+                break;
+            };
+            rev = rev.rotate_left(7) ^ node.revision();
+            cur = node.parent;
+        }
+        rev
+    }
+
+    pub fn ancestors_time_dependent(&self, id: NodeId) -> bool {
+        let mut cur = self.get(id).and_then(|n| n.parent);
+        while let Some(pid) = cur {
+            let Some(node) = self.get(pid) else {
+                break;
+            };
+            if node.has_time_dependent_param() {
+                return true;
+            }
+            cur = node.parent;
+        }
+        false
+    }
+
     /// Mutable access. Bumps the node's revision, so the next cook sees it as
     /// dirty — conservative by design: an extra cook is cheap, a missed one
     /// shows up as a frozen viewer.

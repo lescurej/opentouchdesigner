@@ -45,22 +45,27 @@ pub fn panel_common_tab(app: &mut OtdApp, ui: &mut Ui, id: NodeId) {
             ),
         );
     }
-    for (label, on, flag) in flags {
+    let flag_count = flags.len();
+    for (row, (label, on, flag)) in flags.into_iter().enumerate() {
         let mut v = on;
-        ui.horizontal(|ui| {
-            td_param_label(ui, label);
-            if td_toggle(ui, &mut v) && v != on {
-                crate::canvas::input::toggle_flag_at(app, flag, id);
-            }
+        crate::inspector::param_row(ui, row % 2 == 1, |ui| {
+            ui.horizontal(|ui| {
+                td_param_label(ui, label);
+                if td_toggle(ui, &mut v) && v != on {
+                    crate::canvas::input::toggle_flag_at(app, flag, id);
+                }
+            });
         });
     }
     if app.graph.node(id).family == Family::Comp {
         let mut perform = app.perform_ui() == Some(id);
-        ui.horizontal(|ui| {
-            td_param_label(ui, "Perform UI");
-            if td_toggle(ui, &mut perform) && perform != (app.perform_ui() == Some(id)) {
-                app.toggle_perform_ui(id);
-            }
+        crate::inspector::param_row(ui, flag_count % 2 == 1, |ui| {
+            ui.horizontal(|ui| {
+                td_param_label(ui, "Perform UI");
+                if td_toggle(ui, &mut perform) && perform != (app.perform_ui() == Some(id)) {
+                    app.toggle_perform_ui(id);
+                }
+            });
         });
     }
 }

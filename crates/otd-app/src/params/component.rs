@@ -68,7 +68,7 @@ pub(crate) fn custom_param_editor(app: &mut OtdApp, ui: &mut egui::Ui, id: otd_c
             let mut remove = None;
             for key in &custom {
                 ui.horizontal(|ui| {
-                    if ui.small_button("✕").on_hover_text("Remove").clicked() {
+                    if crate::inspector::icon_button(ui, crate::inspector::Icon::Close, "Remove") {
                         remove = Some(key.clone());
                     }
                     ui.label(RichText::new(format!("parent.{key}")).monospace().small());

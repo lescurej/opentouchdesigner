@@ -142,10 +142,7 @@ impl CookEngine {
             if st.has_cooked && st.resolved_pass == pass && st.last_cook_frame == ctx.frame {
                 let edited = st.revision != node.revision();
                 let parent_revision = if node.references_parent() {
-                    node.parent
-                        .and_then(|p| graph.get(p))
-                        .map(|p| p.revision())
-                        .unwrap_or(0)
+                    graph.ancestor_revision(id)
                 } else {
                     0
                 };
@@ -210,13 +207,19 @@ impl CookEngine {
         // (the component already depends on the Out operator inside it).
         let mut parent_animated = false;
         if node.references_parent() {
-            if let Some(parent) = node.parent.and_then(|p| graph.get(p)) {
-                parent_animated = parent.has_time_dependent_param();
-                param_sources.extend(
-                    parent
-                        .param_sources()
-                        .filter_map(|p| graph.find_from(id, p)),
-                );
+            parent_animated = graph.ancestors_time_dependent(id);
+            let mut cur = node.parent;
+            while let Some(pid) = cur {
+                if let Some(parent) = graph.get(pid) {
+                    param_sources.extend(
+                        parent
+                            .param_sources()
+                            .filter_map(|p| graph.find_from(id, p)),
+                    );
+                    cur = parent.parent;
+                } else {
+                    break;
+                }
             }
         }
 
@@ -252,10 +255,7 @@ impl CookEngine {
             let inputs_changed = st.input_versions != input_versions;
             let edited = st.revision != node.revision();
             let parent_revision = if node.references_parent() {
-                node.parent
-                    .and_then(|p| graph.get(p))
-                    .map(|p| p.revision())
-                    .unwrap_or(0)
+                graph.ancestor_revision(id)
             } else {
                 0
             };

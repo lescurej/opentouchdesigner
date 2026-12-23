@@ -142,7 +142,7 @@ pub use document::DocumentState;
 pub use perform_shell::PerformShell;
 pub use transport::TransportState;
 
-pub(crate) use ui::{draw_panel_comp, draw_texture_stretch};
+pub(crate) use ui::{PanelEdit, draw_panel_comp, draw_texture_stretch};
 
 impl Drop for OtdApp {
     fn drop(&mut self) {

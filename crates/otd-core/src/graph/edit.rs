@@ -6,7 +6,7 @@ use std::sync::Arc;
 use crate::param::Param;
 use crate::value::Value;
 
-use super::{Graph, GraphError, Node, NodeFlags, NodeId, OpDef};
+use super::{Family, Graph, GraphError, Node, NodeFlags, NodeId, OpDef};
 
 impl Graph {
     // ------------------------------------------------------------- creation
@@ -250,11 +250,12 @@ impl Graph {
     pub fn set_param(&mut self, id: NodeId, key: &str, value: Value) -> Result<(), GraphError> {
         let n = self.get_mut_raw(id).ok_or(GraphError::NoSuchNode)?;
         let custom = n.params.get(key).map(|p| p.custom).unwrap_or(false);
+        let is_comp = n.family == Family::Comp;
         if let Some(p) = n.params.get_mut(key) {
             p.set_constant(value);
             n.revision += 1;
         }
-        if custom {
+        if custom || is_comp {
             self.dirty_descendants(id);
         }
         Ok(())
@@ -312,11 +313,12 @@ impl Graph {
     pub fn set_expression(&mut self, id: NodeId, key: &str, src: &str) -> Result<(), GraphError> {
         let n = self.get_mut_raw(id).ok_or(GraphError::NoSuchNode)?;
         let custom = n.params.get(key).map(|p| p.custom).unwrap_or(false);
+        let is_comp = n.family == Family::Comp;
         if let Some(p) = n.params.get_mut(key) {
             p.set_expression(src);
             n.revision += 1;
         }
-        if custom {
+        if custom || is_comp {
             self.dirty_descendants(id);
         }
         Ok(())
@@ -339,12 +341,13 @@ impl Graph {
     ) -> Result<(), GraphError> {
         let n = self.get_mut_raw(id).ok_or(GraphError::NoSuchNode)?;
         let custom = n.params.get(key).map(|p| p.custom).unwrap_or(false);
+        let is_comp = n.family == Family::Comp;
         let Some(p) = n.params.get_mut(key) else {
             return Err(GraphError::NoSuchParam(key.to_string()));
         };
         p.set_export(op_path, channel);
         n.revision += 1;
-        if custom {
+        if custom || is_comp {
             self.dirty_descendants(id);
         }
         Ok(())

@@ -92,13 +92,26 @@ pub(crate) fn top_viewer_screen_rect_for(
     top_viewer_screen_rect(body, aspect, pan, zoom)
 }
 
-pub(crate) fn apply_panel_edits(app: &mut OtdApp, edits: &[(NodeId, f64)], pointer_down: bool) {
+pub(crate) fn apply_panel_edits(
+    app: &mut OtdApp,
+    edits: &[crate::app::PanelEdit],
+    pointer_down: bool,
+) {
     if !edits.is_empty() {
         app.edit("panel");
-        for (id, value) in edits {
-            let _ = app
-                .graph
-                .set_param(*id, "value", otd_core::Value::Float(*value));
+        for edit in edits {
+            match edit {
+                crate::app::PanelEdit::Value(id, value) => {
+                    let _ = app
+                        .graph
+                        .set_param(*id, "value", otd_core::Value::Float(*value));
+                }
+                crate::app::PanelEdit::Text(id, text) => {
+                    let _ = app
+                        .graph
+                        .set_param(*id, "text", otd_core::Value::Str(text.clone()));
+                }
+            }
         }
         app.canvas.panel_gesture = true;
     }

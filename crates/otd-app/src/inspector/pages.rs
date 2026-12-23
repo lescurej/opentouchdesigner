@@ -175,31 +175,31 @@ pub fn page_tabs(app: &mut OtdApp, ui: &mut Ui, id: NodeId, pages: &[String]) ->
         });
 
     ui.horizontal_wrapped(|ui| {
-        ui.spacing_mut().item_spacing.x = 14.0;
+        ui.spacing_mut().item_spacing.x = 6.0;
         for page in pages {
             let selected = *page == active;
-            let label = RichText::new(page).size(13.0).color(if selected {
-                Color32::from_rgb(235, 236, 240)
+            let fill = if selected {
+                Color32::from_rgb(62, 66, 78)
             } else {
-                Color32::from_rgb(120, 122, 132)
-            });
-            let resp = ui.selectable_label(selected, label);
+                Color32::from_rgb(34, 35, 41)
+            };
+            let text = if selected {
+                Color32::from_rgb(242, 243, 248)
+            } else {
+                Color32::from_rgb(168, 170, 180)
+            };
+            let resp = ui.add(
+                egui::Button::new(RichText::new(page).size(13.0).color(text))
+                    .fill(fill)
+                    .corner_radius(4.0)
+                    .min_size([0.0, 24.0].into()),
+            );
             if resp.clicked() {
                 app.param_inspector_page.insert(id, page.clone());
-            }
-            if selected {
-                let r = resp.rect;
-                ui.painter().hline(
-                    r.x_range(),
-                    r.bottom() + 2.0,
-                    egui::Stroke::new(2.0, Color32::from_rgb(220, 222, 230)),
-                );
             }
         }
     });
     ui.add_space(8.0);
-    ui.separator();
-    ui.add_space(4.0);
     app.param_inspector_page.get(&id).cloned().unwrap_or(active)
 }
 

@@ -95,7 +95,7 @@ Generated from the operator registry — the same table the editor builds its me
 - [buttonCOMP](#button--buttoncomp) — Toggle or momentary control; interior textCOMP + textTOP draws the label.
 - [cameraCOMP](#camera--cameracomp) — A viewpoint for a Render TOP.
 - [containerCOMP](#container--containercomp) — Parent panel for buttons, sliders, text, OP viewers, and nested containers; Children page drives align/layout.
-- [fieldCOMP](#field--fieldcomp) — Editable string parameter with textCOMP/textTOP interior.
+- [fieldCOMP](#field--fieldcomp) — Editable string field with text interior and DAT output.
 - [geometryCOMP](#geometry--geometrycomp) — Places a SOP in the scene, optionally instanced.
 - [geotextCOMP](#geo-text--geotextcomp) — 3D text component with transform and alignment parameters (TouchDesigner geotext COMP).
 - [lightCOMP](#light--lightcomp) — A directional light, aimed from its position at the origin.
@@ -1855,7 +1855,7 @@ Still holds a normal operator network (Out TOP, effects, etc.); panel layout is 
 
 ### Field — `fieldCOMP`
 
-Editable string parameter with textCOMP/textTOP interior.
+Editable string field with text interior and DAT output.
 
 *No inputs — this is a generator.*
 
@@ -2150,12 +2150,12 @@ Displays formatted text in a panel rect; interior textTOP reads parent Text para
 
 | Parameter | Name | Default | Range |
 |---|---|---|---|
-| Text | `text` | *(empty)* |  |
+| Text | `text` | `Text` |  |
 | Font Size | `fontsize` | `0.5` | 0.05 … 2 |
 | Horizontal Align | `halign` | `left` | `left` · `centre` · `right` |
 | Vertical Align | `valign` | `centre` | `top` · `centre` · `bottom` |
 | Word Wrap | `wordwrap` | `true` |  |
-| Edit Mode | `editmode` | `locked` | `locked` · `editable` · `selectonly` |
+| Edit Mode | `editmode` | `editable` | `locked` · `editable` · `selectonly` |
 | X | `x` | `0.05` | 0 … 1 |
 | Y | `y` | `0.05` | 0 … 1 |
 | Width | `w` | `0.2` | 0 … 1 |

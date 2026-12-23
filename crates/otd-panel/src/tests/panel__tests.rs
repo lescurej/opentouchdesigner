@@ -113,6 +113,28 @@ fn container_display_is_direct_children_only() {
 }
 
 #[test]
+fn field_interior_exposes_a_dat_output() {
+    let reg = install_registry();
+    let mut graph = Graph::new();
+    let root = graph.root();
+    let field = graph
+        .create(root, reg.get(FIELD).unwrap(), Some("field1"))
+        .unwrap();
+    crate::templates::ensure_field_interior(&mut graph, &reg, field);
+    let out = graph
+        .children(field)
+        .iter()
+        .copied()
+        .find(|id| graph.node(*id).name == "out1")
+        .expect("field outDAT");
+    assert_eq!(graph.node(out).op_type, "outDAT");
+    let text = graph
+        .resolve_input_source(out, 0)
+        .expect("outDAT input");
+    assert_eq!(graph.node(text).op_type, "textDAT");
+}
+
+#[test]
 fn nothing_but_a_panel_comp_is_a_widget() {
     let mut reg = otd_gpu::ops::registry();
     register(&mut reg);
