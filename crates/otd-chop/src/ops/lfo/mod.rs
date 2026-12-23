@@ -1,10 +1,9 @@
+use crate::data::{slice_len, slice_times, Channel, ChopData};
 use otd_core::indexmap::IndexMap;
 use otd_core::Param;
-use crate::data::{Channel, ChopData, slice_len, slice_times};
 
 use super::helpers::*;
 use super::{ChopCtx, ChopSpec};
-
 
 pub(crate) fn params() -> IndexMap<String, Param> {
     with_rate(params! {
@@ -16,6 +15,7 @@ pub(crate) fn params() -> IndexMap<String, Param> {
         "phase" => Param::float(0.0).with_label("Phase").with_range(0.0, 1.0),
         "pulsewidth" => Param::float(0.5).with_label("Pulse Width").with_range(0.0, 1.0),
         "name" => Param::str("lfo").with_label("Channel Name"),
+        "timeslice" => Param::bool(false).with_label("Time Slice").with_page("Common"),
     })
 }
 
@@ -66,17 +66,15 @@ pub(crate) fn cook(c: &mut ChopCtx) -> ChopData {
     ChopData::new(channels, rate, true)
 }
 
-
-
 pub const TYPE_NAME: &str = "lfoCHOP";
 
 pub fn spec() -> ChopSpec {
     super::spec_animated(
-                TYPE_NAME,
-                "LFO",
-                &[],
-                "A repeating waveform over time.",
-                params,
-                cook,
-            )
+        TYPE_NAME,
+        "LFO",
+        &[],
+        "A repeating waveform over time.",
+        params,
+        cook,
+    )
 }

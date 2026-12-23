@@ -33,8 +33,6 @@ pub use perform::PERFORM;
 
 use crate::data::ChopData;
 use crate::engine::ChannelStore;
-use helpers::no_params;
-
 #[derive(Default)]
 pub struct OpState {
     pub f: Vec<f32>,
@@ -269,8 +267,10 @@ pub(crate) fn connector_spec(
     inputs: &'static [&'static str],
     summary: &'static str,
     connector: Connector,
+    params: fn() -> IndexMap<String, Param>,
+    cook: fn(&mut ChopCtx) -> ChopData,
 ) -> ChopSpec {
-    let mut s = spec(type_name, label, inputs, summary, no_params, cook_null);
+    let mut s = spec(type_name, label, inputs, summary, params, cook);
     s.def.connector = connector;
     s
 }

@@ -6,7 +6,7 @@ use crate::DatData;
 use super::callbacks::{callback_dat_view, fire};
 use super::constants::*;
 use super::helpers::selected;
-use super::{DatCtx, DatSpec, spec as dat_spec};
+use super::{spec as dat_spec, DatCtx, DatSpec};
 
 pub(crate) fn params() -> IndexMap<String, Param> {
     params! {
@@ -16,6 +16,7 @@ pub(crate) fn params() -> IndexMap<String, Param> {
         "threshold" => Param::float(0.5).with_label("On Threshold").with_range(-10.0, 10.0),
         "callbacks" => Param::str("").with_label("Callbacks DAT").as_path_ref(),
         "source" => Param::str(CHOP_EXECUTE_SOURCE).with_label("Source").into_script(),
+        "language" => Param::menu("python", &["python"]).with_label("Language"),
     }
 }
 

@@ -1,10 +1,9 @@
-
 use otd_core::indexmap::IndexMap;
 use otd_core::Param;
 
 use crate::{Geometry, Point};
 
-use super::{SopCtx, SopSpec, spec as sop_spec};
+use super::{spec as sop_spec, SopCtx, SopSpec};
 
 pub(crate) fn params() -> IndexMap<String, Param> {
     params! {
@@ -20,6 +19,7 @@ pub(crate) fn params() -> IndexMap<String, Param> {
         "sx" => Param::float(1.0).with_label("Scale X"),
         "sy" => Param::float(1.0).with_label("Scale Y"),
         "sz" => Param::float(1.0).with_label("Scale Z"),
+        "rord" => Param::menu("xyz", &["xyz", "xzy", "yxz", "yzx", "zxy", "zyx"]).with_label("Rotate Order"),
     }
 }
 
@@ -50,7 +50,9 @@ pub(crate) fn cook(c: &mut SopCtx) -> Geometry {
     if c.f("rx") != 0.0 || c.f("ry") != 0.0 || c.f("rz") != 0.0 {
         r = [c.f("rx"), c.f("ry"), c.f("rz")];
     }
-    if (c.f("sx") - 1.0).abs() > 1e-8 || (c.f("sy") - 1.0).abs() > 1e-8 || (c.f("sz") - 1.0).abs() > 1e-8
+    if (c.f("sx") - 1.0).abs() > 1e-8
+        || (c.f("sy") - 1.0).abs() > 1e-8
+        || (c.f("sz") - 1.0).abs() > 1e-8
     {
         s = [c.f("sx"), c.f("sy"), c.f("sz")];
     }

@@ -131,6 +131,12 @@ fn op_dat_table_cells() {
         e.eval("op('table1')[1, 1]", &ctx(), "/x").unwrap().as_str(),
         "2"
     );
+    assert_eq!(
+        e.eval("op('table1')['a', 1]", &ctx(), "/x")
+            .unwrap()
+            .as_str(),
+        "b"
+    );
 }
 
 #[test]

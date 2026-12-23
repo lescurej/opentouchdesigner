@@ -1,7 +1,7 @@
 use otd_core::indexmap::IndexMap;
 use otd_core::{EvalContext, Param};
 
-use crate::data::{CONTROL_RATE, Channel, ChopData};
+use crate::data::{Channel, ChopData, CONTROL_RATE};
 
 use super::helpers::resolve_op_path;
 use super::{ChopCtx, ChopSpec};
@@ -13,6 +13,7 @@ pub(crate) fn params() -> IndexMap<String, Param> {
         "compute" => Param::menu("transform", &["transform", "measure"]).with_label("Compute"),
         "rord" => Param::menu("xyz", &["xyz", "xzy", "yxz", "yzx", "zxy", "zyx"]).with_label("Rotate Order"),
         "timeslice" => Param::bool(false).with_label("Time Slice"),
+        "exportmethod" => Param::menu("off", &["off", "datname", "channelname"]).with_label("Export Method"),
     }
 }
 

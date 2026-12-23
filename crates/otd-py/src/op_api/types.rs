@@ -52,6 +52,18 @@ impl ParVal {
     fn __int__(&self, py: Python<'_>) -> PyResult<i64> {
         Ok(self.__float__(py)? as i64)
     }
+
+    fn __str__(&self, py: Python<'_>) -> String {
+        self.eval(py)
+            .bind(py)
+            .str()
+            .map(|s| s.to_string())
+            .unwrap_or_default()
+    }
+
+    fn __repr__(&self, py: Python<'_>) -> String {
+        self.__str__(py)
+    }
 }
 
 #[pyclass]

@@ -10,6 +10,7 @@ use super::{ChopCtx, ChopSpec};
 pub(crate) fn params() -> IndexMap<String, Param> {
     params! {
         "method" => Param::menu("numsuffix", &["numsuffix"]).with_label("Method"),
+        "legacypattern" => Param::bool(false).with_label("Legacy Pattern"),
     }
 }
 

@@ -252,6 +252,21 @@ impl OpRef {
             let s = dat_get_cell(&path, row, col);
             return Ok(s.into_pyobject(py)?.into_any().unbind());
         }
+        if let Ok((row, col)) = key.extract::<(String, i64)>() {
+            let path = resolve_op_ref_path(&self.path);
+            let s = dat_get_named_cell(&path, &row, &col.to_string());
+            return Ok(s.into_pyobject(py)?.into_any().unbind());
+        }
+        if let Ok((row, col)) = key.extract::<(i64, String)>() {
+            let path = resolve_op_ref_path(&self.path);
+            let s = dat_get_named_cell(&path, &row.to_string(), &col);
+            return Ok(s.into_pyobject(py)?.into_any().unbind());
+        }
+        if let Ok((row, col)) = key.extract::<(String, String)>() {
+            let path = resolve_op_ref_path(&self.path);
+            let s = dat_get_named_cell(&path, &row, &col);
+            return Ok(s.into_pyobject(py)?.into_any().unbind());
+        }
         Err(pyo3::exceptions::PyTypeError::new_err(
             "use op('x')['chan'] for CHOP channels or op('x')[row, col] for DAT cells",
         ))

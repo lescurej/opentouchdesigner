@@ -64,6 +64,24 @@ fn params_base() -> IndexMap<String, Param> {
             .with_page("Transform")
             .as_path_ref(),
     );
+    for (key, label) in [("px", "Pivot X"), ("py", "Pivot Y"), ("pz", "Pivot Z")] {
+        m.insert(
+            key.into(),
+            Param::float(0.0).with_label(label).with_page("Transform"),
+        );
+    }
+    m.insert(
+        "rord".into(),
+        Param::menu("xyz", &["xyz", "xzy", "yxz", "yzx", "zxy", "zyx"])
+            .with_label("Rotate Order")
+            .with_page("Transform"),
+    );
+    m.insert(
+        "enablecloning".into(),
+        Param::bool(false)
+            .with_label("Enable Cloning")
+            .with_page("Common"),
+    );
     m
 }
 

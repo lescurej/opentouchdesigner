@@ -1,11 +1,10 @@
-
 use otd_core::indexmap::IndexMap;
 use otd_core::Param;
 
 use crate::{Geometry, Point, Topology};
 
 use super::helpers::{pick_f, sop_center};
-use super::{SopCtx, SopSpec, spec as sop_spec};
+use super::{spec as sop_spec, SopCtx, SopSpec};
 
 pub(crate) fn params() -> IndexMap<String, Param> {
     params! {
@@ -22,6 +21,9 @@ pub(crate) fn params() -> IndexMap<String, Param> {
         "ty" => Param::float(0.0).with_label("Translate Y"),
         "tz" => Param::float(0.0).with_label("Translate Z"),
         "orient" => Param::menu("y", &["x", "y", "z"]).with_label("Orientation"),
+        "reverseanchors" => Param::bool(false).with_label("Reverse Anchors"),
+        "anchoru" => Param::float(0.0).with_label("Anchor U"),
+        "surftype" => Param::menu("quads", &["quads", "triangles", "mesh"]).with_label("Surface Type"),
     }
 }
 

@@ -50,6 +50,35 @@ pub(crate) fn dat_get_cell(path: &str, row: i64, col: i64) -> String {
         .unwrap_or_default()
 }
 
+pub(crate) fn dat_index(grid: &[Vec<String>], key: &str, along_row: bool) -> Option<usize> {
+    if let Ok(i) = key.parse::<i64>() {
+        return (i >= 0).then_some(i as usize);
+    }
+    if along_row {
+        grid.iter()
+            .position(|row| row.first().is_some_and(|cell| cell == key))
+    } else {
+        grid.first()
+            .and_then(|row| row.iter().position(|cell| cell == key))
+    }
+}
+
+pub(crate) fn dat_get_named_cell(path: &str, row: &str, col: &str) -> String {
+    let Some(grid) = dat_grid(path) else {
+        return String::new();
+    };
+    let Some(r) = dat_index(&grid, row, true) else {
+        return String::new();
+    };
+    let Some(c) = dat_index(&grid, col, false) else {
+        return String::new();
+    };
+    grid.get(r)
+        .and_then(|line| line.get(c))
+        .cloned()
+        .unwrap_or_default()
+}
+
 pub(crate) fn dat_set_cell(path: &str, row: i64, col: i64, value: &str) -> Result<(), String> {
     if row < 0 || col < 0 {
         return Err("row and column must be >= 0".into());

@@ -47,8 +47,8 @@ pub(crate) use expr_api::{ch, setpar};
 pub(crate) use op_api::{OpRef, me_op_ref, mod_op, op, par, parent, py_to_value, value_to_py};
 pub(crate) use paths::resolve_py_op_path;
 pub(crate) use queue::{
-    after_script_invoke, dat_clear, dat_get_cell, dat_grid_mut, dat_num_cols, dat_num_rows,
-    dat_set_cell, queue_dat_text, queue_recook,
+    after_script_invoke, dat_clear, dat_get_cell, dat_get_named_cell, dat_grid_mut, dat_num_cols,
+    dat_num_rows, dat_set_cell, queue_dat_text, queue_recook,
 };
 pub(crate) use runtime::{capture_stdio, drain_captured_stdout, merge_console_out, restore_stdio};
 

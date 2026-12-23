@@ -923,6 +923,12 @@ A channel input on this component's node.
 
 *No inputs — this is a generator.*
 
+| Parameter | Name | Default | Range |
+|---|---|---|---|
+| Label | `label` | *(empty)* |  |
+| Channel Names | `channames` | `*` |  |
+| Time Slice | `timeslice` | `false` |  |
+
 ### Info — `infoCHOP`
 
 Another operator's info channels (TouchDesigner Info CHOP).
@@ -1006,6 +1012,7 @@ A repeating waveform over time.
 | Phase | `phase` | `0` | 0 … 1 |
 | Pulse Width | `pulsewidth` | `0.5` | 0 … 1 |
 | Channel Name | `name` | `lfo` |  |
+| Time Slice | `timeslice` | `false` |  |
 | Sample Rate | `rate` | `60` | 1 … 48000 |
 
 ### Limit — `limitCHOP`
@@ -1198,6 +1205,11 @@ Pass-through. A stable name to export from.
 
 **Inputs:** in
 
+| Parameter | Name | Default | Range |
+|---|---|---|---|
+| Export Method | `exportmethod` | `off` | `off` · `datname` · `channelname` |
+| Time Slice | `timeslice` | `false` |  |
+
 ### Object — `objectCHOP`
 
 Transform channels of a 3D object (TouchDesigner Object CHOP).
@@ -1211,6 +1223,7 @@ Transform channels of a 3D object (TouchDesigner Object CHOP).
 | Compute | `compute` | `transform` | `transform` · `measure` |
 | Rotate Order | `rord` | `xyz` | `xyz` · `xzy` · `yxz` · `yzx` · `zxy` · `zyx` |
 | Time Slice | `timeslice` | `false` |  |
+| Export Method | `exportmethod` | `off` | `off` · `datname` · `channelname` |
 
 ### OSC In — `oscinCHOP`
 
@@ -1261,6 +1274,11 @@ This component's channel output.
 
 **Inputs:** in
 
+| Parameter | Name | Default | Range |
+|---|---|---|---|
+| Label | `label` | *(empty)* |  |
+| Time Slice | `timeslice` | `false` |  |
+
 ### Panel — `panelCHOP`
 
 Panel widget values as channels.
@@ -1285,6 +1303,10 @@ Another operator's parameter values as channels (does not cook that operator).
 | Operators | `ops` | *(empty)* |  |
 | Parameters | `parameters` | `value` |  |
 | Channel Name | `name` | `v` |  |
+| Rename From | `renamefrom` | *(empty)* |  |
+| Rename To | `renameto` | *(empty)* |  |
+| Built-in Parameters | `builtin` | `true` |  |
+| Custom Parameters | `custom` | `true` |  |
 
 ### Particle — `particleCHOP`
 
@@ -1389,6 +1411,7 @@ Sort channels by the number at the end of the name.
 | Parameter | Name | Default | Range |
 |---|---|---|---|
 | Method | `method` | `numsuffix` | `numsuffix` |
+| Legacy Pattern | `legacypattern` | `false` |  |
 
 ### Replace — `replaceCHOP`
 
@@ -1684,6 +1707,11 @@ Add `inTOP` / `outTOP` (or other family In/Out), wire internally, and the parent
 | Scale Y | `sy` | `1` |  |
 | Scale Z | `sz` | `1` |  |
 | Parent Object | `parentobj` | *(empty)* |  |
+| Pivot X | `px` | `0` |  |
+| Pivot Y | `py` | `0` |  |
+| Pivot Z | `pz` | `0` |  |
+| Rotate Order | `rord` | `xyz` | `xyz` · `xzy` · `yxz` · `yzx` · `zxy` · `zyx` |
+| Enable Cloning | `enablecloning` | `false` |  |
 
 ### Button — `buttonCOMP`
 
@@ -1915,6 +1943,8 @@ Places a SOP in the scene, optionally instanced.
 | Green Channel | `cg` | *(empty)* |  |
 | Blue Channel | `cb` | *(empty)* |  |
 | Alpha Channel | `ca` | *(empty)* |  |
+| Forward Direction | `forwarddir` | `nz` | `nz` · `pz` · `ny` · `py` · `nx` · `px` |
+| Premultiply Instance Color | `instancecolorpremult` | `false` |  |
 
 ### Geo Text — `geotextCOMP`
 
@@ -2214,6 +2244,7 @@ CHOP change callbacks.
 | On Threshold | `threshold` | `0.5` | -10 … 10 |
 | Callbacks DAT | `callbacks` | *(empty)* |  |
 | Source | `source` | *(multi-line)* |  |
+| Language | `language` | `python` | `python` |
 
 ### CHOP to DAT — `choptodatDAT`
 
@@ -2573,6 +2604,8 @@ A table of text, stored in the project file.
 |---|---|---|---|
 | Contents | `text` | *(multi-line)* |  |
 | Delimiter | `delimiter` | `tab` | `tab` · `comma` |
+| Rows | `rows` | `0` |  |
+| Columns | `cols` | `0` |  |
 
 ### TCP/IP — `tcpipDAT`
 
@@ -2727,6 +2760,7 @@ Flat colour, unaffected by lights.
 |---|---|---|---|
 | Color | `basecolor` | `[1.0, 1.0, 1.0, 1.0]` |  |
 | Brightness | `emit` | `1` | 0 … 4 |
+| Legacy Alpha | `legacyalphabehavior` | `false` |  |
 
 ### PBR — `pbrMAT`
 
@@ -2753,6 +2787,9 @@ Diffuse and a Blinn highlight, dialled by shininess.
 | Specular | `specular` | `0.5` | 0 … 4 |
 | Shininess | `shininess` | `32` | 1 … 256 |
 | Emit | `emit` | `0` | 0 … 4 |
+| Ambient | `ambient` | `[0.2, 0.2, 0.2, 1.0]` |  |
+| Ambient Diffuse | `ambdiff` | `1` | 0 … 1 |
+| Post-Multiply Alpha | `postmultalpha` | `false` |  |
 
 ### Point Sprite — `pointspriteMAT`
 
@@ -2816,6 +2853,7 @@ A box with flat-shaded faces.
 | Translate X | `tx` | `0` |  |
 | Translate Y | `ty` | `0` |  |
 | Translate Z | `tz` | `0` |  |
+| Modify Bounds | `modifybounds` | `false` |  |
 
 ### Circle — `circleSOP`
 
@@ -3033,6 +3071,7 @@ Translate, rotate and scale points.
 | Scale X | `sx` | `1` |  |
 | Scale Y | `sy` | `1` |  |
 | Scale Z | `sz` | `1` |  |
+| Rotate Order | `rord` | `xyz` | `xyz` · `xzy` · `yxz` · `yzx` · `zxy` · `zyx` |
 
 ### Tube — `tubeSOP`
 
@@ -3055,6 +3094,9 @@ A cylinder, cone or tapered tube, with optional caps.
 | Translate Y | `ty` | `0` |  |
 | Translate Z | `tz` | `0` |  |
 | Orientation | `orient` | `y` | `x` · `y` · `z` |
+| Reverse Anchors | `reverseanchors` | `false` |  |
+| Anchor U | `anchoru` | `0` |  |
+| Surface Type | `surftype` | `quads` | `quads` · `triangles` · `mesh` |
 
 ### Twist — `twistSOP`
 

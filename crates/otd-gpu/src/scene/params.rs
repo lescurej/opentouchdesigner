@@ -51,6 +51,8 @@ pub(crate) fn params_geometry() -> IndexMap<String, Param> {
         "cg" => Param::str("").with_label("Green Channel"),
         "cb" => Param::str("").with_label("Blue Channel"),
         "ca" => Param::str("").with_label("Alpha Channel"),
+        "forwarddir" => Param::menu("nz", &["nz", "pz", "ny", "py", "nx", "px"]).with_label("Forward Direction"),
+        "instancecolorpremult" => Param::bool(false).with_label("Premultiply Instance Color"),
     }
 }
 
@@ -98,6 +100,7 @@ pub(crate) fn params_constant_mat() -> IndexMap<String, Param> {
     params! {
         "basecolor" => Param::rgba([1.0, 1.0, 1.0, 1.0]).with_label("Color"),
         "emit" => Param::float(1.0).with_label("Brightness").with_range(0.0, 4.0),
+        "legacyalphabehavior" => Param::bool(false).with_label("Legacy Alpha"),
     }
 }
 
@@ -107,6 +110,9 @@ pub(crate) fn params_phong() -> IndexMap<String, Param> {
         "specular" => Param::float(0.5).with_label("Specular").with_range(0.0, 4.0),
         "shininess" => Param::float(32.0).with_label("Shininess").with_range(1.0, 256.0),
         "emit" => Param::float(0.0).with_label("Emit").with_range(0.0, 4.0),
+        "ambient" => Param::rgba([0.2, 0.2, 0.2, 1.0]).with_label("Ambient"),
+        "ambdiff" => Param::float(1.0).with_label("Ambient Diffuse").with_range(0.0, 1.0),
+        "postmultalpha" => Param::bool(false).with_label("Post-Multiply Alpha"),
     }
 }
 
