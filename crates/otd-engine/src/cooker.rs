@@ -303,6 +303,7 @@ impl Cooker for Engines {
                     geometry,
                     channels,
                     pixels,
+                    ctx: eval,
                 };
                 top.cook_top(graph, id, ctx, &eval, Some(&view), &foreign)
             }

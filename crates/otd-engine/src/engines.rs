@@ -347,12 +347,6 @@ impl Engines {
                 }
             }
         }
-        let view = crate::scene_view::SceneView {
-            graph,
-            geometry: &self.geometry,
-            channels: &self.channels,
-            pixels,
-        };
         let net = otd_chop::engine::Network::new(graph, &self.channels);
         let eval = otd_core::EvalContext {
             frame: self.preview_time.frame,
@@ -362,6 +356,13 @@ impl Engines {
             channels: Some(&net),
             path: Some(&path),
             locals: &[],
+        };
+        let view = crate::scene_view::SceneView {
+            graph,
+            geometry: &self.geometry,
+            channels: &self.channels,
+            pixels,
+            ctx: eval,
         };
         let items = otd_gpu::preview_items(graph, &path, &eval, &view);
         if items.iter().all(|item| item.geometry.points.is_empty()) {

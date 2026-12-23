@@ -83,7 +83,7 @@ pub(crate) fn collect_items(
                 let raw = scene::s(node, ctx, "sop");
                 if raw.trim().is_empty() {
                     graph.path(id)
-                } else if let Some(sop) = scene::presented_sop(graph, id) {
+                } else if let Some(sop) = scene::presented_sop_ctx(graph, id, ctx) {
                     graph.path(sop)
                 } else {
                     raw

@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use otd_chop::engine::ChannelStore;
-use otd_core::{Graph, NodeId};
+use otd_core::{EvalContext, Graph, NodeId};
 use otd_sop::{Geometry, GeometryStore};
 
 pub(crate) struct SceneView<'a> {
@@ -12,6 +12,7 @@ pub(crate) struct SceneView<'a> {
     pub(crate) geometry: &'a GeometryStore,
     pub(crate) channels: &'a ChannelStore,
     pub(crate) pixels: HashMap<NodeId, (u32, u32, Arc<Vec<f32>>)>,
+    pub(crate) ctx: EvalContext<'a>,
 }
 
 impl otd_gpu::scene::Scene for SceneView<'_> {
@@ -29,7 +30,7 @@ impl otd_gpu::scene::Scene for SceneView<'_> {
             .get(id)
             .is_some_and(|n| n.op_type == otd_gpu::scene::GEOMETRY)
         {
-            let sop = otd_gpu::scene::presented_sop(self.graph, id)?;
+            let sop = otd_gpu::scene::presented_sop_ctx(self.graph, id, &self.ctx)?;
             let sop = self.graph.resolve_output(sop).unwrap_or(sop);
             return self.geometry.get(sop);
         }
@@ -51,7 +52,7 @@ impl otd_gpu::scene::Scene for SceneView<'_> {
             .get(id)
             .is_some_and(|n| n.op_type == otd_gpu::scene::GEOMETRY)
         {
-            let sop = otd_gpu::scene::presented_sop(self.graph, id)?;
+            let sop = otd_gpu::scene::presented_sop_ctx(self.graph, id, &self.ctx)?;
             let sop = self.graph.resolve_output(sop).unwrap_or(sop);
             return self.geometry.get_arc(sop);
         }
