@@ -41,6 +41,7 @@ pub(crate) fn cook(c: &mut SopCtx) -> Geometry {
     let orient = c.menu("orient");
     let reverse = c.b("reverseanchors");
     let anchor_u = c.f("anchoru");
+    let triangles = c.menu("surftype") == 1;
     let mesh = c.menu("surftype") == 2;
 
     let mut points = Vec::new();
@@ -80,6 +81,8 @@ pub(crate) fn cook(c: &mut SopCtx) -> Geometry {
             // wind the sides inside out.
             if mesh {
                 indices.extend([a, b, b, b + 1, b + 1, a + 1, a + 1, a]);
+            } else if triangles {
+                indices.extend([a, b, a + 1, a, b, b + 1]);
             } else {
                 indices.extend([a, b, a + 1, a + 1, b, b + 1]);
             }
