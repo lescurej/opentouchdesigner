@@ -139,7 +139,7 @@ pub(crate) fn draw_node(app: &mut OtdApp, ui: &mut egui::Ui, id: NodeId, rect: R
         .canvas_rename
         .as_ref()
         .is_some_and(|(rid, _)| *rid == id);
-    if zoom > 0.35 && !renaming {
+    if zoom > 0.22 && !renaming {
         painter
             .with_clip_rect(name_field.shrink2(Vec2::new(3.0 * zoom, 0.0)))
             .text(
