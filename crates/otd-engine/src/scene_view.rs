@@ -46,6 +46,15 @@ impl otd_gpu::scene::Scene for SceneView<'_> {
         {
             return self.geometry.get_arc(id);
         }
+        if self
+            .graph
+            .get(id)
+            .is_some_and(|n| n.op_type == otd_gpu::scene::GEOMETRY)
+        {
+            let sop = otd_gpu::scene::presented_sop(self.graph, id)?;
+            let sop = self.graph.resolve_output(sop).unwrap_or(sop);
+            return self.geometry.get_arc(sop);
+        }
         let id = self.graph.resolve_output(id)?;
         self.geometry.get_arc(id)
     }
