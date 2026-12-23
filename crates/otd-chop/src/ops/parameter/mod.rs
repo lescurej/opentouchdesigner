@@ -9,7 +9,7 @@ pub(crate) fn params() -> IndexMap<String, Param> {
     params! {
         "op" => Param::str("..").with_label("Operator").as_path_ref(),
         "ops" => Param::str("").with_label("Operators").as_path_ref(),
-        "parameters" => Param::str("value").with_label("Parameters"),
+        "parameters" => Param::str("*").with_label("Parameters"),
         "name" => Param::str("v").with_label("Channel Name"),
         "renamefrom" => Param::str("").with_label("Rename From"),
         "renameto" => Param::str("").with_label("Rename To"),
