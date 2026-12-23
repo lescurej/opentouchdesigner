@@ -101,6 +101,7 @@ fn draw_chop_single_sample(
     data: &ChopData,
     zoom: f32,
     layout: &ChopViewLayout,
+    color_base: usize,
 ) {
     let nc = data.channels.len();
     if nc == 0 {
@@ -112,14 +113,14 @@ fn draw_chop_single_sample(
         if ci > 0 {
             painter.line_segment([row.left_top(), row.right_top()], Stroke::new(1.0, divider));
         }
-        let v = ch.samples.first().copied().unwrap_or(0.0);
+        let v = ch.samples.last().copied().unwrap_or(0.0);
         chop_bar_cell(
             painter,
             *row,
             v,
             peak,
             zoom,
-            channel_color(ci),
+            channel_color(color_base + ci),
             layout.show_values,
             layout.show_labels.then_some(ch.name.as_str()),
         );
@@ -540,7 +541,7 @@ fn paint_chop_data(
     let ns = displayed_sample_count(data);
     let layout = chop_view_layout(body, data.channels.len(), ns);
     if ns <= 1 {
-        draw_chop_single_sample(&painter, data, zoom, &layout);
+        draw_chop_single_sample(&painter, data, zoom, &layout, color_base);
     } else {
         draw_chop_multisample(&painter, data, &layout, color_base);
     }
