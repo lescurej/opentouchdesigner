@@ -24,7 +24,7 @@ pub(crate) fn chop_bar_cell(
         return;
     }
     painter.rect_filled(cell, 0.0, Color32::from_rgb(36, 38, 44));
-    let show_text = cell.height() >= 10.0 && cell.width() >= 56.0;
+    let show_text = cell.height() >= 7.0 && cell.width() >= 44.0;
     let font = chop_lane_label_font((cell.height() * 0.62).clamp(8.0, 15.0));
     let name_color = Color32::from_rgb(248, 248, 252);
     let value_color = Color32::from_rgb(255, 220, 120);
