@@ -20,13 +20,14 @@ fn chop_tile_row_rects(
         return (Vec::new(), Vec::new());
     }
     let ns = displayed_sample_count(data).max(trail_samples);
-    let layout = chop_view_layout(body, nc, ns);
-    if matches!(layout.kind, ChopViewKind::Overlay | ChopViewKind::Spark) {
+    if nc > 1 {
         let (start, count) = chop_visible_window(nc, body.height(), scroll);
-        let rows = chop_view_layout(body, count, ns).hit_rows;
-        return ((start..start + count).collect(), rows);
+        if count < nc {
+            let rows = chop_view_layout(body, count, ns).hit_rows;
+            return ((start..start + count).collect(), rows);
+        }
     }
-    ((0..nc).collect(), layout.hit_rows)
+    ((0..nc).collect(), chop_view_layout(body, nc, ns).hit_rows)
 }
 
 pub(crate) fn chop_tile_channel_handles(
