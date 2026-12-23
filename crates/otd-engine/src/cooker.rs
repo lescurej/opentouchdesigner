@@ -182,6 +182,30 @@ impl Cooker for Engines {
         }
         if graph
             .get(id)
+            .is_some_and(|n| n.family == Family::Chop || n.family == Family::Dat)
+        {
+            let node_path = graph.path(id);
+            let net = Network::new(graph, &self.channels);
+            let eval = self.live_eval(&node_path, &net);
+            for param in graph.node(id).params.values() {
+                if !param.is_path_ref() {
+                    continue;
+                }
+                let path = param.eval(&eval).as_str();
+                for token in path.split_whitespace() {
+                    if token.is_empty() {
+                        continue;
+                    }
+                    if let Some(watch) = info::resolve_op_from(graph, id, token) {
+                        if watch != id && !deps.contains(&watch) {
+                            deps.push(watch);
+                        }
+                    }
+                }
+            }
+        }
+        if graph
+            .get(id)
             .is_some_and(|n| otd_gpu::scene::is_geometry_comp(&n.op_type))
         {
             let path = graph.path(id);
